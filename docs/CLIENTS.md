@@ -40,6 +40,8 @@ Automated: the command-contract checks listed under [What the automated suite as
 
 The clean-room step (O3) ran live only on Rex, with a Claude lead, on 17 Dec 2026: six rooms, three Claude and three Codex. It has not run live on the Herdr TUI, Core relay (where it is refused) or Core-native, nor from any other client.
 
+Every client also runs the installer in its own environment against a temporary home with an existing command. The check keeps that command, names the replacement preview and never runs it. This is a local check, including a process named `sshd` for a bot, not a live SSH install.
+
 The Core typed-approval notice is checked in the generated lead brief for every client; the automated suite also sends `yes`, `approve` and `go ahead` through the lead inbox and checks that none records approval. The notice itself has not been checked with a live agent.
 
 O9 is for bots only: a local client hears from its own pane, the lead's card or the phone.
@@ -53,6 +55,8 @@ The reader runs on the machine that makes the job. A remote client needs the che
 In code, the clients differ in their environment and flags, not in the commands they run. The lead's side is the same for all of them.
 pstack for coding jobs is the same for all of them too: `stampede new` looks at the machine and at the lead's CLI, never at the client ([Setup](SETUP.md#pstack)).
 So is the note `new` prints when a newer release is out: it reads the release check's cache, never the client, and the job starts all the same ([Update](SETUP.md#update)). The plays run with the check off, so none reaches the network; [tests/test_update.py](../tests/test_update.py) plays it through the real `stampede new`.
+
+The installer gives the same kept-command hint inside Herdr, outside it and over SSH. Its version check and preview are described in [Setup](SETUP.md#install).
 
 | | inside Herdr | outside Herdr | over SSH (a bot) | inside Rex |
 |---|---|---|---|---|
@@ -126,7 +130,7 @@ To repeat O2 with a screen brief, use a harmless recording and the expected resu
 
 One small job per client and backend, on one Mac, by a maintainer. The `stampede` and helper commands in steps 4, 5 and 7 are the ones the automated suite runs against the fakes; the scratch repo, trust and commit steps, and all the agents do, run only here.
 
-1. **Scratch repo:** `git init` a folder under `FLEET_TRUST_ROOT`, commit a README, run `herdr-trust <repo>`.
+1. **Scratch repo:** `git init` a folder under `FLEET_TRUST_ROOT`, commit a README, run `herdr-trust <repo>`. In the client's own terminal or SSH shell, run `stampede --version` and check the executable path against the checkout being tested. If the installer kept an existing command, use its printed preview before deciding whether to replace it ([Setup](SETUP.md#install)).
 2. **No phone cards:** set `FLEET_ASK_CMD` to a recorder that logs the question and prints the first option, or `yes` for a gate. On Core the front door's environment carries it to the lead; on the TUI export it in the job's root pane before `stampede new` ([F5](#found-by-the-live-runs)). With the phone instead, O4, O5 and O7 wait on the owner's tap: record them as PARTIAL. For a cheaper test lead, set `FLEET_LEAD_MODEL` and `FLEET_LEAD_EFFORT` in the front door's environment; `stampede new` reads them itself.
 3. **The ask:** one worker writes `hello-<client>-<backend>.txt`; the lead asks one question with two options, asks a gate for committing the file at `HEAD`, commits only after `gate-ok` prints `APPROVED`, starts the clean room of step 5, and only then runs `stampede finish` once: a finished job refuses a start.
 4. **Start, from the client** (`--name xc-<client>-<backend>`):
