@@ -4,7 +4,6 @@ from datetime import datetime
 from pathlib import Path
 
 from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_, send as send_
-from .send import cells, plain  # a screen read with its styles
 
 HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
@@ -233,7 +232,7 @@ def composer_empty(screen):
     draft. Live tests: tests/fixtures/codex-0.170. Codex 0.177.3 (read live in tmux and in a Rex pane on 17 Dec 2026,
     tests/fixtures/codex-0.177) draws a rule above and below its composer, so the row under the prompt line is that rule,
     not a blank row; a draft's second line still sits between the two, and its footer reads 'tab to queue message'."""
-    lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in cells(row)] for row in screen.splitlines()]
+    lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in send_.cells(row)] for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     while rows and not rows[-1]:
         rows.pop()
@@ -255,7 +254,7 @@ def claude_prompt_empty(screen):
     marker but Claude's dim placeholder, if anything, and the next row is the box's lower border. Any other screen is a
     draft. Read live from Claude Code 2.1.331 in a Herdr 0.9.5 pane on 24 Nov 2026: '❯' and a no-break space, or that
     and a dim 'Try "..."'."""
-    lines = [cells(row) for row in screen.splitlines()]
+    lines = [send_.cells(row) for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     prompts = [i for i, row in enumerate(rows) if row.startswith('❯')]
     if not prompts or prompts[-1] + 1 >= len(rows) or not rows[prompts[-1] + 1].lstrip().startswith('─'):
