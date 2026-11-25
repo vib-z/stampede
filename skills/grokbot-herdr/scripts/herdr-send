@@ -1,7 +1,8 @@
 #!/bin/bash
 # herdr-send <agent> <text>: submit a prompt to a Herdr agent (name or pane id); prints SUBMITTED, or FAILED (exit 1).
-# Never sends keys to a working, blocked or focused agent. At idle or done it clears leftover typed input with ctrl+c
-# only when the prompt is not empty (ctrl+c on an EMPTY idle Codex prompt quits Codex). After typing it checks the submit
+# HERDR_SEND_PAST_FOCUS lets the lead's own inbox and brief pointer reach its focused pane without clearing a draft.
+# Never sends separate keys to a working, blocked or focused agent. At idle or done it clears leftover typed input with ctrl+c
+# only for a known prompt with leftover input (ctrl+c on an EMPTY idle Codex prompt quits Codex). After typing it checks the submit
 # from the status and the screen: a late start, or the text gone from the prompt, is SUBMITTED; text left in the prompt
 # gets Enter again (never for a slash command), then ctrl+c and FAILED. The logic is stampede's send.py in the
 # herdr-fleet skill beside this one, which every stampede path that types into a pane shares.

@@ -66,10 +66,9 @@ herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 ## What wakes you
 
 - Hooks write `REPORT`, `TURN`, `QUESTION`, `GONE` and `UNDELIVERED` (a question, gate or post its bot has not heard) to `<job>/inbox.log`; answers and messages go to `<job>/inbox/<lead>.md`.
-- A Claude lead's file hook reads them. Any other lead has none: a short-lived deliverer types each new line into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`, once it is idle with no draft its reader sees (no reader: once its screen stood still 1.5 s, after any draft), the owner looking at its pane or not (the one exception to the focus rule).
-- A Claude lead gets the same deliverer as a backstop for a line its hook missed, after 30 seconds.
-- It reads a draft only in Claude's and Codex's prompts. Another kind gets the line once its screen holds still for 1.5 s, after any draft left there.
-- The deliverer clears its own earlier text left in a Claude or Codex lead's prompt and types the lines again; a draft of anyone else's it never touches.
+- A Claude lead's file hook reads them. For other leads, and after 30 seconds for lines Claude's hook missed, a deliverer types each line marked `[fleet-job inbox for <lead>, not typed by the owner]`.
+- It waits for idle and an empty prompt even in a focused pane. Without a prompt reader it waits for a still screen for 1.5 s and may type after a draft.
+- Only in an unfocused Claude or Codex prompt can it clear its own earlier text and type the lines again.
 - Before you end a turn to wait on workers, read the new lines of `inbox.log` and look at each worker you wait on; act on one that already finished.
 - Confirm a `TURN` with the report file. Never wait in a loop: end your turn.
 - `fleet-watch.sh` is for a bot outside Herdr, never the lead ([collaboration.md](collaboration.md#a-bots-watch)).

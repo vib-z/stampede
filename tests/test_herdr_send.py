@@ -151,6 +151,13 @@ class HerdrSend(unittest.TestCase):
             self.assertEqual((out, self.code), ('SUBMITTED build-a', 0), agent)
             self.assertNotIn('send-keys', calls, agent)
 
+    def test_the_leads_focused_prompt_never_gets_a_retry_key_after_a_stalled_submit(self):
+        out, calls = self.send('idle', '› Ask Codex to do anything\n\n  ? for shortcuts', text='Check the path', focused=True, agent='codex',
+                               past_focus=True, after='› Check the path\n\n  GPT model · ~/code')
+        self.assertIn('agent prompt build-a', calls)
+        self.assertNotIn('send-keys', calls)
+        self.assertIn('FAILED build-a focused', out)
+
     def test_the_leads_own_inbox_never_clears_a_draft_in_a_focused_pane(self):
         for agent in ('codex', 'claude', ''):
             out, calls = self.send('idle', '› my half-written draft\n\n  GPT model', focused=True, agent=agent, past_focus=True)

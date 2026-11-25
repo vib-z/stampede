@@ -105,7 +105,7 @@ def deliver(job):
     """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done,
     the owner looking at it or not, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may
     type at all).
-    A typed lead on Rex (Codex): the same loop through rex.send, which types into the lead's pane past the focus rule
+    A typed lead on Rex: the same loop through rex.send, which types into the lead's pane past the focus rule
     (rex.TYPE_INTO_FOCUSED_LEAD) and under every other rule of send. A Claude lead on Rex: deliver_rex, which types nothing.
     A Claude lead on the Herdr TUI: its file hook reads the lines and moves the same offsets, so the deliverer first
     gives it HOOK_GRACE seconds and then types only what the hook did not take, once the lead is idle with an empty prompt;
@@ -267,24 +267,27 @@ def claude_prompt_empty(screen):
 
 
 def ready(agent, kind='codex', ours=((), None)):
-    """True when Herdr shows the agent idle or done, nobody focused on its pane, and nothing typed in its prompt but,
-    at most, text of ours (pending), which herdr-send clears before it types. Anything else in the prompt is a draft,
-    which herdr-send would clear too, so it waits. A ValueError when Herdr does not answer in DELIVER_CALL seconds;
-    False when it has no such agent."""
+    """An idle or done lead may receive its own inbox even while focused. Use its prompt reader when available.
+    Only an unfocused Claude or Codex prompt can have our earlier text cleared. With no reader, wait for
+    a steady screen. A draft left there may go with the line."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
         return False
     if shown.get('agent_status') not in ('idle', 'done'):
         return False
+    from . import leads as leads_
+    empty = leads_.get(kind).empty
     screen = screen_of(agent)
-    if kind not in ('claude', 'codex'):
+    if not empty:
         time.sleep(SETTLE)
         return screen_of(agent) == screen
-    empty = claude_prompt_empty if kind == 'claude' else composer_empty
+    if shown.get('focused') or kind not in ('claude', 'codex'):
+        return empty(screen)
     texts, marker = ours
+    shown, cut = send_.shape(screen)
     return (empty(screen) or send_.holds(screen, texts, lone=False, clipped=False)
-            or bool(marker) and re.sub(r'\s+', '', send_.box(screen)).startswith(re.sub(r'\s+', '', marker)))
+            or bool(marker) and not cut and re.sub(r'\s+', '', shown).startswith(re.sub(r'\s+', '', marker)))
 
 
 def pending(job, lead):

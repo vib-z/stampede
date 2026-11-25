@@ -8,7 +8,7 @@ import re, shutil
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from . import tui as tui_
+from . import send as send_, tui as tui_
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ def styled(row, code):
 
 def plain(screen):
     """The screen's rows as plain text, without trailing spaces."""
-    return [''.join(char for char, _ in tui_.cells(row)).rstrip() for row in screen.splitlines()]
+    return [''.join(char for char, _ in send_.cells(row)).rstrip() for row in screen.splitlines()]
 
 
 def hermes_prompt_empty(screen):

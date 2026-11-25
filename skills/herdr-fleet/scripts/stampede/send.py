@@ -127,7 +127,7 @@ def herdr_path():
 
 
 def shown(target):
-    """{status, focused, seq} of the agent Herdr shows by that name or pane, or None when it shows none. seq is Herdr's
+    """{status, focused, seq, kind} of the agent Herdr shows by that name or pane, or None when it shows none. seq is Herdr's
     completion counter: it moves when a turn ends, and is null while one runs."""
     try:
         agent = herdrapi_.herdr('agent', 'get', target, timeout=CALL).get('agent')
@@ -135,7 +135,8 @@ def shown(target):
         return None
     if not isinstance(agent, dict) or not agent.get('agent_status'):
         return None
-    return {'status': agent['agent_status'], 'focused': bool(agent.get('focused')), 'seq': agent.get('completion_seq')}
+    return {'status': agent['agent_status'], 'focused': bool(agent.get('focused')), 'seq': agent.get('completion_seq'),
+            'kind': agent.get('agent') or ''}
 
 
 def screen(target, lines):
@@ -166,9 +167,9 @@ def press(target, key):
         pass
 
 
-def submit(target, text, keys=True):
+def submit(target, text, keys=True, past_focus=False):
     """Type text into the agent's prompt: (True, a SUBMITTED line) or (False, a FAILED line).
-    Never a key for a focused, blocked or working agent. At idle or done it first clears leftover typed input with
+    Only the lead delivery path may prompt a focused pane. Never press a separate key there. At idle or done it clears with
     ctrl+c, only when the prompt is not empty (ctrl+c on an EMPTY idle Codex prompt quits Codex). Then Herdr types the
     text; if it sees no turn start in 5 s (Claude Code 2.1.332 can take longer), verify decides from the screen.
     keys=False presses no key at all (a Core job's handed agent): its caller checked the prompt is empty."""
@@ -176,12 +177,17 @@ def submit(target, text, keys=True):
     first = shown(target)
     if first is None:
         return False, f'FAILED {target} (not a live agent)'
-    if first['focused']:
+    if first['focused'] and not past_focus:
         return False, f'FAILED {target} focused: the owner is in that pane; retry later'
     if first['status'] == 'blocked':
         return False, f'FAILED {target} (blocked at a dialog; read the screen)'
+    keys = keys and first.get('kind', '') in ('claude', 'codex', '')
     before = screen(target, 8) if keys and first['status'] in ('idle', 'done') else None
-    if before and typed(plain(before)) and calm(target):  # an unread screen gets no key
+    if before and typed(plain(before)):
+        if first['focused']:
+            return False, f'FAILED {target} (a draft is in its prompt, and the owner is in that pane; retry later)'
+        if not calm(target):
+            return False, f'FAILED {target} (the pane changed before its prompt could be cleared; retry later)'
         press(target, 'ctrl+c')
         time.sleep(1)
     try:
@@ -297,6 +303,6 @@ def main(argv):
     if len(argv) < 2:
         print('usage: herdr-send <agent-name-or-pane> <text>', file=sys.stderr)
         return 2
-    ok, line = submit(argv[0], argv[1])
+    ok, line = submit(argv[0], argv[1], past_focus=bool(os.environ.get('HERDR_SEND_PAST_FOCUS')))
     print(line)
     return 0 if ok else 1
