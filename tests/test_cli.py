@@ -138,6 +138,7 @@ class Cli(unittest.TestCase):
         self.assertEqual([c['name'] for c in report['checks'][:3]], ['python', 'checkout', 'commands'])
         self.assertIn('herdr-doctor', {c['name'] for c in report['checks']}, 'its lines are passed through')
         self.assertEqual(self.stampede('doctor', '--core', '--tui').returncode, 2)
+        self.assertEqual(self.stampede('doctor', '--rex', '--tui').returncode, 2)
         old = self.home / 'old-bin'
         old.mkdir()
         (old / 'stampede').write_text('#!/bin/bash\necho an older copy\n')
@@ -213,7 +214,7 @@ class Cli(unittest.TestCase):
         return out.getvalue()
 
     def test_doctor_shows_home_paths_with_a_tilde(self):
-        said = self.doctor_output(ROOT.parent, CHECKS=(doctor_.checkout,), herdr_doctor=lambda core, tui: [])
+        said = self.doctor_output(ROOT.parent, CHECKS=(doctor_.checkout,), herdr_doctor=lambda core, tui, rex: [])
         self.assertIn(' in ~/' + ROOT.name + ', ', said)
         self.assertNotIn(str(ROOT.parent), said)
         self.assertEqual(doctor_.shown('/elsewhere/x'), '/elsewhere/x')

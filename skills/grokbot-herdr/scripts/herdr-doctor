@@ -1,9 +1,10 @@
 #!/bin/bash
 # herdr-doctor: read-only health check of this machine for stampede, plus the optional event relay when installed or --relay.
-# It checks each backend that is installed: the Herdr TUI when herdr is on PATH, Herdr Core when hc is. With both, a
-# backend that is not usable is a warn while the other one is, and the last backend line says which a job can run on:
-#   ok backend tui,core
-# --tui or --core checks that one only, and there each gap is a PROBLEM. With neither installed it is a PROBLEM.
+# It checks each backend that is installed: the Herdr TUI when herdr is on PATH, Herdr Core when hc is, Rex when its CLI
+# is (REX, default rex). With more than one, a backend that is not usable is a warn while another one is, and the last
+# backend line says which a job can run on:
+#   ok backend tui,core,rex
+# --tui, --core or --rex checks that one only, and there each gap is a PROBLEM. With none installed it checks the TUI.
 # Herdr Core: hc, the selected core (asked on its socket), Claude's and Codex's status support, and what Herdr Core
 # 0.1.18 to 0.1.20 changed (a core older than the recommended one, terminals older than the core's bundle on macOS, a
 # core started from inside an agent). One line per check:
@@ -13,12 +14,12 @@
 # no control bytes, and each line that starts PROBLEM counts, all of them; a missing or failing one, or one not done in
 # 30 s (it and the process group it runs in are ended), is one warn.
 # Exit 0 ok, 1 any PROBLEM, 2 usage. Fixes nothing, never starts a core; never prints route files or settings values.
-usage(){ echo 'usage: herdr-doctor [--relay] [--tui|--core] [-h|--help]'; }
+usage(){ echo 'usage: herdr-doctor [--relay] [--tui|--core|--rex] [-h|--help]'; }
 relay=0; only=""
 for option in "$@"; do
   case "$option" in
     --relay) relay=1;;
-    --core|--tui) [ -z "$only" ] || [ "$only" = "${option#--}" ] || { usage >&2; exit 2; }; only=${option#--};;
+    --core|--tui|--rex) [ -z "$only" ] || [ "$only" = "${option#--}" ] || { usage >&2; exit 2; }; only=${option#--};;
     -h|--help) usage; exit 0;;
     *) usage >&2; exit 2;;
   esac
@@ -31,6 +32,7 @@ case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(ba
 bad=0
 HERDR_MIN=0.9.4 HC_MIN=0.1.13 CLAUDE_CORE_MIN=2.1.295   # the minimums; herdr-plugin.toml, the README and docs/SETUP.md state the same
 HC_REC=0.1.20   # the Herdr Core this version was checked against; older ones run, with a warn
+REX_MIN=0.1.0-preview.25 REX_API_MIN=24   # the oldest Rex a Rex job was built against (a preview: its API revision decides)
 ok(){ echo "ok $*"; }
 warn(){ echo "warn $*"; }
 problem(){ echo "PROBLEM $*"; bad=1; }
@@ -38,10 +40,11 @@ gap(){ echo "GAP $*"; }   # a backend's own gap: a PROBLEM, or a warn while the 
 found(){ local p; p=$(command -v "$1"); if (PATH=$CALLER_PATH; hash -r; command -v "$1" >/dev/null); then echo "$1 on PATH"; else echo "$1 (found in ${p%/*})"; fi; }   # after command -v "$1" passed: where it is, when not on the caller's PATH
 
 # the backends this run checks: the one asked for, else each one installed (the TUI when neither is, so the line names it)
-tui=0; core=0
+tui=0; core=0; rex=0
 case "$only" in
-  tui) tui=1;; core) core=1;;
-  *) command -v herdr >/dev/null && tui=1; command -v "${HC:-hc}" >/dev/null && core=1; [ "$tui$core" = 00 ] && tui=1;;
+  tui) tui=1;; core) core=1;; rex) rex=1;;
+  *) command -v herdr >/dev/null && tui=1; command -v "${HC:-hc}" >/dev/null && core=1; command -v "${REX:-rex}" >/dev/null && rex=1
+     [ "$tui$core$rex" = 000 ] && tui=1;;
 esac
 for t in jq git python3; do
   if command -v "$t" >/dev/null; then ok "$(found "$t")"; else problem "$t not on PATH: install it"; fi
@@ -134,6 +137,23 @@ if system == 'Darwin' and os.path.lexists(bundle):
               f"{', ...' if len(old) > 8 else ''}): reopen each once (a job's with its reopen.sh) to get what the update fixed")
 PY
 }
+rex_checks(){   # the Rex CLI, its API revision, and a running server (asked with --autostart=false: never started)
+  local r=${REX:-rex} v api
+  if ! command -v "$r" >/dev/null; then
+    gap "$r not found: set REX to the Rex CLI (in a Rex pane it is \$REX_BIN_DIR/rex), Rex $REX_MIN or later"; return
+  fi
+  case $r in */*) ok "rex at $r";; *) ok "$(found "$r")";; esac
+  read -r v api < <("$r" --autostart=false version --json 2>/dev/null | jq -r '"\(.rex_version // "") \(.api_revision // "")"' 2>/dev/null)
+  if [ -z "$v" ]; then gap "rex version printed no version: reinstall Rex $REX_MIN or later"
+  elif ! [ "$api" -ge "$REX_API_MIN" ] 2>/dev/null; then gap "Rex $v (API revision ${api:-none}) is older than $REX_MIN (API revision $REX_API_MIN): update Rex"
+  else ok "rex $v (API revision $api)"; fi
+  "$r" --autostart=false ls >/dev/null 2>&1
+  case $? in
+    0) ok "Rex server answers";;
+    4) gap "Rex server not running: open the Rex app (this check never starts it)";;
+    *) gap "rex ls failed: run $r --autostart=false ls to see why";;
+  esac
+}
 emit(){   # emit <a backend's lines> <PROBLEM|warn>: its gaps as that
   local row
   while IFS= read -r row; do
@@ -144,16 +164,19 @@ emit(){   # emit <a backend's lines> <PROBLEM|warn>: its gaps as that
     esac
   done <<<"$1"
 }
-tui_lines=""; core_lines=""; usable=""
+tui_lines=""; core_lines=""; rex_lines=""; usable=""
 [ "$tui" = 1 ] && tui_lines=$(tui_checks)
 [ "$core" = 1 ] && core_lines=$(core_checks)
+[ "$rex" = 1 ] && rex_lines=$(rex_checks)
 [ "$tui" = 1 ] && ! grep -q '^GAP ' <<<"$tui_lines" && usable="tui"
 [ "$core" = 1 ] && ! grep -q '^GAP ' <<<"$core_lines" && usable="${usable:+$usable,}core"
-# with both checked, one usable backend is enough to run a job: the other one's gaps are then a warn
-as=PROBLEM; [ "$tui$core" = 11 ] && [ -n "$usable" ] && as=warn
-emit "$tui_lines" "$as"; emit "$core_lines" "$as"
+[ "$rex" = 1 ] && ! grep -q '^GAP ' <<<"$rex_lines" && usable="${usable:+$usable,}rex"
+# with more than one checked, one usable backend is enough to run a job: the others' gaps are then a warn
+checked=$((tui + core + rex))
+as=PROBLEM; [ "$checked" -gt 1 ] && [ -n "$usable" ] && as=warn
+emit "$tui_lines" "$as"; emit "$core_lines" "$as"; emit "$rex_lines" "$as"
 if [ -n "$usable" ]; then ok "backend $usable"
-elif [ "$tui$core" = 11 ]; then problem "no usable backend: fix the Herdr TUI or the Herdr Core lines above (a job runs on either)"; fi
+elif [ "$checked" -gt 1 ]; then problem "no usable backend: fix the backend lines above (a job runs on any one of them)"; fi
 
 # stampede must report this checkout's VERSION, including when this helper is a symlink
 if ! command -v stampede >/dev/null; then problem "stampede not on PATH: run install.sh and add ~/.local/bin to PATH"

@@ -48,8 +48,10 @@ class CoreCase(unittest.TestCase):
         xdg = os.environ.pop('XDG_STATE_HOME', None)
         self.addCleanup(lambda: os.environ.__setitem__('XDG_STATE_HOME', xdg) if xdg is not None else None)
         # XDG_CONFIG_HOME: a host that sets it (a GitHub Linux runner does) would put Core's config.toml outside this HOME
+        # FLEET_JOBS_ROOT: a caller's own would put every job this makes in their real jobs root; REX_*: a Rex pane's
         for name in ('HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID', 'HERDR_EVENTS_OWNER',
-                     'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'HC_SESSION', 'HC_SOCKET', 'XDG_CONFIG_HOME'):
+                     'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'HC_SESSION', 'HC_SOCKET', 'XDG_CONFIG_HOME',
+                     'FLEET_JOBS_ROOT', 'REX', 'REX_BLOCK', 'REX_SERVER', 'REX_BIN_DIR', 'REX_SESSION'):
             os.environ.pop(name, None)
 
     # the fake core

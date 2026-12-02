@@ -12,6 +12,7 @@ This page installs stampede, keeps it up to date and removes it. The short versi
 - [Configure](#configure)
 - [The event relay, for a remote bot](#the-event-relay-for-a-remote-bot)
 - [Herdr Core](#herdr-core)
+- [Rex](#rex), a preview
 - [Uninstall](#uninstall)
 - [Setup problems](#setup-problems)
 
@@ -23,7 +24,8 @@ A Mac or a Linux computer with these tools. We tested on macOS 27.2 and Ubuntu 2
 |---|---|---|
 | [Herdr](https://herdr.dev/docs/install/) | 0.9.5 (0.9.4 or later: the plugin and `herdr-doctor` check it) | the panes |
 | [Herdr Core](https://herdr.dev/core/) `hc` | 0.1.20 (0.1.13 or later; below 0.1.20 `herdr-doctor` warns); the Core-native path ran on 0.1.21 | a job on Herdr Core, optional |
-| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 (2.1.295 or later on Herdr Core, for its status) | the lead, and workers |
+| Rex, the app and its `rex` CLI | 0.1.0-preview.25, API revision 24, on macOS, 2 Dec 2026 (the oldest `herdr-doctor --rex` accepts) | a job on Rex, a preview, optional ([REX.md](REX.md)) |
+| [Claude Code](https://code.claude.com/docs/en/setup) | 2.1.306 (2.1.295 or later on Herdr Core, for its status; 2.1.334 on Rex) | the lead, and workers |
 | [Codex CLI](https://developers.openai.com/codex/cli) | 0.163.0 (0.165.0 checked for `--no-daemon` on Herdr Core, 0.167.1 and 0.170.0 for a Codex lead's empty prompt) | workers, or the lead with `stampede new --lead codex`; optional |
 | [Cursor Agent](https://cursor.com/docs/cli/installation) | 2026.10.19 | workers, optional |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | 0.22.5 (flags checked with `--help`) | handed workers of a Herdr Core job, optional |
@@ -163,11 +165,11 @@ Run `stampede doctor` after you install, while the Herdr server is running.
 `stampede doctor` checks Python, this checkout (its `VERSION`, and that every module imports), and that `stampede`, `fleet-job` and the `herdr-*` helpers on your PATH point into this checkout.
 It checks your settings files too. While you have none of your own, one `ok` line says so and names `stampede setup` ([Your preferences](#your-preferences)).
 It also says whether [pstack](#pstack) is installed for the agent program that leads your jobs: `ok` when it is found or switched off, a `warn` with the install line when it is missing, never a `PROBLEM`.
-Then it passes on the lines of `herdr-doctor`. You can run `herdr-doctor` alone too; `stampede doctor` passes `--core` and `--tui` on to it.
+Then it passes on the lines of `herdr-doctor`. You can run `herdr-doctor` alone too; `stampede doctor` passes `--core`, `--tui` and `--rex` on to it.
 
-`herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), and Herdr Core when `hc` is on PATH.
-One usable backend is enough, and the last backend line names it. While one is usable, the other's gaps are only `warn` lines.
-`--tui` or `--core` checks only that one, and each gap there is a `PROBLEM`; a bot runs that before a job on that backend. It also checks:
+`herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), Herdr Core when `hc` is on PATH, and [Rex](#rex) when its CLI is found (`REX`, default `rex` on PATH).
+One usable backend is enough, and the last backend line names each usable one, such as `ok backend tui,rex`. While one is usable, the others' gaps are only `warn` lines.
+`--tui`, `--core` or `--rex` checks only that one, and each gap there is a `PROBLEM`; a bot runs that before a job on that backend. It also checks:
 - `herdr`, `jq`, `git` and `python3`, and the Herdr client and server versions;
 - `stampede --version` against the checkout's `VERSION`;
 - all four skill links, for each agent home folder that exists;
@@ -203,7 +205,7 @@ Press Enter to keep the answer in [brackets]. Nothing is saved before the end.
 3 of 7  The lead's model [<model id>]:
 4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]:
 5 of 7  Every worker's effort [medium]:
-6 of 7  Where do jobs run? tui (the Herdr TUI), core (Herdr Core) or auto (the TUI inside Herdr, else Core) [tui]:
+6 of 7  Where do jobs run? tui (the Herdr TUI), core (Herdr Core), rex (Rex, a preview) or auto (the TUI inside Herdr, else Core) [tui]:
 7 of 7  When is the work reviewed? end (one pass at the end), each (every pull request or step) or none [end]: each
 New file ~/.config/stampede/config.toml:
   # stampede settings, written by `stampede setup`. Edit this file by hand, or run setup again.
@@ -242,7 +244,7 @@ The command prints your home folder in full where this page shows `~`, and the m
 | the lead's model | `--lead-model` | a model of that agent program | `lead.claude.model` or `lead.codex.model`, for the agent that leads |
 | the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra` | `lead.claude.effort` or `lead.codex.effort` |
 | every worker's effort | `--worker-effort` | the same levels | `roles.<role>.effort`, for every role |
-| where jobs run | `--backend` | `tui`, `core` or `auto` | `backend` |
+| where jobs run | `--backend` | `tui`, `core`, `rex` or `auto` | `backend` |
 | when the work is reviewed | `--review` | `end`, `each` or `none` | `review.step` |
 
 Your own rules still hold: the lead's model must pass `lead.allow` and `lead.forbid`, and a worker's effort must stay under `workers.max_effort`. Setup refuses an answer they rule out.
@@ -362,6 +364,20 @@ The doctor's checks on Herdr Core:
 **Its settings.** `HC`, `HC_SESSION` and `HC_SOCKET` are environment-only: export them with the others ([Configure](CONFIGURE.md#environment-only-with-defaults)).
 A Core job does not pass on one left empty (such as config.example's `HC_SOCKET=`), and Herdr Core reads an empty `HC_SOCKET` as unset too.
 A bot that starts a Core job and tags it uses the job's key (`hc-<12 hex>`) in place of a workspace id ([remote/events-core.md](../remote/events-core.md)).
+
+## Rex
+
+Rex is a terminal app with sessions, tabs and panes, driven by its `rex` CLI. It is a preview, and an optional place to run a job ([REX.md](REX.md)).
+A job runs on it only when you ask: with `stampede new --rex`, or with `backend = "rex"` in your config (`stampede config set backend rex` writes it). `auto` never picks Rex.
+
+1. Install the Rex app, 0.1.0-preview.25 or later, and open it: stampede never starts its server.
+2. Inside a Rex pane, `rex` is on PATH. Outside one it may not be: set `REX` to the CLI's full path (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints it).
+3. Run `herdr-doctor --rex` (or `stampede doctor --rex`). It reads:
+   - `ok rex at <path>`, or `ok rex on PATH`: the CLI is there. Else `PROBLEM <rex> not found: set REX to the Rex CLI ...`.
+   - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
+   - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
+   - `ok backend rex` when all three pass.
+4. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
 
 ## Uninstall
 

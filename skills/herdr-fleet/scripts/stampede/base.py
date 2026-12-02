@@ -9,6 +9,7 @@ SHA = re.compile(r'[0-9a-f]{40}([0-9a-f]{24})?')
 GATE = re.compile(r'[0-9a-f]{12}')
 WS_ID = re.compile(r'w[0-9A-Za-z]+')
 KEY = re.compile(r'hc-[0-9a-f]{12}')  # a Herdr Core job's key, where a TUI job has its workspace id
+REX_KEY = re.compile(r'rex-[0-9a-f]{12}')  # a Rex job's key: its agents carry it, so the push hook knows them
 
 
 def line(value):

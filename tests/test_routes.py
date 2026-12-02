@@ -325,7 +325,8 @@ class Routes(unittest.TestCase):
         text = (ROOT / 'config.example').read_text().split('\n# Environment only')[1]
         names = sorted(set(re.findall(r'(?m)^# ([A-Z][A-Z0-9_]*)=', text))) + ['HERDR', 'HERDR_BIN_PATH', 'HERDR_PLUGIN_STATE_DIR']
         identity = ['HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID', 'HERDR_PLUGIN_EVENT_JSON',
-                    'HERDR_EVENTS_OWNER', 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'STAMPEDE_JOB_KEY', 'FLEET_JOB_DIR']
+                    'HERDR_EVENTS_OWNER', 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'STAMPEDE_JOB_KEY', 'FLEET_JOB_DIR',
+                    'REX_BLOCK', 'REX_SERVER', 'REX_BIN_DIR']
         for name in ('HERDR_EVENTS_ROUTES_DIR', 'HERDR_EVENTS_FALLBACK_ROUTE', 'HERDR_EVENTS_LAUNCHD', 'HERDR_DOCTOR_EXTRA'):
             self.assertIn(name, names)
         self.settings(''.join(f'{n}=v-{n}\n' for n in names + identity + ['PATH', 'OTHER']))

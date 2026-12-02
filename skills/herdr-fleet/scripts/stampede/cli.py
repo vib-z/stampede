@@ -4,7 +4,8 @@ import json, os, shlex, subprocess, sys
 from pathlib import Path
 
 from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, owner as owner_, hooks as hooks_, tui as tui_, native as native_, \
-    doctor as doctor_, check as check_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_
+    doctor as doctor_, check as check_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
+    rex as rex_
 
 
 def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yolo_in=None, cwd=None, tab=None, parent=None,
@@ -18,8 +19,9 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         agents_.check_worker(settings_.current(job), agent, kind, model, effort)
     if backend == 'native':
         return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program)
-    if tab or parent or outlive or program:
-        raise ValueError('--tab, --parent, --outlive-parent and a program after -- are for a native job (new --core)')
+    if (tab and backend != 'rex') or parent or outlive or program:
+        raise ValueError('--tab, --parent, --outlive-parent and a program after -- are for a native job (new --core)'
+                         + ('; on a Rex job, --tab and --cwd place an agent' if backend == 'rex' else ''))
     owner_.require_approval(job)
     if not base_.NAME.fullmatch(agent):
         raise ValueError('agent names are <role>-<scope>, lowercase')
@@ -35,6 +37,8 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         if missing:
             raise ValueError(f'brief {brief} is missing: {", ".join(missing)}; '
                              'fill them in on skills/herdr-fleet/references/brief.md and start again')
+    if backend == 'rex':
+        return start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead)
     if backend == 'core':
         if pane:
             return handed_.start_handed(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, lead)
@@ -77,8 +81,34 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     owner_.tell(job, agent, pointer)
 
 
+def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead):
+    """start on Rex: stampede opens the agent's pane in the job's session (rex.open_pane), its CLI running there in the
+    repo, --cwd or its yolo worktree, with its brief pointer as its first prompt. Claude and Codex only."""
+    if pane:
+        raise ValueError('--pane is for the Herdr TUI: on a Rex job stampede opens the pane (--tab names its tab, --cwd its folder)')
+    if kind not in ('claude', 'codex'):
+        raise ValueError(f'{kind} is not built for Rex jobs yet: start claude or codex')
+    if lead and kind != 'claude':
+        raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet)')
+    folder = Path(cwd or yolo_in or job_.workdir(job)).expanduser().resolve()
+    if yolo_in is not None and folder != Path(yolo_in).expanduser().resolve():
+        raise PermissionError(f'--yolo-in {yolo_in} and --cwd {cwd} differ: a yolo worker starts in its own worktree')
+    if not folder.is_dir():
+        raise ValueError(f'{folder} is not a folder: --cwd takes the folder the agent starts in')
+    tab = tab or ('lead' if lead else 'main')
+    rex_.free(job, agent)  # before cli_args, which rewrites the agent's hooks: a refused start leaves a live one as it was
+    args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
+    session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
+    job_.record(job, agent, kind, brief, args)
+    retry = f'stampede tell {job} {agent} "Read {brief}"'
+    if rex_.wait_started(session, block) == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {agent}: no status from it yet: clear the startup dialog in its Rex pane (tab {tab}); its '
+                         f'brief pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab)
+
+
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
-        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=()):
+        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
     kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.2-sol); with none, FLEET_LEAD_KIND, else claude.
     A fork of a Claude chat takes a Claude lead only.
@@ -89,7 +119,8 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     the Herdr app's space and tab labels, so the app shows them (STAMPEDE_APP_SPACE=1 is the standing choice).
     front: the chat that runs this, outside Herdr, stays the owner's only contact; the lead posts to <job>/outbox for it.
     relay: a core job of the earlier kind (follower, inbox, hooks); else a core job is native (core_native.new), where
-    space and max_helpers apply. no_gate: the gates switched off for this job (as --set gates.<name>=false)."""
+    space and max_helpers apply. no_gate: the gates switched off for this job (as --set gates.<name>=false).
+    rex: the whole job runs on Rex, in a new session of its own in cwd (new_rex)."""
     from . import relay as relay_
     if (space or max_helpers) and (relay or not core):
         raise ValueError('--space and --max-helpers are for a native job: new --core without --relay')
@@ -116,10 +147,14 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     def made(repo, code=None):
         """new ended well (exit 0), its lead launched: with pstack on and missing, the one line that says so. Never with
         a refusal, which stays one line, nor after a start that failed, whose line says nothing runs."""
-        note = '' if code else pstack_.missing(settings, kind, repo, core)
+        note = '' if code else pstack_.missing(settings, kind, repo, core or rex)
         if note:
             print(note, file=sys.stderr)
         return code
+    if rex:
+        repo = job_.core_repo(cwd)
+        settings, kind = resolve(repo)
+        return made(repo, new_rex(ask_file, name, review, fork, repo, front, kind, settings))
     if core:
         repo = repo_of(cwd)
         settings, kind = resolve(repo)
@@ -181,6 +216,41 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     made(repo)
 
 
+def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
+    """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its Claude lead in
+    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. Local
+    only: a bot's job and a Codex lead are refused before anything is made, and so is a Rex that is not running."""
+    if os.environ.get('HERDR_EVENTS_OWNER'):
+        raise ValueError('a bot\'s job is not built for Rex (no bot relay yet): start it on the Herdr TUI or Herdr Core')
+    if kind != 'claude':
+        raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet): drop --lead codex')
+    if fork is not None and not base_.SESSION.fullmatch(fork):
+        raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
+    rex_.rex('ls')  # a Rex that is not there, or not running, is said before anything is made
+    ask = Path(ask_file).expanduser().read_text()
+    job, name = job_.new_folder(name or job_.slug(ask), '')
+    lead = job_.make_job(repo, job, ask, '', review, name, front)
+    (job / 'backend').write_text('rex\n')
+    job_.mark_job(rex_.key(job), job)  # open until finish: the push hook stops its agents' pushes to the default branch
+    settings_.save(job, settings)
+    gates_.begin(job, settings, repo)
+    label = 'stampede-' + name
+    brief = job / 'briefs' / (lead + '.md')
+    brief.parent.mkdir()
+    brief.write_text(agents_.lead_brief(job, lead, '', review, fork, front=front, kind=kind, rex=label))
+    args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
+    pointer = f'You are {lead}. Read {brief} and do everything it says.'
+    session, block = rex_.open_session(job, label, repo, lead,
+                                       [agents_.cli(kind), *(['--resume', fork, '--fork-session'] if fork else []), *args, pointer])
+    job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
+    print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
+    if rex_.wait_started(session, block) == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {lead}: no status from it yet: clear the startup dialog in the Rex session {label}, '
+                         f'tab lead; its brief pointer is its first prompt. If it then sits idle: stampede tell {job} lead "Read {brief}"',
+                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=f'stampede tell {job} lead "Read {brief}"')
+    out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session)
+
+
 GROUPS = (  # the top-level help, in the order an agent meets the commands; hook and the _ commands stay out of it
     ('start a job', (('new', 'make a job folder and start its lead'),)),
     ('work in it', (('start', 'start a worker (or a restarted lead) in the job'),
@@ -213,6 +283,7 @@ TOP_EPILOG = '''start a job:
   stampede new --file ask.md                    on the Herdr TUI (the default): inside Herdr, the lead gets a tab
                                                 of this workspace; outside it, pass --workspace or --pane
   stampede new --core --file ask.md --cwd .     on Herdr Core, only when asked: --core or the setting backend
+  stampede new --rex --file ask.md --cwd .      on Rex (a preview), only when asked: --rex or the setting backend
 Each command takes the job folder new prints. `stampede <command> --help` has its flags and examples;
 USING.md in the stampede checkout has the whole flow.'''
 EXAMPLES = {
@@ -220,7 +291,8 @@ EXAMPLES = {
   stampede new --file ask.md
   stampede new --file ask.md --lead-model claude-fable-5-2 --lead-effort xhigh
   stampede new --core --file ask.md --cwd ~/code/app --lead codex
-  stampede new --core --file ask.md --cwd ~/code/app --front-door     # a chat outside Herdr runs it, on Herdr Core''',
+  stampede new --core --file ask.md --cwd ~/code/app --front-door     # a chat outside Herdr runs it, on Herdr Core
+  stampede new --rex --file ask.md --cwd ~/code/app     # on Rex, only when asked''',
     'start': '''examples:
   stampede start <job> build-api --brief <job>/briefs/build-api.md --pane w1:p3     # the role build: its kind, model, effort
   stampede start <job> review-api --brief <job>/briefs/review-api.md     # a Core job: the role review
@@ -322,7 +394,9 @@ def parse_and_run(argv):
     p.add_argument('--workspace', help='the Herdr workspace for the lead\'s tab (default: $HERDR_WORKSPACE_ID; Herdr TUI only)')
     p.add_argument('--core', action='store_true', help='run the job on Herdr Core (hc) in --cwd: every agent is a Core terminal and '
                    'nothing is handed to a Herdr TUI pane (that is --core --relay)')
-    p.add_argument('--cwd', help='on Herdr Core: the repo the agents work in (default: the git root of the current folder)')
+    p.add_argument('--rex', action='store_true', help='run the job on Rex (a preview), only when asked: a new Rex session of its own '
+                   'in --cwd, the lead in its tab lead, each worker in a pane (docs/REX.md)')
+    p.add_argument('--cwd', help='on Herdr Core or Rex: the repo the agents work in (default: the git root of the current folder)')
     p.add_argument('--name', help='the job\'s short name (default: made from the ask); the lead is lead-<name>')
     p.add_argument('--review', action='store_true', help='the owner sees the plan first: no worker starts before stampede approve')
     p.add_argument('--pane', help="an existing empty pane for the lead (a fresh workspace's root pane); its tab becomes lead")
@@ -424,6 +498,7 @@ def parse_and_run(argv):
                           'Exit 1 when any line is a PROBLEM.')
     p.add_argument('--core', action='store_true', help='check Herdr Core only (passed to herdr-doctor)')
     p.add_argument('--tui', action='store_true', help='check the Herdr TUI only (passed to herdr-doctor)')
+    p.add_argument('--rex', action='store_true', help='check Rex only (passed to herdr-doctor)')
     json_flag(p, '{"ok": bool, "checks": [{"name", "level", "text", "fix"}]}')
     p = command('check', 'Run the fast part of this checkout\'s unit tests (under 15 seconds) in a scratch HOME, with no herdr or hc\n'
                          'on PATH, so nothing reaches a live job. One line per test module, then the total. Exit 0 or 1.')
@@ -450,7 +525,7 @@ def parse_and_run(argv):
                      'tui (the Herdr TUI, the default), core (Herdr Core) or auto. It takes backend only.',
                      epilog='examples:\n  stampede config set backend core\n  stampede config set backend tui', formatter_class=form)
     s.add_argument('key', help='backend')
-    s.add_argument('value', help='tui, core or auto')
+    s.add_argument('value', help='tui, core, rex or auto')
     json_flag(s)
     p = p.add_parser('show', description='Every setting and the layer that set it; exit 1 when the config has problems.',
                      epilog=EXAMPLES['config'], formatter_class=form)
@@ -501,7 +576,7 @@ def parse_and_run(argv):
     if getattr(a, 'job', None) and a.cmd != 'hook':
         out_.fact(job=str(Path(a.job).expanduser().absolute()))
     if a.cmd == 'start' and job_.backend(a.job) != 'native':
-        missing = [flag for flag, value in (('--brief', a.brief), ('--pane', a.pane or job_.backend(a.job) == 'core'))
+        missing = [flag for flag, value in (('--brief', a.brief), ('--pane', a.pane or job_.backend(a.job) in ('core', 'rex')))
                    if not value]
         if missing:
             start_parser.error('the following arguments are required: ' + ', '.join(missing))
@@ -512,7 +587,7 @@ def parse_and_run(argv):
             raise
         out_.refuse('stampede ' + a.cmd + ': ' + base_.line(error), error.command if isinstance(error, base_.Retry) else None)
         return 2
-    except (hcapi_.HcError, herdrapi_.HerdrError, OSError) as error:  # Herdr, Herdr Core or a program failed: one line, never a traceback
+    except (hcapi_.HcError, herdrapi_.HerdrError, rex_.RexError, OSError) as error:  # Herdr, Core, Rex or a program failed: one line
         out_.refuse('stampede ' + a.cmd + ': ' + base_.line(error))
         return 1
 
@@ -540,6 +615,19 @@ def backend_for(a):
     if choice == 'auto' and not os.environ.get('HERDR_WORKSPACE_ID'):
         return True, 'backend auto: not inside a Herdr pane'
     return False, ''
+
+
+def rex_for(a):
+    """new on Rex: (True, why) for --rex, or for the setting backend rex when no flag names another backend; Rex is
+    never picked for anyone (auto keeps the Herdr TUI and Core). --rex with another backend's flag is refused."""
+    others = [flag for flag, given in (('--core', a.core), ('--relay', a.relay), ('--pane', a.pane), ('--workspace', a.workspace),
+                                       ('--app-space', a.app_space), ('--space', a.space), ('--max-helpers', a.max_helpers)) if given]
+    if a.rex and others:
+        raise ValueError(f'--rex runs the job on Rex, and {others[0]} is for another backend: drop one of them')
+    if a.rex or others:
+        return a.rex, '--rex' if a.rex else ''
+    choice = settings_.load(repo=repo_of(a.cwd), env=os.environ, sets=settings_.SETS).get('backend')
+    return (True, 'backend rex') if choice == 'rex' else (False, '')
 
 
 def role_defaults(job, agent, kind, model, effort):
@@ -572,7 +660,7 @@ NATIVE_ONLY = ('next', 'tree', 'snapshot', 'reopen', 'close')
 def run(a):
     from . import relay as relay_
     if a.cmd == 'doctor':
-        return doctor_.main(a.core, a.tui, a.json)
+        return doctor_.main(a.core, a.tui, a.json, a.rex)
     if a.cmd == 'check':
         return check_.main(a.full, a.json)
     for pair in getattr(a, 'set', None) or []:
@@ -594,11 +682,20 @@ def run(a):
         unknown = [name for name in a.no_gate if name not in gates_.names()]
         if unknown:
             raise ValueError(f'--no-gate {unknown[0]} is no gate: it takes ' + ', '.join(gates_.names()))
+        rex, why = rex_for(a)
+        if rex:
+            out_.fact(backend='rex')
+            repo = job_.core_repo(a.cwd)
+            out_.fact(repo=str(repo))
+            print(f'on Rex ({why}), repo {repo}', flush=True)
+            return new(a.file, None, a.name, a.review, None, a.fork, cwd=a.cwd, front=a.front_door, kind=a.lead,
+                       lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True)
         core, why = backend_for(a)
         out_.fact(backend=('core' if a.relay else 'native') if core else 'tui')  # as <job>/backend names it
         if not (core or a.workspace or a.pane or os.environ.get('HERDR_WORKSPACE_ID')):  # no retry: Core only when asked
             raise ValueError('new runs the job on the Herdr TUI and needs a Herdr pane: run it inside Herdr, or pass --workspace '
-                             'or --pane; to run the job on Herdr Core instead, add --core, or for every job: stampede config set backend core')
+                             'or --pane; to run the job on Herdr Core instead, add --core, or for every job: stampede config set backend core'
+                             + ('; inside Rex, add --rex' if os.environ.get('REX_BLOCK') else ''))
         if a.cwd and not core:
             raise ValueError('--cwd is for a job on Herdr Core (new --core)')
         if a.relay and not core:
@@ -630,6 +727,8 @@ def run(a):
         raise ValueError(f'{a.cmd} is for a native job (new --core); {job} is a {job_.backend(job)} job')
     if a.cmd in ('hook', '_deliver', '_wake') and job_.backend(job) == 'native':
         return 0  # no hooks, no inbox and no deliverer on a native job: Core carries every message
+    if a.cmd == '_reopen' and job_.backend(job) == 'rex':
+        raise ValueError('reopen is not built for Rex jobs yet: start each agent again with stampede start')
     if a.cmd == '_reopen' and job_.backend(job) == 'native':
         raise ValueError('_reopen is for a relay job; a native job reopens with stampede reopen')
     if a.cmd == 'next':

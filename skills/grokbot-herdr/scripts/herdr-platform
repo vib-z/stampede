@@ -71,7 +71,7 @@ else
       '') herdr_settings_skipped="$herdr_settings_skipped $_hp_n";;
       HERDR_ENV|HERDR_PANE_ID|HERDR_TAB_ID|HERDR_WORKSPACE_ID|HERDR_PLUGIN_EVENT_JSON|HERDR_EVENTS_OWNER) ;;
       HC_TERMINAL_*|HC_SCOPE|STAMPEDE_JOB_KEY|FLEET_JOB_DIR) ;;
-      FLEET_*|HERDR|HERDR_*|HC|HC_*|STAMPEDE_*)   # never over the environment; a later line for a name wins, as in a shell
+      FLEET_*|HERDR|HERDR_*|HC|HC_*|STAMPEDE_*|REX)   # never over the environment; a later line for a name wins, as in a shell
         case $_hp_seen in
           *" $_hp_k "*) export "$_hp_k=$_hp_out";;
           *) [ -n "${!_hp_k+x}" ] || { export "$_hp_k=$_hp_out"; _hp_seen="$_hp_seen$_hp_k "; };;

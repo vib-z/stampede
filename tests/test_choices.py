@@ -108,7 +108,7 @@ class Backend(Choices):
         self.config('backend = "cloud"\n')
         code, _, err = self.new('--core')
         self.assertEqual(code, 2)
-        self.assertIn('backend must be one of auto, tui, core, not \'cloud\'', err)
+        self.assertIn('backend must be one of auto, tui, core, rex, not \'cloud\'', err)
 
     def test_an_explicit_core_start_names_its_repo_first_and_as_a_fact(self):
         code, out, err = self.new('--core')
@@ -296,7 +296,7 @@ class SetBackend(Choices):
         code, out, err = self.set('lead.kind', 'codex')
         self.assertEqual((code, out, err.strip()), (2, '', f'stampede config: config set takes backend only; for lead.kind, edit {self.user}'))
         code, _, err = self.set('backend', 'cloud')
-        self.assertEqual((code, err.strip()), (2, "stampede config: backend must be one of auto, tui, core, not 'cloud'"))
+        self.assertEqual((code, err.strip()), (2, "stampede config: backend must be one of auto, tui, core, rex, not 'cloud'"))
         self.assertFalse(self.user.exists())
         self.assertFalse((self.repo / '.stampede.toml').exists())
 

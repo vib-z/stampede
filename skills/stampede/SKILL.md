@@ -5,9 +5,9 @@ description: The front door for stampede, from any project chat (Claude desktop,
 
 # stampede (front door)
 
-For: handing one big ask to a lead agent in Herdr, then relaying between owner and lead until it ends.
+For: handing one big ask to a lead agent, then relaying between owner and lead until it ends.
 You are the front door, not the lead: never run the job yourself.
-Every command's flags, printed lines and exit codes: [docs/CLI.md](../../docs/CLI.md). Go by each line's first word, or `--json` where a command has it.
+Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). Go by each line's first word, or `--json` where a command has it.
 
 ## Steps
 
@@ -24,9 +24,9 @@ stampede new --file "$ASK" --pane "$P" --name <job> --front-door            # ou
 stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # outside Herdr, on Herdr Core
 ```
 
-   - The TUI is the default; Herdr Core only when the owner asks: `--core`, or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
+   - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md)), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
    - `--lead codex` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
-   - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude (refused with `--lead codex`).
+   - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).
    - On Core, drop `--front-door` only if the owner watches the lead's terminal. `--core --relay` only to hand Cursor, Hermes or Kimi to a TUI pane ([core-relay.md](../herdr-fleet/references/core-relay.md)); it refuses `--front-door`.
 6. **Read what it prints.** `<lead> <job dir>`: tell the owner the lead's name and, on the TUI, the workspace label. `BLOCKED <lead>: ...` on the TUI: `herdr agent read <lead> --source visible --lines 30`, clear the startup dialog, then send the `stampede tell` line it printed. Any other `BLOCKED` or `NOT READY`: do what the line says; never start a second lead. Exit 2: refused, nothing made.

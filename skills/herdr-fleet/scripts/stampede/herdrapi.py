@@ -4,16 +4,17 @@ import json, os, subprocess
 from . import base as base_
 
 CORE_TERMINAL = ('HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE')  # set by Herdr Core in each of its terminals
-AGENT_HOSTS = ('herdr', 'herdr-core', 'hc')  # the Herdr server, and Herdr Core's core, holder and CLI
+AGENT_HOSTS = ('herdr', 'herdr-core', 'hc', 'rex', 'Rex')  # the Herdr server, Herdr Core's core, holder and CLI, the Rex server and app
+REX_PANE = 'REX_BLOCK'  # set by Rex in each of its panes; REX_SERVER is not a marker: the rex CLI reads it anywhere
 
 
 def inside_herdr(env=None, pid=None):
-    """True for a command run in a Herdr pane or a Herdr Core terminal, or anywhere under the Herdr server or a Core
-    process (hc exec included): an agent's own command.
+    """True for a command run in a Herdr pane, a Herdr Core terminal or a Rex pane, or anywhere under the Herdr server, a
+    Core process (hc exec included) or the Rex server: an agent's own command.
     ponytail: same Unix user, so a determined agent could still write the record or reach this over ssh; the boundary
     is auto mode plus this refusal. Upgrade: an approval signed on the bot's own computer."""
     env = os.environ if env is None else env
-    if env.get('HERDR_ENV') or env.get('HERDR_PANE_ID') or any(env.get(name) for name in CORE_TERMINAL):
+    if env.get('HERDR_ENV') or env.get('HERDR_PANE_ID') or env.get(REX_PANE) or any(env.get(name) for name in CORE_TERMINAL):
         return True
     try:
         ps = subprocess.run(['ps', '-axo', 'pid=,ppid=,comm='], capture_output=True, text=True)

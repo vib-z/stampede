@@ -29,7 +29,7 @@ It comes back to you only with real questions, and to ask before anything risky.
 - git, jq and curl, three small tools for the terminal.
 - Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or to [lead a job](docs/GUIDE.md#use-one-job-start-to-finish) with `--lead codex`.
 
-Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), a second way to run jobs, and [pstack](docs/GUIDE.md#works-well-with), rules for coding jobs.
+Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md) or [Rex](docs/REX.md) to run jobs, and [pstack](docs/GUIDE.md#works-well-with) for coding jobs.
 The versions we tested: [docs/SETUP.md](docs/SETUP.md#what-you-need).
 
 ## Install
@@ -88,7 +88,7 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 
 - [The guide](docs/GUIDE.md): how a job flows, what stampede works with, one job command by command, and every way to start one.
 - [Setup](docs/SETUP.md): the full install, updating, the one-time settings and uninstalling.
-- [Herdr Core](docs/CORE.md): how to run a job on Herdr Core, a second way to run jobs, without Herdr's tabs and panes. Jobs use it only when you ask.
+- [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md): how to run a job on Herdr Core, without Herdr's tabs and panes, or on Rex, a preview. Jobs use them only when you ask.
 - [Safety](docs/SAFETY.md): every step that needs your yes, and what the code holds.
 - [Configure](docs/CONFIGURE.md): every setting and its default, such as effort (how hard an agent thinks): extra high for the lead, medium for the others, and how to change both.
 - [Troubleshoot](docs/TROUBLESHOOT.md): each message you may see, its fix, and the FAQ.

@@ -72,7 +72,7 @@ A role's effort goes only with its own CLI. With `--kind codex` on a Claude role
 
 | key | default | environment | what it does |
 |---|---|---|---|
-| `backend` | `tui` | | where `stampede new` runs a job given no `--core`, `--pane` or `--workspace`: `tui` (the Herdr TUI; outside a Herdr pane `new` refuses), `core` (Herdr Core), or `auto` if you ask for it (the TUI inside a Herdr pane, Core anywhere else). `stampede config set backend <tui\|core\|auto>` writes it to your file (user only) |
+| `backend` | `tui` | | where `stampede new` runs a job given no `--core`, `--rex`, `--pane` or `--workspace`: `tui` (the Herdr TUI; outside a Herdr pane `new` refuses), `core` (Herdr Core), `rex` ([Rex](REX.md), a preview), or `auto` if you ask for it (the TUI inside a Herdr pane, Core anywhere else; never Rex). A flag for another backend wins over it. `stampede config set backend <tui\|core\|rex\|auto>` writes it to your file (user only) |
 | `jobs_root` | `~/code/herdr-jobs` | `FLEET_JOBS_ROOT` | where job folders go: every job folder, on every backend, is `<root>/jobs/<date>-<owner or local>-<slug>`, never in a repo (user only) |
 | `trust_root` | `~/code` | `FLEET_TRUST_ROOT` | the folder your trusted repos sit in. A Core job's repo must sit under it (user only). `herdr-trust` and `herdr-doctor` read only `FLEET_TRUST_ROOT`: if you move the root, export that too |
 | `lead.kind` | `claude` | `FLEET_LEAD_KIND` | the lead's CLI when `stampede new` has no `--lead`: `claude` or `codex`, on the Herdr TUI and on Herdr Core. `--fork` takes `claude` only |
@@ -128,6 +128,7 @@ The relay scripts read that file themselves, so the hooks and the timers see it 
 | `HERDR_DOCTOR_EXTRA` | unset | an absolute path to an executable of your own that `herdr-doctor` runs last, never through a shell, with empty stdin. Its first 64 KB print with control bytes removed (cut at a line end, with a line that says so). Each line that starts `PROBLEM` counts toward exit 1, all of them. A missing or failing one, or one not done in 30 seconds (it and its process group are ended), is one `warn` |
 | `HERDR_EVENTS_OWNER` | unset | set per command by a bot, never in a config file: at `stampede new`, the bot that started the job (else the workspace's owner tag), so its gates go back to it |
 | `HC` | `hc` | the Herdr Core binary, 0.1.13 or later |
+| `REX` | `rex` | the [Rex](REX.md) CLI, 0.1.0-preview.25 or later (API revision 24). Outside a Rex pane it may not be on `PATH`; inside one it is `$REX_BIN_DIR/rex` |
 | `HC_SESSION` | `default` | Herdr Core's own: which core; each name is a separate core with its own terminals and state. A Core job keeps the one it was made with (`<job>/endpoint`) and passes it to every terminal; a command from a shell set to another is refused |
 | `HC_SOCKET` | Core's default path for the session | Herdr Core's own: that core's socket; passed on like `HC_SESSION`. Set to the default socket's own path, it is the default core |
 | `STAMPEDE_APP_SPACE` | `0` | `1`: every `stampede new --core --relay` job labels its lead and workers for the Herdr app, as `--app-space` does ([core-relay.md](../skills/herdr-fleet/references/core-relay.md#in-the-herdr-app)); a Core job always carries the app's labels |

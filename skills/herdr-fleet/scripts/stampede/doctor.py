@@ -99,8 +99,8 @@ def pstack():
 CHECKS = (python, checkout, commands, config, pstack)  # each returns its lines; a new check is one more function here
 
 
-def herdr_doctor(core, tui):
-    flags = (['--core'] if core else []) + (['--tui'] if tui else [])
+def herdr_doctor(core, tui, rex=False):
+    flags = (['--core'] if core else []) + (['--tui'] if tui else []) + (['--rex'] if rex else [])
     try:
         done = subprocess.run([str(HELPERS / 'herdr-doctor'), *flags], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError) as error:
@@ -118,10 +118,10 @@ def herdr_doctor(core, tui):
     return out
 
 
-def main(core=False, tui=False, as_json=False):
-    if core and tui:
-        raise ValueError('doctor takes --core or --tui, not both (with neither it checks each backend installed)')
-    found = [c for step in CHECKS for c in step()] + herdr_doctor(core, tui)
+def main(core=False, tui=False, as_json=False, rex=False):
+    if core + tui + rex > 1:
+        raise ValueError('doctor takes one of --core, --tui or --rex (with none it checks each backend installed)')
+    found = [c for step in CHECKS for c in step()] + herdr_doctor(core, tui, rex)
     checks = [{**c, 'text': shown(c['text']), 'fix': shown(c['fix'])} for c in found]  # the one place output is redacted
     ok = not any(c['level'] == 'PROBLEM' for c in checks)
     if as_json:

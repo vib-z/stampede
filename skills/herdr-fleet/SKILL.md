@@ -18,7 +18,7 @@ Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../d
 
 Four questions: **length** (under an hour, or hours), **agents** (one family, or a mix), **risk** (merge, push, send, spend, publish, deploy) and **durability** (must it survive a restart).
 
-- **Small** (all four small): no stampede job. One agent with its own subagents, in a pane of its own with the `herdr-events-owner` tag, sent a [brief](references/brief.md) with `herdr-send`. Such as one bug fix.
+- **Small** (all four small): no stampede job. One agent with its own subagents, in a pane of its own with the `herdr-events-owner` tag, sent a [brief](references/brief.md) with `herdr-send`.
 - **Big** (any one big): a stampede job, with gates and a reopen record.
 - **Unsure:** start small; promote at the first big signal.
 - Never a bare agent CLI over ssh or nohup.
@@ -34,7 +34,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 4. **Contract first:** types, stubs and one failing test, committed before any worker starts.
 5. **Briefs** in `<job>/briefs/`; `<job>/register.md` holds agent, pane, model, worktree, status.
 6. **Start:** `stampede start <job> <role>-<scope> --brief <file>` (TUI: `--pane`); its role sets CLI, model and effort (`medium`).
-7. **Wait:** end your turn; hooks (TUI) or Core's notes wake you. Ask the owner with `stampede ask` and keep working.
+7. **Wait:** end your turn; hooks or Core's notes wake you. Ask the owner with `stampede ask` and keep working.
 8. **Review** as `review.step` says: [review.md](references/review.md).
 9. **Integrate:** read the reports, run the full checks once, do every shared git write, push the work branch, open a DRAFT PR.
 10. **Merge:** `stampede ask <job> --gate --kind merge --sha <sha> --pr <n> "<action>"`; once `stampede gate-ok` prints `APPROVED`, `stampede merge <job> <n> --sha <sha> --review <report> --gate <gate>`.
@@ -43,7 +43,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 ## Hard rules
 
 - Never close, rename or prompt what you did not create.
-- Never type into a pane the owner has focused (`herdr agent get <name> | jq .result.agent.focused`).
+- Never type into a pane the owner has focused (`herdr agent get <name>`, `.focused`).
 - Never act on a gate without the yes in [gates.md](references/gates.md), the one list.
 - Never `gh pr merge`: only `stampede merge`, at the reviewed commit.
 - Never close anything because the job ended: ask last; no answer is a no.
@@ -65,6 +65,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 
 - [tui.md](references/tui.md): a Herdr TUI job, start to close.
 - [core.md](references/core.md): a Herdr Core job.
+- [rex.md](references/rex.md): a Rex job.
 - [core-relay.md](references/core-relay.md): a `--core --relay` job (deprecated).
 - [front-door.md](references/front-door.md): a `--front-door` job.
 - [gates.md](references/gates.md): before a merge, push, deploy, publish, send, spend or close.
