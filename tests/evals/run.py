@@ -1263,7 +1263,7 @@ def d10():
               and 'warn herdr server not running' in core_only[1],
               'Core down, the TUI up: a warn, ok backend tui': backend(tui_only[1]) == ['ok backend tui'] and not gaps(tui_only[1])
               and 'warn Herdr Core not running' in tui_only[1],
-              'neither usable: PROBLEM lines, exit non-zero': neither[0] != 0 and backend(neither[1]) == ['PROBLEM no usable backend: fix the Herdr TUI or the Herdr Core lines above (a job runs on either)']
+              'neither usable: PROBLEM lines, exit non-zero': neither[0] != 0 and backend(neither[1]) == ['PROBLEM no usable backend: fix the backend lines above (a job runs on any one of them)']
               and len(gaps(neither[1])) == 2,
               '--tui with the TUI down is a PROBLEM though Core is up': one[0] != 0 and bool(gaps(one[1])) and 'Herdr Core' not in one[1]}
     return ev.done(all(checks.values()), '; '.join(f'{k} {"ok" if v else "NO"}' for k, v in checks.items())

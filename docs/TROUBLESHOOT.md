@@ -29,7 +29,7 @@ PATH is the list of folders your terminal searches for commands. More: [Setup pr
 | `PROBLEM herdr <version> is older than 0.9.4` or `herdr --version printed no version` | update Herdr, then restart its server yourself |
 | `PROBLEM herdr server not running` (a `warn` while Herdr Core is usable) | start Herdr (run `herdr` in a terminal), then run `herdr-doctor` again |
 | `PROBLEM Herdr Core not running` from `herdr-doctor --core` | start the core yourself (`hc server start`), then check again. The doctor and stampede never start one |
-| `PROBLEM no usable backend` | neither the Herdr TUI nor Herdr Core can run a job: fix the lines above it for one of them |
+| `PROBLEM no usable backend` | no backend that is installed (the Herdr TUI, Herdr Core or Rex) can run a job: fix the lines above it for one of them |
 | `PROBLEM` lines for stampede on PATH, linked skills or the relay's timers from `herdr-doctor --core` in a checkout that is not installed | expected until `install.sh` runs. The Core checks are the `ok hc`, `ok Herdr Core answers`, `ok claude` and `ok codex` lines |
 | `warn hc <version> is older than 0.1.20` | `hc update`, then reopen each open Core job's terminals once (end each, then `bash <job>/reopen.sh`): terminals opened before the update keep the old behaviour |
 | `warn <N> terminal(s) were opened before the Herdr Core bundle here was installed` (macOS) | those terminals keep their old holder (local network and microphone access, and later fixes). Reopen each once, a job's with its `reopen.sh` |
