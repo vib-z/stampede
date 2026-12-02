@@ -26,7 +26,7 @@ class Doctor(unittest.TestCase):
         for app in ('.claude', '.codex'):
             (self.home / app).mkdir()
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_'))}
+                    if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_', 'REX'))}  # REX names a Rex CLI: none here
         self.env.update(HOME=str(self.home), PATH=f'{self.bin}:/opt/homebrew/bin:/usr/bin:/bin',
                         STAMPEDE_NO_UPDATE_CHECK='1', HC_SOCKET=str(self.home / 'no-core.sock'))  # never this machine's own core
         for name in ('XDG_STATE_HOME', 'XDG_CONFIG_HOME'):   # a GitHub Linux runner sets both: the settings file is HOME's
@@ -399,12 +399,43 @@ echo disabled; exit 1
         self.assertIn('ok herdr on PATH', self.doctor('--tui').stdout)
         self.assertIn(f'ok herdr (found in {self.bin})', self.doctor('--tui', PATH='/usr/bin:/bin').stdout)
 
+    def rex(self, **state):
+        """The environment of a fake Rex CLI, named by REX as outside a Rex pane, whose state is state."""
+        fake = self.home / 'fake-rex'
+        fake.mkdir(exist_ok=True)
+        (fake / 'state.json').write_text(json.dumps(state))
+        return {'REX': str(ROOT / 'tests/fake_rex.py'), 'FAKE_REX': str(fake)}
+
+    def test_a_usable_rex_joins_the_backend_line(self):
+        result = self.doctor(**self.rex())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f'ok rex at {ROOT}/tests/fake_rex.py\n', result.stdout)
+        self.assertIn('ok rex 0.1.0-preview.25 (API revision 24)\nok Rex server answers\n', result.stdout)
+        self.assertIn('ok backend tui,rex\n', result.stdout)
+        alone = self.doctor('--rex', **self.rex())
+        self.assertIn('ok backend rex\n', alone.stdout)
+        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0])
+        self.assertNotIn('rex', self.doctor().stdout.lower().replace('ok backend tui', ''), 'no Rex CLI: Rex is not checked')
+
+    def test_a_rex_gap_is_a_problem_with_rex_and_a_warn_beside_a_usable_backend(self):
+        down = self.rex(server=False)
+        self.assert_problem(self.doctor('--rex', **down), 'Rex server not running: open the Rex app (this check never starts it)')
+        beside = self.doctor(**down)
+        self.assertEqual(beside.returncode, 0, beside.stdout)
+        self.assertIn('warn Rex server not running', beside.stdout)
+        self.assertIn('ok backend tui\n', beside.stdout)
+        self.assert_problem(self.doctor('--rex', **self.rex(version=['0.1.0-preview.20', 19])),
+                            'Rex 0.1.0-preview.20 (API revision 19) is older than 0.1.0-preview.25 (API revision 24): update Rex')
+        self.assert_problem(self.doctor('--rex', REX=str(self.home / 'no-rex')),
+                            f'{self.home}/no-rex not found: set REX to the Rex CLI (in a Rex pane it is $REX_BIN_DIR/rex)')
+        self.assertIn('PROBLEM no usable backend', self.doctor(TEST_SERVER_STATE='stopped', **down).stdout)
+
     def test_help_and_usage_do_not_run_health_checks(self):
         for flag in ('--help', '-h'):
             result = self.doctor(flag)
             self.assertEqual(result.returncode, 0)
-            self.assertEqual(result.stdout, 'usage: herdr-doctor [--relay] [--tui|--core] [-h|--help]\n')
-        for args in (('--unknown',), ('relay',), ('--relay', 'extra')):
+            self.assertEqual(result.stdout, 'usage: herdr-doctor [--relay] [--tui|--core|--rex] [-h|--help]\n')
+        for args in (('--unknown',), ('relay',), ('--relay', 'extra'), ('--rex', '--core')):
             result = self.doctor(*args)
             self.assertEqual(result.returncode, 2)
             self.assertIn('usage: herdr-doctor', result.stderr)

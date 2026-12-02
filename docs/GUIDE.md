@@ -14,6 +14,7 @@ To install stampede, see [Setup](SETUP.md). The short version is the [README](..
 - **Lead:** the one agent that plans the job and does it. **Worker:** an extra agent the lead brings in. On Herdr Core a worker is called a helper.
 - **Herdr:** an app that shows each agent in its own **pane**, a box in its window. A **tab** holds a group of panes. The app, with its tabs and panes, is the **Herdr TUI** (an app drawn in text inside a terminal).
 - **Herdr Core:** a second way to run a job, in plain terminals with no tabs or panes ([Herdr Core](CORE.md)).
+- **Rex:** a terminal app with sessions, tabs and panes, and a preview third way to run a job ([Rex](REX.md)).
 - **Terminal:** the app where you type commands. **CLI:** a program you run in a terminal.
 - **Repo:** your project's folder, kept with **git**, a tool that saves the history of your files.
 - **Commit:** one saved change. **Branch:** a separate line of changes beside the main code. **Push:** sending commits to GitHub.
@@ -97,6 +98,8 @@ Gate questions then reach your phone through Moshi, if you use it. Otherwise you
 **On Herdr Core instead of the Herdr TUI.** Set up and check [Herdr Core](CORE.md) first. Then ask *"With stampede, on Herdr Core: ..."*.
 The front door then runs `stampede new` with `--core`. A job runs on Herdr Core only when you ask for it.
 
+**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, and no phone or bot yet.
+
 **Limits.**
 
 - It runs on macOS and Linux. What differs on Linux: [docs/LINUX.md](LINUX.md).
@@ -107,7 +110,7 @@ The full install, with everything you need: [Install](SETUP.md#install). A whole
 
 ## Works with
 
-**Agents.** The lead runs on Claude Code, or on Codex if you pick it, on the Herdr TUI or on Herdr Core ([Pick the lead](#use-one-job-start-to-finish)).
+**Agents.** The lead runs on Claude Code, or on Codex if you pick it, on the Herdr TUI or on Herdr Core; on [Rex](REX.md) it is Claude ([Pick the lead](#use-one-job-start-to-finish)).
 Workers run on Claude Code, Codex or Cursor. `stampede start --kind claude|codex|cursor` starts each one with its own hooks and auto mode.
 A [Herdr Core](CORE.md) job (`--core`, without `--relay`) can run any other CLI as a plain program. The earlier `--core --relay` path hands Cursor, Hermes and Kimi workers to Herdr TUI panes.
 
@@ -245,9 +248,10 @@ inbox/        messages to each agent, one file per agent (not on Core)
 questions/    a worker's questions, as files for the lead
 asks/         questions out to your phone, while they wait; on Core, a phone answer the lead could not take
 owner         the bot that started the job, when one did: its gates go back to it
-workspace     the Herdr workspace id, or a Herdr Core job's key hc-<12 hex>; while the job is open,
+workspace     the Herdr workspace id, a Herdr Core job's key hc-<12 hex>, or a Rex job's rex-<12 hex>; while open,
               ~/.config/herdr-events/jobs/<id> names this job
-backend       native for a Herdr Core job, core for one on --relay (no file: the Herdr TUI)
+backend       native for a Herdr Core job, core for one on --relay, rex for a Rex job (no file: the Herdr TUI)
+rex.json      a Rex job's session, its tabs and each agent's pane
 endpoint      the Herdr Core a Core job was made on (HC_SESSION, HC_SOCKET);
               every later command uses it
 space         a Core job's space name (the lead's stampede.space label)
@@ -458,6 +462,7 @@ A front door is the chat or bot you ask. Every front door writes the ask and run
 | front door | how you ask | where answers arrive | guide |
 |---|---|---|---|
 | a chat in Herdr | type the ask in a Claude pane | the lead's pane, plus a Moshi card | [walkthrough](#use-one-job-start-to-finish) |
+| a chat in Rex | type the ask in a Claude pane in Rex; the job runs on Rex (`--rex`) | the lead's pane in Rex | [Rex](REX.md) |
 | Claude desktop or the Claude app | Remote Control into a session on the machine | the lead's row in the Claude app, plus Moshi | [remote/claude-code.md](../remote/claude-code.md) |
 | Codex desktop or the ChatGPT app | Codex on the connected machine | Moshi | [remote/codex.md](../remote/codex.md) |
 | Cursor | a Cursor chat on the machine runs the same two commands | Moshi | [remote/other.md](../remote/other.md) |
@@ -465,7 +470,7 @@ A front door is the chat or bot you ask. Every front door writes the ask and run
 | any other bot | the same as Grok Bot | its webhook | [remote/other.md](../remote/other.md) |
 | a whole remote computer | Herdr, the CLIs and stampede on one computer | any of the above | [remote/any-machine/](../remote/any-machine/README.md) |
 
-Any front door can run the job on Herdr Core instead, when you ask: it passes `--core --cwd <repo>`. What it then hears: [How it works](#how-it-works), and [Herdr Core](CORE.md).
+Any front door can run the job on Herdr Core instead, when you ask: it passes `--core --cwd <repo>`. Claude and Codex can run it on [Rex](REX.md) with `--rex --cwd <repo>`. What it then hears: [How it works](#how-it-works), and [Herdr Core](CORE.md).
 
 Moshi is the phone side of every front door: [remote/moshi.md](../remote/moshi.md).
 

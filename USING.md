@@ -1,29 +1,29 @@
 # Using stampede
 
 stampede turns one ask into a job run by a lead agent in Herdr.
-The lead plans in `plan.md`, starts helpers when it pays, and brings the owner only their questions and gates.
-A job runs on the Herdr TUI (tabs and panes) or Herdr Core (a tree of terminals).
+The lead plans in `plan.md`, starts helpers when it pays, and brings the owner only questions and gates.
+A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) or [Rex](docs/REX.md) (a preview).
 
 ## Before you start
 
 - Install: clone the repo, run `./install.sh` ([README, Install](README.md#install)).
-- `stampede doctor` checks the machine, each line with its fix (`--core` for Herdr Core); warnings are the owner's.
+- `stampede doctor` checks the machine, each line with its fix (`--core`, `--rex`: one backend); warnings are the owner's.
 - `stampede <command> --help`: flags and an example. `--json` on any: one object ([CLI-JSON](docs/CLI-JSON.md)).
 - `herdr-trust <repo>` once per repo (under `FLEET_TRUST_ROOT`, default `~/code`), so agents skip the trust dialog.
-- `stampede config show`: every setting, the layer that set it, and your config file; settings go there as in [config.example](config.example).
+- `stampede config show`: every setting, the layer that set it, and your config file, shaped as [config.example](config.example).
 - Write the ask (the owner's words and plan) to a file outside the repo.
 
 ## Start a job
 
 ```bash
 stampede new --file ask.md          # the Herdr TUI (default)
-stampede new --core --file ask.md   # Herdr Core, only when asked
+stampede new --core --file ask.md   # Herdr Core, only when asked; --rex: Rex
 ```
 
-- Outside Herdr the TUI needs `--pane` or `--workspace`. Core works on the git root (or `--cwd <repo>`) and names it first; `stampede config set backend core` makes it your default.
-- It prints `<lead> <job dir>` (on Core after `STARTED <lead> (<address>)`), exit 0. A refusal exits 2, before anything is made.
+- Outside Herdr the TUI needs `--pane` or `--workspace`. Core and Rex take the git root (or `--cwd <repo>`); `stampede config set backend core` or `rex` sets your default.
+- It prints `<lead> <job dir>` (on Core after `STARTED <lead> (<address>)`), exit 0. A refusal exits 2, making nothing.
 - `BLOCKED` or `NOT READY`: the lead waits. Do what the line says; never start a second lead.
-- An agent chat that relays the owner's answers also passes `--front-door`: see [skills/stampede](skills/stampede/SKILL.md).
+- An agent chat that relays the owner's answers also passes `--front-door` ([skills/stampede](skills/stampede/SKILL.md)).
 
 ## Then
 
@@ -45,7 +45,7 @@ On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `--
 
 ## What always needs the owner's yes
 
-Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md) has the list and how a gate is passed). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
+Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
 
 - A job a bot started: the bot runs the `approve-gate` line it is handed.
 - A chat outside Herdr: it starts the job with `--front-door` and does the same.

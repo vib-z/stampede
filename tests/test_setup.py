@@ -211,7 +211,7 @@ class NoTerminal(Case):
                           (('--lead-model', 'two words'), "--lead-model: a model is one word, such as claude-opus-5-5, not 'two words'"),
                           (('--lead-effort', 'fast'), "--lead-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),
                           (('--worker-effort', 'fast'), "--worker-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),
-                          (('--backend', 'cloud'), "--backend: it takes tui, core or auto, not 'cloud'"),
+                          (('--backend', 'cloud'), "--backend: it takes tui, core, rex or auto, not 'cloud'"),
                           (('--review', 'twice'), "--review: it takes end, each or none, not 'twice'")):
             with self.subTest(argv=argv):
                 code, out, err = self.setup(*argv, '--yes')
@@ -301,7 +301,7 @@ class Terminal(Case):
             "3 of 7  The lead's model [claude-opus-5-5]: ",
             "4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]: ",
             "5 of 7  Every worker's effort [medium]: ",
-            '6 of 7  Where do jobs run? tui (the Herdr TUI), core (Herdr Core) or auto (the TUI inside Herdr, else Core) [tui]: ',
+            '6 of 7  Where do jobs run? tui (the Herdr TUI), core (Herdr Core), rex (Rex, a preview) or auto (the TUI inside Herdr, else Core) [tui]: ',
             '7 of 7  When is the work reviewed? end (one pass at the end), each (every pull request or step) or none [end]: '])
         self.assertEqual(self.user.read_text(), setup_.HEADER)
         self.assertFalse({chr(0x2013), chr(0x2014)} & set(out))

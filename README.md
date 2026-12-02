@@ -28,8 +28,9 @@ It comes back to you only with real questions, and to ask before anything risky.
 - Python 3.9 or later.
 - git, jq and curl, three small tools for the terminal.
 - Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or to [lead a job](docs/GUIDE.md#use-one-job-start-to-finish) with `--lead codex`.
+- Optional, on a Mac: [Rex](docs/REX.md) 0.1.0-preview.25 or later, a terminal app with tabs and panes, to run jobs there instead (a preview).
 
-Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), a second way to run jobs, and [pstack](docs/GUIDE.md#works-well-with), rules for coding jobs.
+Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), another way to run jobs, and [pstack](docs/GUIDE.md#works-well-with) for coding jobs.
 The versions we tested: [docs/SETUP.md](docs/SETUP.md#what-you-need).
 
 ## Install
@@ -46,8 +47,7 @@ stampede doctor
 
 The first line copies stampede to your computer, and `install.sh` sets up its commands.
 The `export` line lets your terminal find them. To keep it, add it to your shell profile, a settings file your terminal reads when it opens: `~/.zshrc` on a Mac, `~/.bashrc` on Linux.
-Run `stampede doctor` while Herdr is open. Each line says `ok`, or names a problem and how to fix it.
-The full install, other ways to install, and updating: [docs/SETUP.md](docs/SETUP.md).
+Run `stampede doctor` while Herdr is open. Each line says `ok`, or names a problem and how to fix it. The full install, other ways to install, and updating: [docs/SETUP.md](docs/SETUP.md).
 
 ## Your first job
 
@@ -66,7 +66,7 @@ The full install, other ways to install, and updating: [docs/SETUP.md](docs/SETU
    stampede new --file ~/ask.md
    ```
 
-   The last line it prints names the lead and the job's folder.
+   The last line it prints names the lead and the job's folder. To run the job in [Rex](docs/REX.md) instead, add `--rex`.
 6. A new tab named `lead` appears in Herdr, with the lead agent in it. Click it to watch. The lead writes a plan, then starts work. Each extra agent it brings in gets a pane of its own.
 7. If the lead needs you, a question appears in its tab. Pick or type your answer there. With [Moshi](remote/moshi.md), a phone app, set up, its questions reach your phone too.
 8. At the end, the lead writes a short report in its tab. Then it asks whether to close the job. By default, nothing closes until you say yes.
@@ -88,7 +88,7 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 
 - [The guide](docs/GUIDE.md): how a job flows, what stampede works with, one job command by command, and every way to start one.
 - [Setup](docs/SETUP.md): the full install, updating, the one-time settings and uninstalling.
-- [Herdr Core](docs/CORE.md): how to run a job on Herdr Core, a second way to run jobs, without Herdr's tabs and panes. Jobs use it only when you ask.
+- [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md): how to run a job on Herdr Core, without Herdr's tabs and panes, or on Rex, a preview. Jobs use them only when you ask.
 - [Safety](docs/SAFETY.md): every step that needs your yes, and what the code holds.
 - [Configure](docs/CONFIGURE.md): every setting and its default, such as effort (how hard an agent thinks): extra high for the lead, medium for the others, and how to change both.
 - [Troubleshoot](docs/TROUBLESHOOT.md): each message you may see, its fix, and the FAQ.

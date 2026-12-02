@@ -22,7 +22,7 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 | `<job>/reopen.sh` | recreates the workspace and resumes each agent's session; `--fresh` new sessions, `--prompt` re-sends the briefs, `--into <ws>` adds to an open workspace | 0, 2 a workspace with that label is open or policy refuses an agent, 3 a pane's folder is gone, 4 a tab did not open, 5 the new workspace could not be tagged for its bot, 64 usage |
 | `<job>/reopen.sh` (a Core job) | the same as `stampede reopen <job>`: brings back what is not live from `tree.json`, parents first, under the cap | as `stampede reopen` |
 | `<job>/reopen.sh` (a `--relay` job) | starts only what is not live, each once: the follower, the lead, then each worker; `--lead`, `--prompt` and `--fresh` as in [core-relay.md](../skills/herdr-fleet/references/core-relay.md#reopen) | 0, 1 a restart was not `STARTED`, 2 another caller is starting one, a folder is gone or policy refuses an agent, 3 the lead did not acknowledge a file |
-| `herdr-doctor [--relay] [--tui\|--core]` | read-only health check: `ok`, `warn`, `PROBLEM` lines; `-h` prints usage. It checks the stampede install and each backend that is installed (the Herdr TUI when `herdr` is on PATH, Herdr Core when `hc` is); one usable backend is enough, and `ok backend tui,core` (or `tui`, or `core`) names where a job can run. `--tui` or `--core` checks that one only, each gap a `PROBLEM`. The event relay is checked when installed, or with `--relay`. It never starts a core | 0 ok, 1 a PROBLEM, 2 usage |
+| `herdr-doctor [--relay] [--tui\|--core\|--rex]` | read-only health check: `ok`, `warn`, `PROBLEM` lines; `-h` prints usage. It checks the stampede install and each backend that is installed (the Herdr TUI when `herdr` is on PATH, Herdr Core when `hc` is, Rex when `$REX` or `rex` is); one usable backend is enough, and `ok backend tui,core,rex` (or any of them) names where a job can run. `--tui`, `--core` or `--rex` checks that one only, each gap a `PROBLEM`. Rex: the CLI, API revision 24 or later (Rex 0.1.0-preview.25), and a server that answers. The event relay is checked when installed, or with `--relay`. It never starts a core or a Rex server | 0 ok, 1 a PROBLEM, 2 usage |
 | `herdr-events-owner <ws> [<bot>\|--clear]` | tags a workspace, or an open Herdr Core job's key `hc-<12 hex>`, with the bot its events go to; `-h` prints usage | 0, or 2 refused |
 | `herdr-event-sweep` | run by the watchdog timer every 5 minutes: one look at the lead of each open Core job, and one `source` `hc` event per episode (`blocked`, `error`, `stale`, `dead`) ([remote/events-core.md](../remote/events-core.md#a-core-native-job-the-sweep)). `--alive` asks the selected core's socket for `hello`, never starting one; `--core-version` prints the running core's version; `--socket` prints its path | 0; `--alive` and `--core-version`: 0 up, 1 down; 2 usage |
 | `herdr-event-core <job dir>` | the follower of a `--relay` job, started by `stampede new --core --relay`: follows the job's terminals, writes their lines to the lead's inbox and posts `source` `hc` events for the bot ([remote/events-core.md](../remote/events-core.md)) | 0 the job finished or never started, 1 relay down, 2 usage |
@@ -34,12 +34,13 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 README.md  CHANGELOG.md  CONTRIBUTING.md  RELEASING.md  SECURITY.md  LICENSE  VERSION
 AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plugin.toml
 .github/                issue and pull request templates, workflows/ci.yml (macOS and Linux CI)
-skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path),
+skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path;
+                        rex.md: a Rex job),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
                         the commands, one module per concern: base, job (the job folder), hcapi (Herdr Core),
                         herdrapi (Herdr), agents (per CLI), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job), relay and handed (the --relay path), cli (the parser and help),
-                        doctor and check (stampede doctor and stampede check), gates (stampede merge, the
+                        rex (a Rex job), doctor and check (stampede doctor and stampede check), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml
                         (every key and its default), setup (stampede setup), pstack (pstack for coding jobs:
@@ -56,12 +57,14 @@ scripts/herdr-plugin-event   the Herdr plugin's event hook
 remote/                 front-door guides
 docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TROUBLESHOOT.md, REFERENCE.md,
                         STATUS.md, LINUX.md, RUNS.md, CLIENTS.md, CLI.md (every command), CLI-JSON.md (--json),
-                        CORE-NATIVE.md (a Core job's shape), superpowers/specs/ (the design), images/
+                        CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), superpowers/specs/ (the design),
+                        superpowers/plans/ (the build plans), images/
 assets/                 the poster, the teaser and the demo GIF
 site/                   the hero site: index.html, assets/
 site/brand/             the identity assets and the brand guide
 tests/                  python3 -m unittest discover tests; fake_hc.py (a fake Herdr Core),
-                        fake_herdr.py (a fake Herdr TUI, for mixed jobs), core_smoke.py (CI, a real one)
+                        fake_herdr.py (a fake Herdr TUI, for mixed jobs), fake_rex.py (a fake Rex),
+                        core_smoke.py (CI, a real one)
                         test_clients.py and clients_run.py: the cross-client suite (docs/CLIENTS.md)
 tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/, runs/ (tests/evals/README.md)
 ```
@@ -74,6 +77,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/GUIDE.md](GUIDE.md) | how a job flows, with and without a bot, what it works with, the screenshots, how it works, one job walked through, the front doors |
 | [docs/SETUP.md](SETUP.md) | the full setup: installer, unattended agents, the event relay, uninstall |
 | [docs/CORE.md](CORE.md) | running a job on Herdr Core: the tree and the roles, one Core job start to finish, reopen and close |
+| [docs/REX.md](REX.md) | running a job on Rex, a preview: when, its parts, one Rex job start to finish, tell, questions and gates, what is not built yet |
 | [docs/SAFETY.md](SAFETY.md) | every gate that needs your yes, who records it, and what code holds |
 | [docs/CONFIGURE.md](CONFIGURE.md) | the layers, every key with its default, and the environment-only variables |
 | [docs/TROUBLESHOOT.md](TROUBLESHOOT.md) | each message you may see with its fix, and the FAQ |
@@ -82,15 +86,16 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/LINUX.md](LINUX.md) | stampede on Linux: what was verified and how, the install, the timers, what differs from macOS, the gaps |
 | [USING.md](../USING.md) | the one page an agent reads first to run a job: start it, the commands that follow, the job folder, the gates |
 | [SKILL.md](../SKILL.md) | the skill entry point, routing each role to its skill |
-| [skills/herdr-fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook, with [failure modes](../skills/herdr-fleet/references/failure-modes.md) [a job on Herdr Core](../skills/herdr-fleet/references/core.md) and [the earlier `--core --relay` path](../skills/herdr-fleet/references/core-relay.md) |
+| [skills/herdr-fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook, with [failure modes](../skills/herdr-fleet/references/failure-modes.md) [a job on Herdr Core](../skills/herdr-fleet/references/core.md), [a job on Rex](../skills/herdr-fleet/references/rex.md) and [the earlier `--core --relay` path](../skills/herdr-fleet/references/core-relay.md) |
 | [docs/CLI.md](CLI.md) | every command: its flags, the status words it prints, and the exit codes |
 | [docs/CLI-JSON.md](CLI-JSON.md) | `--json`: the one object each command prints, its status values and facts |
 | [docs/CORE-NATIVE.md](CORE-NATIVE.md) | the shape of a Core job: the tree, labels, messages, events, the job folder and the commands, for a client that draws one |
 | [remote/](../remote/README.md) | one guide per front door, Moshi and the event relay |
 | [docs/RUNS.md](RUNS.md) | real runs, with timelines and what changed because of them |
-| [docs/CLIENTS.md](CLIENTS.md) | the cross-client suite: every client stampede claims reaching the same outcomes on the Herdr TUI and on Herdr Core, the matrix, the live runbook, and which client does worse |
+| [docs/CLIENTS.md](CLIENTS.md) | the cross-client suite: every client stampede claims reaching the same outcomes on the Herdr TUI, Herdr Core and Rex, the matrix, the live runbook, and which client does worse |
 | [tests/evals/README.md](../tests/evals/README.md) | the evals: the dataset, how a run is recorded, the baseline and after runs |
 | [the lean design](superpowers/specs/2026-10-21-stampede-lean-design.md) | why stampede is shaped this way |
+| [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md) | why a Rex job is shaped this way, and the four questions answered before its build |
 | [site/](../site/README.md) | the hero site, and its [brand kit](../site/brand/README.md) |
 | [CHANGELOG.md](../CHANGELOG.md) | what each version shipped |
 | [RELEASING.md](../RELEASING.md) | how a maintainer cuts a release: VERSION, the changelog, the tag, the GitHub Release |

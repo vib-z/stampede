@@ -26,7 +26,7 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 |---|---|
 | `job` | the job folder, absolute |
 | `agent` | the agent the line is about; `lead` the job's lead, where the line names it |
-| `address` | a Core terminal's address; `pane` a Herdr TUI pane |
+| `address` | a Core terminal's address; `pane` a Herdr TUI pane; `block` a Rex pane, `tab` its tab, `session` a Rex job's session |
 | `parent` | the agent a Core helper runs under |
 | `id` | a question's or a gate's id (12 hex) |
 | `sha`, `pr`, `kind` | a gate's commit, PR number and kind (`merge`, `push_default_branch`, null); in `wait`, an item's kind; in `start`, the agent's CLI |
@@ -41,8 +41,8 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 
 | command | status values | facts |
 |---|---|---|
-| `new` | `STARTED`, `BLOCKED`, `NOT READY`, `FAILED`, `UNKNOWN`; on the TUI the lead's brief pointer first, as `tell` gives it (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`) | `backend` (`tui`, `native`, or `core` for `--relay`), `agent`, `lead`, `job`; on Core `address`; `reason`, `retry` |
-| `start` | `STARTED`, `QUEUED`, `DELIVERED`, `BLOCKED_ON_CARD` or `SUBMITTED` (a TUI worker's brief pointer), `BLOCKED`, `NOT BRIEFED`, `NOT READY`, `UNKNOWN`, `FAILED`, `DROPPED` | `kind`, `model`, `effort` (as resolved from the flags and the role; `program` for one after `--`), `agent`, `address` or `pane`, `parent`, `running`, `cap`, `reason`, `retry` |
+| `new` | `STARTED`, `BLOCKED`, `NOT READY`, `FAILED`, `UNKNOWN`; on the TUI the lead's brief pointer first, as `tell` gives it (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`) | `backend` (`tui`, `native`, `core` for `--relay`, or `rex`), `agent`, `lead`, `job`; on Core `address`; on Rex `repo`, `session`; `reason`, `retry` |
+| `start` | `STARTED`, `QUEUED`, `DELIVERED`, `BLOCKED_ON_CARD` or `SUBMITTED` (a TUI worker's brief pointer), `BLOCKED`, `NOT BRIEFED`, `NOT READY`, `UNKNOWN`, `FAILED`, `DROPPED` | `kind`, `model`, `effort` (as resolved from the flags and the role; `program` for one after `--`), `agent`, `address`, `pane` or `block` and `tab`, `parent`, `running`, `cap`, `reason`, `retry` |
 | `tell` | `DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED` | `agent`, `address` or `pane`, `reason` |
 | `ask` | `ASKED` | `id`; `outbox` (a front door), `to` (a bot) |
 | `ask --gate` | `GATE` (a phone gate has an `ASKED` result first) | `id`, `sha`, `pr`, `kind`; `outbox` or `to` |

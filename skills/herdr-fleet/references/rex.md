@@ -1,0 +1,58 @@
+# A job on Rex
+
+A job started with `stampede new --rex` (or with the setting `backend` set to `rex`) runs in Rex, a terminal app with sessions, tabs and panes. `<job>/backend` says `rex`. Rex is a preview.
+The plan, briefs, review and finish are as in [SKILL.md](../SKILL.md); this page says what differs. The owner's page: [docs/REX.md](../../../docs/REX.md).
+
+## Where things are
+
+- The job is one Rex session, labelled `stampede-<job name>`. You are the first pane, in the tab `lead`.
+- `<job>/rex.json` holds the session id, each tab, and each agent's pane (Rex calls a tab a window and a pane a block).
+- The Rex CLI is `rex` on PATH in a Rex pane, else `$REX`. Every call you make passes `--autostart=false` and `-s <session>`: you touch only this job's session.
+
+## Before you start
+
+- Rex is the owner's call: the ask, the setting `backend`, or the front door. Never move a job to Rex, or off it, yourself.
+- Workers are Claude or Codex. Cursor, Hermes and Kimi are not built for Rex: `stampede start` refuses them.
+- `stampede doctor --rex` checks the machine. Never start, stop or restart the Rex server, or the Rex app.
+
+## Start a worker
+
+```bash
+stampede start <job> <name> --brief <file> [--kind claude|codex] [--model <m>] [--effort <e>] [--tab <workstream>] [--cwd <dir>] [--yolo-in <worktree>] [--report <path>]
+```
+
+- stampede opens the pane: the first agent of a tab opens the tab, and the next splits beside that tab's last agent. `--tab` names the tab (default `main`); `--cwd` is the folder (default: the repo).
+- The pane's command is the agent CLI, with its brief pointer as the first prompt. Nothing is typed into a shell.
+- `STARTED <name> (Rex pane <block>, tab <tab>)`, exit 0. `BLOCKED <name>: no status from it yet: ...`, exit 0 too: a startup dialog, or Codex at its trust screen. Ask the owner to clear it in Rex, then `stampede tell` the line the output gives.
+- `--pane`, `--parent`, `--outlive-parent` and a program after `--` are refused: they belong to other backends.
+
+## Look at a pane
+
+```bash
+rex --autostart=false do com.superlogical.terminal.program_status -s <session> -b <block>
+rex --autostart=false capture -s <session> -b <block> --trim
+```
+
+- The status record's `state` is `idle`, `working`, `done`, or `blocked` at a dialog or a question card. No record: a shell, or an agent not up yet.
+- Read a pane; never type into one with `rex send` or `rex send-key`. Every message goes through `stampede tell`.
+- Never close, rename, move or focus a pane, tab or session, yours included. Never touch a session that is not the job's.
+
+## Wait and talk
+
+- Never sleep or poll. With nothing else to do, end your turn: your hooks wake you when a line lands in your inbox.
+- You to a worker: `stampede tell <job> <agent> "<one line pointing at a file>"`. A Claude worker gets it in its inbox. A Codex worker gets it typed in, and only at an empty prompt while idle or done, never while it works, and never in the pane the owner looks at: `FAILED <name> (<why>)` means nothing was typed. Tell it again after its turn.
+- A worker to you: `stampede tell <job> lead "<name>: <one line> <result file>"`.
+- The owner to you: `stampede tell <job> lead "<their words>"`, or typed in your pane.
+
+## Questions and gates
+
+- **A job started locally** (no `--front-door`) has no phone. `stampede ask` and `ask --gate` are refused. Ask the owner with your own question card, in your pane.
+- A yes the owner types in your pane counts for a gate, as on the Herdr TUI ([gates.md](gates.md)). A merge and a push to the default branch take only a recorded yes, which a job started locally cannot get: leave those two to the owner, and say so in your report.
+- **A `--front-door` job:** ask and post as [front-door.md](front-door.md) says; the front door records the yes from outside Rex.
+- `approve-gate`, and `approve` in a `--front-door` job, refuse inside Rex. Never run either: their yes is the owner's alone.
+- The `pre-push` hook knows this job's agents by `STAMPEDE_JOB_KEY`: a push to the default branch without its gate is stopped.
+
+## Finish
+
+- `stampede finish <job> "<one line>"` once. It sends no event (Rex has no relay yet), and prints how the owner closes the session: `rex kill <session>`. Never run it yourself.
+- `reopen` is not built for Rex. A name keeps its pane after its CLI ends: start the worker again under a new name, or ask the owner to close that pane first.

@@ -6,6 +6,7 @@ Find the message you see in the left column, then do what the right column says.
 - [Starting and running a job](#starting-and-running-a-job)
 - [Plans, reviews and gates](#plans-reviews-and-gates)
 - [Herdr Core jobs](#herdr-core-jobs)
+- [Rex jobs](#rex-jobs)
 - [The relay and bots](#the-relay-and-bots)
 - [More help](#more-help)
 - [FAQ](#faq)
@@ -28,7 +29,7 @@ PATH is the list of folders your terminal searches for commands. More: [Setup pr
 | `PROBLEM herdr <version> is older than 0.9.4` or `herdr --version printed no version` | update Herdr, then restart its server yourself |
 | `PROBLEM herdr server not running` (a `warn` while Herdr Core is usable) | start Herdr (run `herdr` in a terminal), then run `herdr-doctor` again |
 | `PROBLEM Herdr Core not running` from `herdr-doctor --core` | start the core yourself (`hc server start`), then check again. The doctor and stampede never start one |
-| `PROBLEM no usable backend` | neither the Herdr TUI nor Herdr Core can run a job: fix the lines above it for one of them |
+| `PROBLEM no usable backend` | no backend that is installed (the Herdr TUI, Herdr Core or Rex) can run a job: fix the lines above it for one of them |
 | `PROBLEM` lines for stampede on PATH, linked skills or the relay's timers from `herdr-doctor --core` in a checkout that is not installed | expected until `install.sh` runs. The Core checks are the `ok hc`, `ok Herdr Core answers`, `ok claude` and `ok codex` lines |
 | `warn hc <version> is older than 0.1.20` | `hc update`, then reopen each open Core job's terminals once (end each, then `bash <job>/reopen.sh`): terminals opened before the update keep the old behaviour |
 | `warn <N> terminal(s) were opened before the Herdr Core bundle here was installed` (macOS) | those terminals keep their old holder (local network and microphone access, and later fixes). Reopen each once, a job's with its `reopen.sh` |
@@ -106,6 +107,25 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `NOT ACKNOWLEDGED <file>` from a `--relay` job's `reopen.sh` (exit 3) | the restarted lead has not read that file yet: once it is up, run the printed `echo` line |
 | `stampede new: --front-door on Herdr Core is for a native job: drop --relay` (exit 2) | a `--relay` job has no front door: start it with `stampede new --core --front-door`; nothing was made |
 | `stampede new: a Codex lead on Herdr Core gets its inbox typed into its terminal, and ...` (exit 2), or `HELD: a send to <lead> got no answer ...` in `<job>/hooks/deliver.log` | a Codex lead on a `--relay` job needs Herdr Core 0.1.20 or later with `draft_wait` at 30 or more; or use `--lead claude`. A held line most often means text sits typed in its prompt: send or clear it. If you cleared it without sending, remove `<job>/hooks/deliver-held.json` |
+
+## Rex jobs
+
+| what you see | fix |
+|---|---|
+| `stampede new: the Rex CLI was not found (REX, default rex on PATH): ...` (exit 1) | outside a Rex pane the CLI is not on `PATH`: set `REX` to it (in a Rex pane, `echo $REX_BIN_DIR/rex` prints its path) |
+| `stampede new: Rex is not running: open the Rex app (stampede never starts its server)` (exit 1) | open the Rex app, then run `new` again; nothing was made |
+| `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex` | update the Rex app |
+| `stampede new: new runs the job on the Herdr TUI and needs a Herdr pane: ...; inside Rex, add --rex` (exit 2) | inside a Rex pane, `new` with no flag still means the Herdr TUI: add `--rex`, or `stampede config set backend rex` |
+| `stampede new: --rex runs the job on Rex, and --core is for another backend: drop one of them` (exit 2) | one backend per job: keep one flag |
+| `BLOCKED <agent>: no status from it yet: clear the startup dialog ...` from `new` or `start` | the CLI waits at a dialog, such as its folder-trust question or Codex's sign-in, and reports no status there. Open the session in the Rex app, answer the dialog, then run the `stampede tell` line it printed |
+| `FAILED <agent> (the owner is focused on its pane)` from `tell` (exit 2) | you are looking at that pane, so nothing was typed. Switch to another tab, or tell it later |
+| `FAILED <agent> (a draft is in its prompt, or a prompt stampede does not know: stampede never clears one)` | text sits in the worker's prompt: send or clear it yourself in Rex, then tell again |
+| `FAILED <agent> (working: tell it after its turn)` or `(blocked at a dialog: the owner answers it in Rex)` | wait for its turn to end, or answer its dialog, then tell again |
+| `stampede ask: a Rex job started locally has no phone yet: ...` (exit 2) | the lead asks you in its own pane instead. For a merge or a push to the default branch, start the job with `--front-door` from a chat outside Rex |
+| `approve-gate runs only outside Rex and Herdr ...` (exit 2) | run the line from a plain terminal outside Rex (a new Terminal window), or over ssh |
+| `<command> is for a native job (new --core); <job> is a rex job`, or `reopen is not built for Rex jobs yet: ...` | not built for Rex: start a lost agent again with `stampede start` under a new name |
+| `stampede start: <agent> has a Rex pane already (block:...): tell it; ...` (exit 2) | that name's pane is still there, even when its CLI waits at a dialog or has ended. Tell it, close that pane in Rex, or start the agent under a new name |
+| the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex kill <session>` line `finish` printed |
 
 ## The relay and bots
 

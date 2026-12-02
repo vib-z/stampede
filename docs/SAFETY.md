@@ -26,13 +26,14 @@ Who asks you depends on how the job started:
 
 - **By a bot:** a `gate` event goes to that bot ([remote/events.md](../remote/events.md)). The bot asks you in chat. On your yes, it runs the approve line the event hands it, as written, over SSH: `stampede approve-gate <job> <gate> --sha <commit> --digest <d> --by "owner in <bot> chat"`. That records your yes in `<job>/gates/`.
 - **On your own computer:** your phone records your tap the same way, through `FLEET_ASK_CMD` (Moshi). Or you answer the lead's own question card.
-- **By a front door** (`--front-door`, on the Herdr TUI or on Herdr Core): the gate is a post in `<job>/outbox/`. The front door shows you the exact action. On your yes in its chat, it runs the post's approve line as written: `stampede approve-gate <job> <gate> --sha <commit> --digest <d> --by "owner in <chat>: '<your words>'"`.
+- **On Rex, started locally:** there is no phone yet, so `ask --gate` is refused. You answer the lead's own question card in its pane ([REX.md](REX.md#questions-and-gates)).
+- **By a front door** (`--front-door`, on the Herdr TUI, Herdr Core or Rex): the gate is a post in `<job>/outbox/`. The front door shows you the exact action. On your yes in its chat, it runs the post's approve line as written: `stampede approve-gate <job> <gate> --sha <commit> --digest <d> --by "owner in <chat>: '<your words>'"`.
   If you already gave a clear order there for that exact action, it counts, quoted. Anything vaguer goes back to you.
 
 ## Which yes counts
 
 - **The lead acts on** one of these two:
-  - your yes typed in its pane for that exact action. Only a Claude lead on the Herdr TUI takes this, and never for a merge or a push to the default branch;
+  - your yes typed in its pane for that exact action. Only a Claude lead on the Herdr TUI or Rex takes this, and never for a merge or a push to the default branch. stampede never types into a Rex lead: its inbox is a file;
   - a recorded yes for one gate at one commit. `stampede gate-ok <job> <gate> --sha <the commit it acts on>` prints `APPROVED` only when the record names that gate and that commit.
 - **`approve-gate` refuses** inside Herdr, for a job started locally, and for another commit. An agent's own say-so never counts. Nor does a plan, a brief or a yes passed on in a message.
 - **A yes covers the gate exactly as you were asked it.** The record holds a digest (a fingerprint) of the gate's action, PR, commit and route. If the gate changes after your yes, `gate-ok` refuses.
@@ -43,6 +44,7 @@ Who asks you depends on how the job started:
   To a typed yes the lead replies: "A typed yes does not count on Core; answer in the chat or on the phone that started this job." Your tap on a phone card and a bot's `approve-gate` are recorded, so they count.
 - **`approve-gate` refuses inside Herdr Core too:** in a Core terminal (`HC_TERMINAL_ID`, `HC_TERMINAL_SOCKET` or `HC_SCOPE` set) and under a `herdr-core` or `hc` process, so `hc exec` cannot run it. A bot runs it over plain ssh.
   Core's own `blocked` state is never a gate.
+- **`approve-gate` and a front door's `approve` refuse inside Rex too:** in a Rex pane (`REX_BLOCK` set) and under a `rex` or `Rex` process (the Rex server and app), whatever the environment says. When it cannot read its own process tree, it refuses. `REX_SERVER` alone does not count: the Rex CLI reads it anywhere. Run the line from a plain terminal outside Rex, or over ssh.
 
 ## Three gates the code holds
 
@@ -53,7 +55,7 @@ Who asks you depends on how the job started:
   - Then it marks a draft ready and runs `gh pr merge <pr> --squash --match-head-commit <sha>` (`merge.method`). So a push after the review or the yes means a new review and a new ask.
 - **Push to the default branch** (the repo's main line, such as `main`).
   - `stampede new` installs a `pre-push` hook (marked `# stampede-hook`) in the repo's own hooks folder. It does so only when there is no `pre-push` and `core.hooksPath` is unset. A repo with a hook of its own gets no push gate from a hook, and `new` says so.
-  - A push from your own shell outside a job (neither `STAMPEDE_JOB_KEY` nor `HERDR_WORKSPACE_ID` set) is never touched.
+  - A push from your own shell outside a job (neither `STAMPEDE_JOB_KEY` nor `HERDR_WORKSPACE_ID` set) is never touched. Every agent of a Core or Rex job runs with `STAMPEDE_JOB_KEY` set to its job's key, so the hook knows it.
   - A job's agent pushing to the default branch needs a gate asked with `--kind push_default_branch` and approved at the pushed commit.
   - The default branch is the one `stampede new` found for each remote (its HEAD), else `refs/remotes/<remote>/HEAD`, else `main` and `master`.
   - Only `stampede prepush`'s own refusal (exit 9) stops a push. A missing, old or failing stampede lets the push through, with one warning line.
@@ -82,7 +84,7 @@ Two rules have no switch: never close what the job did not create, and merge onl
 ## Always true
 
 - **Auto mode by default, never no-checks mode.** Claude `--permission-mode auto`, Codex `--approve-for-me`, Cursor `--auto-review`, Hermes its default (a dangerous command asks), Kimi `-y` (a risky action asks).
-  `stampede start --yolo-in <worktree>` runs a worker in its CLI's no-checks mode, but only when the worker works in its own linked git worktree (a second working copy of the repo). A worker in a pane (on the Herdr TUI, or handed to a pane by `--core --relay`) needs its pane's shell there. A Claude or Codex helper in a Herdr Core terminal needs its `--cwd` there. Kimi has no no-checks mode, so it keeps its usual `-y`. Never the lead.
+  `stampede start --yolo-in <worktree>` runs a worker in its CLI's no-checks mode, but only when the worker works in its own linked git worktree (a second working copy of the repo). A worker in a pane (on the Herdr TUI, or handed to a pane by `--core --relay`) needs its pane's shell there. A Claude or Codex helper in a Herdr Core terminal, or a worker in a Rex pane, needs its `--cwd` there (`--yolo-in` on Rex opens the pane in that worktree). Kimi has no no-checks mode, so it keeps its usual `-y`. Never the lead.
 - **Plan approval** (only when you asked to see the plan) lets the lead work inside the job's own folder and branch. It is not a gate, and covers no merge or spend.
 - **Nothing closes by itself,** unless you switch on `finish.auto_close`, which closes a finished Herdr TUI job's own workspace ([Configure](CONFIGURE.md#every-key-with-its-default)). Otherwise the last step is always the question whether to close, and no answer is a no.
-- **Never touched:** panes, tabs and workspaces the lead did not create; the pane you have focused; credentials and `.env` files.
+- **Never touched:** panes, tabs and workspaces the lead did not create; the pane you have focused; credentials and `.env` files. On Rex every call names the job's own session, so it cannot reach another session's panes; stampede never types into the focused pane of a session's active tab, never clears a draft, and never starts or stops the Rex server.

@@ -59,8 +59,8 @@ def starter(workspace):
 
 
 def job_marker(workspace):
-    """File whose presence means this workspace (or Core job key) has an open job. None for any other id."""
-    if not workspace or not (base_.WS_ID.fullmatch(str(workspace)) or base_.KEY.fullmatch(str(workspace))):
+    """File whose presence means this workspace (or Core or Rex job key) has an open job. None for any other id."""
+    if not workspace or not any(r.fullmatch(str(workspace)) for r in (base_.WS_ID, base_.KEY, base_.REX_KEY)):
         return None
     return events_dir() / 'jobs' / str(workspace)
 
@@ -83,11 +83,11 @@ def clear_job_marker(workspace, job):
 
 
 def backend(job):
-    """'native' for a job stampede new --core made, 'core' for one new --core --relay made; 'tui' for every other job,
-    those made before Core included."""
+    """'native' for a job stampede new --core made, 'core' for one new --core --relay made, 'rex' for one new --rex made;
+    'tui' for every other job, those made before Core included."""
     path = Path(job) / 'backend'
     found = path.read_text().strip() if path.is_file() else ''
-    return found if found in ('native', 'core') else 'tui'
+    return found if found in ('native', 'core', 'rex') else 'tui'
 
 
 def job_key(job):
@@ -227,7 +227,7 @@ def core_repo(cwd):
     if cwd is None:
         top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
         if top.returncode:
-            raise ValueError('new --core needs --cwd <repo>, or run it inside a git repo')
+            raise ValueError('new needs --cwd <repo> on Herdr Core or Rex, or run it inside a git repo')
         cwd = top.stdout.strip()
     repo = Path(cwd).expanduser().resolve()
     root = Path(settings_.current().get('trust_root')).expanduser().resolve()

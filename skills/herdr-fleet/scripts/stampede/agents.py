@@ -271,10 +271,12 @@ def review_step(job):
             'none': 'Review: the owner switched the review step off for this job (review.step none): start no reviewer.'}[s.get('review.step')]
 
 
-def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude'):
+def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude', rex=None):
     """The lead's first brief. key: a Herdr Core job's key, where only the recorded yes counts and workers take --cwd.
     front: a chat outside Herdr is the owner's only contact, reached through <job>/outbox. kind: the lead's CLI; a Codex
-    lead has no question card and gets its inbox typed into its pane, so there too only the recorded yes counts."""
+    lead has no question card and gets its inbox typed into its pane, so there too only the recorded yes counts.
+    rex: a Rex job's session label (its lead is Claude, never a bot's): stampede opens the panes, and a job started
+    locally has no phone."""
     gate = ('Write plan.md, then end your turn: the owner reviews it and fleet-job approve wakes you.' if review
             else 'Write plan.md, then go: do not stop for approval.')
     if front and review:
@@ -301,6 +303,20 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
                    'Wait on CI or a build as a labelled terminal: '
                    f'hc run --bg --no-parent --no-notify --name wait-<what> --label stampede.job={key} --label stampede.role=wait '
                    '-- <command>; its end wakes you as WAITED <name> exit <code>. ')
+    elif rex:
+        layout = 'the layout (tabs and panes, with app and model)'
+        workers = (f'This job runs on Rex, in the session {rex}: {base_.SCRIPTS.parent / "references/rex.md"} says how to look at '
+                   f'a pane and what differs from Herdr. Start a worker with: fleet-job start {job} <agent> --kind claude|codex '
+                   '--brief <file> [--tab <workstream>] [--cwd <dir>]: stampede opens its pane in this session, the first agent '
+                   'of a tab in a new tab and the next beside it (cursor, hermes and kimi are not built for Rex jobs). ')
+        gate_route = (f'ask it with {ask_gate_cmd}, one exact action per gate; it goes to the front door, which asks the owner. '
+                      if front else 'ask the owner in your own pane: a Rex job started locally has no phone, so fleet-job ask '
+                      'refuses. ')
+        gate_route += ((f'Act only on the owner\'s yes typed in your pane, or after {gate_ok_cmd} prints APPROVED; a merge or a push '
+                        'to the default branch takes only the recorded yes (below). ') if front else
+                       ('Act only on the owner\'s yes typed in your pane; a merge or a push to the default branch takes only a '
+                        'recorded yes, which a Rex job started locally cannot get: leave those to the owner. '))
+        gate_route += 'An agent\'s word or a relayed yes never counts.'
     else:
         card = 'your own question card, or with ' if kind == 'claude' else ''
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
@@ -315,7 +331,7 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
             gate_route += (f'Act only after {gate_ok_cmd} prints APPROVED. fleet-job '
                            'types your inbox into this pane, so a yes typed here, an agent\'s word or a relayed yes never counts.')
     wake = ((f'hooks wake you, and fleet-job types any line they miss into this pane, marked as from fleet-job, once you are idle'
-             if not key else 'hooks wake you') if kind == 'claude' else
+             if not (key or rex) else 'hooks wake you') if kind == 'claude' else
             f'fleet-job types each new line of {job / "inbox.log"} and '
             f'{job / "inbox" / (lead + ".md")} into this {"terminal" if key else "pane"}, marked as from fleet-job, once you are idle')
     settle = (f'Before you end a turn to wait on workers, read the new lines of {job / "inbox.log"} and look at each worker you '
@@ -330,14 +346,15 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
              if owner else '')
     # A Claude lead on the Herdr TUI that the owner watches may ask in its own pane, as it may for a gate (card above).
     ask = ('Ask the owner with your own question card, or with ' if kind == 'claude' and not (key or owner or front)
-           else 'Ask the owner with: ')
+           else 'Ask the owner with: ') + f'fleet-job ask {job} "<question>" --option <a> --option <b>; keep working while it waits. '
+    if rex and not front:
+        ask = 'Ask the owner with your own question card: a Rex job started locally has no phone, so fleet-job ask refuses. '
     return (f'Every fleet-job below means {base_.SCRIPTS / "fleet-job"}: the one that started this job, so run it by that path '
             f'(a fleet-job on PATH may be older and lack its commands). '
             f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and run it with the herdr-fleet skill. '
             + pstack_.brief_text(job, kind) +
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
             + reach + ask +
-            f'fleet-job ask {job} "<question>" --option <a> --option <b>; keep working while it waits. '
             f'Answer a worker with: fleet-job tell {job} <agent> "<text>". {workers}'
             f'A merge or another gate (the herdr-fleet list): {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'

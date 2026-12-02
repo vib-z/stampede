@@ -13,15 +13,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 
-# name: its front-door row in docs/GUIDE.md (None: not a front door there yet), where it runs (inside Herdr, outside it, or over ssh),
+# name: its front-door row in docs/GUIDE.md (None: not a front door there yet), where it runs (inside Herdr, outside it, over ssh,
+# or in a Rex pane),
 # the backends it can start. A bot also names its slug (its route, and the owner of its jobs) and how it makes a TUI job
 # its own: the workspace's owner tag (grokbot-herdr, Step 3) or HERDR_EVENTS_OWNER at new. On Core there is no workspace
 # to tag, so every bot sets HERDR_EVENTS_OWNER there. The backends: tui (the Herdr TUI), core (Herdr Core's relay path,
-# new --core --relay) and native (a Core-native job, new --core: docs/CORE-NATIVE.md).
+# new --core --relay), native (a Core-native job, new --core: docs/CORE-NATIVE.md) and rex (Rex, new --rex: docs/REX.md),
+# which takes no bot yet: a bot's new --rex is refused (tests/test_rex.py).
 CLIENTS = {
     'herdr-chat': {'door': 'a chat in Herdr', 'where': 'inside', 'backends': ('tui', 'core', 'native')},
-    'claude-code': {'door': 'Claude desktop or the Claude app', 'where': 'outside', 'backends': ('tui', 'core', 'native')},
-    'codex': {'door': 'Codex desktop or the ChatGPT app', 'where': 'outside', 'backends': ('tui', 'core', 'native')},
+    'rex-chat': {'door': 'a chat in Rex', 'where': 'rex', 'backends': ('rex',)},
+    'claude-code': {'door': 'Claude desktop or the Claude app', 'where': 'outside', 'backends': ('tui', 'core', 'native', 'rex')},
+    'codex': {'door': 'Codex desktop or the ChatGPT app', 'where': 'outside', 'backends': ('tui', 'core', 'native', 'rex')},
     'cursor': {'door': 'Cursor', 'where': 'outside', 'backends': ('tui', 'core', 'native')},
     'hermes': {'door': None, 'where': 'outside', 'backends': ('tui', 'core', 'native')},
     'grokbot': {'door': 'Grok Bot', 'where': 'ssh', 'backends': ('tui', 'core', 'native'), 'bot': 'grokbot', 'owner_from': 'tag'},
@@ -32,14 +35,17 @@ CLIENTS = {
 # hands the HANDED kinds, which report no OSC 7501 status, to Herdr TUI panes (start --pane); without --pane it refuses
 # them with UNHANDED. tests/test_mixed.py covers a handed agent's life after its start (the follower, tell, reopen, marks).
 # A native job hands nothing: it refuses --pane with NATIVE_PANE, and runs any other CLI as a program (start -- <cli>).
-WORKERS = {'tui': ('claude', 'codex', 'cursor'), 'core': ('claude', 'codex', 'cursor', 'hermes', 'kimi'), 'native': ('claude', 'codex')}
+# A Rex job opens a pane for claude and codex (start --tab), and refuses the rest.
+WORKERS = {'tui': ('claude', 'codex', 'cursor'), 'core': ('claude', 'codex', 'cursor', 'hermes', 'kimi'), 'native': ('claude', 'codex'),
+           'rex': ('claude', 'codex')}
 HANDED = ('cursor', 'hermes', 'kimi')
-# the leads new takes on each backend (--lead; none given is claude): a Core job refuses a Codex lead before making anything
-LEADS = {'tui': ('claude', 'codex'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex')}
-LEAD_REFUSED = 'the lead runs on claude or codex'  # no backend refuses either lead today; kept for one that would
+# the leads new takes on each backend (--lead; none given is claude), and why a backend refuses one, before making anything
+LEADS = {'tui': ('claude', 'codex'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude',)}
+LEAD_REFUSED = {'rex': 'a Rex job runs a Claude lead'}
 KINDS = tuple(dict.fromkeys(kind for kinds in WORKERS.values() for kind in kinds))  # O3 starts each on every backend
 REFUSED = {'tui': {kind: kind + ' runs only as a handed agent of a Herdr Core job' for kind in ('hermes', 'kimi')},
-           'native': {kind: f'a native job starts claude or codex helpers; run {kind} as a program' for kind in HANDED}}
+           'native': {kind: f'a native job starts claude or codex helpers; run {kind} as a program' for kind in HANDED},
+           'rex': {kind: kind + ' is not built for Rex jobs yet: start claude or codex' for kind in HANDED}}
 # why a backend that does not take a kind refuses it
 ASKED_CORE = 'on Herdr Core (--core)'  # a native job's first line: every client asks for Herdr Core, never gets it by default
 UNHANDED = 'hand it to a Herdr TUI pane at its shell prompt with --pane'
@@ -49,8 +55,9 @@ OUTCOMES = {
     'O6': 'tell', 'O7': 'finish', 'O8': 'reopen-safe', 'O9': 'no-poll', 'O10': 'front door',
 }
 FRONT_DOOR_REFUSED = 'a --core --relay job has no front door'  # the relay path, frozen until v0.3.0 deletes it
+NO_PHONE = 'a Rex job started locally has no phone yet'  # finding F19
 
-from clients_run import ANSWER, BOT_SCRIPTS, GATE, LEAD_MODEL, OTHER_SHA, POST, QUESTION, SHA, STAMPEDE, SUMMARY, Job, check_process_tree  # noqa: E402  (after CLIENTS: it imports fleet_job)
+from clients_run import ANSWER, BOT_SCRIPTS, FAKE_REX, GATE, LEAD_MODEL, OTHER_SHA, POST, QUESTION, SHA, STAMPEDE, SUMMARY, Job, check_process_tree  # noqa: E402  (after CLIENTS: it imports fleet_job)
 from test_core import FAKE_HC  # noqa: E402
 from test_fleet_job import fake_herdr, valid_brief  # noqa: E402
 import test_doctor  # noqa: E402
@@ -82,7 +89,7 @@ class ClientsInSync(unittest.TestCase):
 
     def test_every_row_is_complete(self):
         for name, row in CLIENTS.items():
-            self.assertIn(row['where'], ('inside', 'outside', 'ssh'), name)
+            self.assertIn(row['where'], ('inside', 'outside', 'ssh', 'rex'), name)
             self.assertTrue(set(row['backends']) <= set(WORKERS), name)
             self.assertTrue(row['backends'], f'{name}: no backend, so no job would test it')
             self.assertEqual(len(set(row['backends'])), len(row['backends']), f'{name}: a backend twice')
@@ -117,27 +124,30 @@ class Outcomes(unittest.TestCase):
                      if row['where'] == 'outside' for backend in row['backends']]  # a chat outside Herdr: --front-door
         with ThreadPoolExecutor(8) as pool:  # each job has its own folders, fakes and environment
             cls.health = dict(zip([(j.client, j.backend) for j in cls.jobs], pool.map(cls.health_check, cls.jobs)))
-            cls.reference = dict(zip(('tui', 'tui-bot', 'core'), pool.map(lambda f: cls.run_doctor(f, {}), ('tui', 'tui-bot', 'core'))))
+            flags = ('tui', 'tui-bot', 'core', 'rex')
+            cls.reference = dict(zip(flags, pool.map(lambda f: cls.run_doctor(f, {}), flags)))
             list(pool.map(Job.play, cls.jobs))
             list(pool.map(Job.opening, cls.leads))
             list(pool.map(Job.play_door, cls.doors))
 
     @classmethod
     def doctor_flags(cls, job):
-        return 'core' if job.on_core else 'tui-bot' if job.bot else 'tui'
+        return 'core' if job.on_core else 'rex' if job.on_rex else 'tui-bot' if job.bot else 'tui'
 
     @classmethod
     def run_doctor(cls, flags, env):
-        """herdr-doctor as each guide runs it: --core on Core, --relay for a bot on the TUI. The fake hc answers --version;
-        its socket is a scratch path, so no real core is asked."""
-        argv = {'tui': (), 'tui-bot': ('--relay',), 'core': ('--core',)}[flags]
+        """herdr-doctor as each guide runs it: --core on Core, --rex on Rex, --relay for a bot on the TUI. The fake hc
+        answers --version; its socket is a scratch path, so no real core is asked; the fake Rex has no real server."""
+        argv = {'tui': (), 'tui-bot': ('--relay',), 'core': ('--core',), 'rex': ('--rex',)}[flags]
         core = {'HC': str(FAKE_HC), 'FAKE_HC': str(cls.root / 'doctor-core'), 'HC_SOCKET': str(cls.root / 'none.sock')}
+        if flags == 'rex':
+            core.update(REX=str(FAKE_REX), FAKE_REX=str(cls.root / 'doctor-rex'))
         result = cls.doctor.doctor(*argv, **core, **env)
         return result.returncode, result.stdout
 
     @classmethod
     def health_check(cls, job):
-        ids = {k: v for k, v in job.client_env().items() if k.startswith('HERDR_') and k not in job.base}
+        ids = {k: v for k, v in job.client_env().items() if k.startswith(('HERDR_', 'REX_')) and k not in job.base}
         return cls.run_doctor(cls.doctor_flags(job), ids)
 
     def test_every_declared_pair_played_to_the_end(self):
@@ -176,7 +186,7 @@ class Outcomes(unittest.TestCase):
         def check(job):
             code, out = self.health[(job.client, job.backend)]
             self.assertEqual((code, out), self.reference[self.doctor_flags(job)], 'the doctor reads the machine, not the client')
-            self.assertIn('ok hc 0.1.20' if job.on_core else 'ok herdr on PATH', out)
+            self.assertIn('ok hc 0.1.20' if job.on_core else 'ok backend rex\n' if job.on_rex else 'ok herdr on PATH', out)
         self.outcome('O1', check)
 
     def test_o2_start(self):
@@ -198,6 +208,15 @@ class Outcomes(unittest.TestCase):
                 (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                 self.assertTrue(lead[-1].startswith(pointer), 'the brief pointer is the first prompt')
                 lead = ' '.join(lead)
+            elif job.on_rex:  # the lead is its block's command, in a session of the job's own
+                self.assertIn(f'in the Rex session stampede-{Job.NAME} (session:', out)
+                lead = job.rex_block(Job.LEAD)
+                self.assertEqual((lead['label'], Path(lead['cwd'])), (Job.LEAD, job.repo))
+                self.assertTrue(lead['argv'][-1].startswith(pointer), 'the brief pointer is the first prompt')
+                cli = [Path(a).name for a in lead['argv']].index('claude')
+                self.assertEqual(lead['argv'][0], '/usr/bin/env')
+                self.assertIn('STAMPEDE_JOB_KEY=' + job.key, lead['argv'][:cli], 'the push hook knows its agents')
+                lead = ' '.join(lead['argv'])
             else:
                 (lead,) = [c for c in job.herdr_calls() if c.startswith(f'agent start {Job.LEAD} --kind claude')]
                 self.assertIn(pointer, job.inbox())
@@ -212,7 +231,7 @@ class Outcomes(unittest.TestCase):
         for job in self.leads:
             with self.subTest(f'{job.client}/{job.backend} O2 --lead {job.lead_kind}'):
                 if job.lead_kind not in LEADS[job.backend]:
-                    self.refused(job, 'new', LEAD_REFUSED)
+                    self.refused(job, 'new', LEAD_REFUSED[job.backend])
                     self.assertFalse(job.job.exists(), 'nothing is made')
                     continue
                 out = self.ok(job, 'new')
@@ -222,6 +241,9 @@ class Outcomes(unittest.TestCase):
                 self.assertIn(f'If this job is coding work (a feature, a fix, a refactor or a code review), load it first with {command} ',
                               (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
+                if job.on_rex:
+                    self.assertIn(f'--model {LEAD_MODEL} --effort low', ' '.join(job.rex_block(Job.LEAD)['argv']))
+                    continue
                 if job.lead_kind == 'claude' and job.on_core:
                     (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                     self.assertFalse(any(arg.startswith('XDG_CONFIG_HOME=') for arg in lead))
@@ -271,6 +293,8 @@ class Outcomes(unittest.TestCase):
                     self.refused(job, 'start ' + kind, REFUSED[job.backend][kind])
                     self.assertNotIn(agent, runs)
                     self.assertFalse(any(c.startswith(f'agent start {agent} ') for c in job.herdr_calls()))
+                    if job.on_rex:
+                        self.assertNotIn(agent, json.loads((job.job / 'rex.json').read_text())['agents'], 'no pane opened')
                 elif job.backend == 'core' and kind in HANDED:
                     self.refused(job, 'start ' + kind + ' on core', UNHANDED)
                     self.ok(job, 'start ' + kind, f'STARTED {agent} (pane {job.WS}:p')
@@ -279,9 +303,14 @@ class Outcomes(unittest.TestCase):
                 elif job.backend == 'core':
                     self.ok(job, 'start ' + kind, f'STARTED {agent} (t')
                     self.assertEqual(Path(job.program(runs[agent])[0]).name, kind)
+                elif job.on_rex:
+                    self.ok(job, 'start ' + kind, f'STARTED {agent} (Rex pane block:', ', tab build)')
+                    self.assertIn(kind, [Path(a).name for a in job.rex_block(agent)['argv']])
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
+            if job.on_rex:  # the first agent of the tab opened it; the next split beside it
+                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'run', 'split'])
         self.outcome('O3', check)
 
     def native_helpers(self, job, runs):
@@ -314,6 +343,11 @@ class Outcomes(unittest.TestCase):
 
     def test_o4_question(self):
         def check(job):
+            if job.on_rex:  # finding F19: a local Rex job has no phone, so the lead asks in its own pane
+                self.refused(job, 'ask', NO_PHONE, 'ask the owner with your own question card, or start the job with --front-door')
+                self.assertEqual((job.asked(), job.moshi()), ('', ''), 'no card went anywhere')
+                self.ok(job, 'post', 'POSTED 001 to the outbox only')
+                return
             out = self.ok(job, 'ask', 'ASKED ')
             if job.bot:
                 self.assertIn('sent to ' + job.bot, out)
@@ -343,6 +377,12 @@ class Outcomes(unittest.TestCase):
 
     def test_o5_gate(self):
         def check(job):
+            if job.on_rex:  # finding F19: no phone, so a merge gate is refused before it is made, and stays the owner's
+                self.refused(job, 'gate', NO_PHONE, 'a merge or a push to the default branch takes a recorded yes')
+                self.assertEqual(list((job.job / 'gates').glob('*.json')), [], 'no gate made')
+                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                self.assertIn('a merge or a push to the default branch takes only a recorded yes', brief)
+                return
             said = self.ok(job, 'gate', 'GATE ' + job.ident)
             self.assertNotIn('typed in your pane', said, 'a merge gate opens only on the recorded yes, for every client')
             self.assertEqual(json.loads((job.job / 'gates' / (job.ident + '.json')).read_text())['kind'], 'merge')
@@ -393,7 +433,14 @@ class Outcomes(unittest.TestCase):
                 return
             self.ok(job, 'tell lead', f'DELIVERED {Job.LEAD} (inbox file)')
             self.assertIn('Use the repo root', job.inbox())
-            if job.backend == 'core':
+            if job.on_rex:  # herdr-send's rules: never into a working agent or the owner's focus; done when the status moves
+                self.ok(job, 'tell worker', 'SUBMITTED ' + job.worker)
+                self.refused(job, 'tell working worker', f'FAILED {job.worker} (working: tell it after its turn)')
+                self.refused(job, 'tell focused worker', f'FAILED {job.worker} (the owner is focused on its pane)')
+                self.ok(job, 'tell done worker', 'SUBMITTED ' + job.worker)
+                self.assertEqual(job.rex_block(job.worker)['sent'], ['Check the path', 'And the docs'])
+                self.assertEqual(job.rex_block(Job.LEAD)['sent'], [], 'nothing is typed into the lead')
+            elif job.backend == 'core':
                 address = job.address(job.worker)
                 self.ok(job, 'tell worker', f'SUBMITTED {job.worker} ({address})')
                 self.refused(job, 'tell working worker', f'FAILED {job.worker} (working: tell it after its turn)')
@@ -416,6 +463,10 @@ class Outcomes(unittest.TestCase):
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')
                 self.assertEqual((done[0]['route'], done[0]['payload']['summary']), (job.bot, SUMMARY))
+            elif job.on_rex:  # no relay on Rex: finish says how to close the session
+                self.assertEqual(done, [])
+                self.assertNotIn('state=done', job.relay_log())
+                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: rex kill session:', self.step(job, 'finish')[1])
             else:  # the ordinary relay: no route of the client's own, so the event is logged once
                 self.assertEqual(done, [])
                 self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 1)
@@ -424,7 +475,10 @@ class Outcomes(unittest.TestCase):
     def test_o8_reopen_safe(self):
         def check(job):
             runs, herdr = job.before_reopen
-            if job.backend == 'native':  # one LIVE line per node of the record, nothing started
+            if job.on_rex:
+                self.refused(job, 'reopen', 'reopen is for a native job (new --core)', 'is a rex job')
+                self.assertFalse([c for c in job.rex_calls()[runs:] if c[0] in ('new', 'run', 'split', 'send')], 'nothing opened')
+            elif job.backend == 'native':  # one LIVE line per node of the record, nothing started
                 out = self.ok(job, 'reopen')
                 self.assertEqual(sorted(out.split()[1] for out in out.strip().splitlines()),
                                  sorted([Job.LEAD, 'build-claude', 'build-codex', 'watch-ci']))
@@ -539,6 +593,29 @@ class Outcomes(unittest.TestCase):
                 blocked = [q for q in job.queued() if q['payload'].get('state') == 'blocked']
                 self.assertEqual([q['route'] for q in blocked], [job.bot])
 
+
+    @unittest.expectedFailure
+    def test_f19_a_local_rex_job_asks_the_owner(self):
+        """F19: a Rex job started locally has no phone yet (docs/REX.md), so its lead's ask and ask --gate are refused: it
+        asks in its own pane, and a merge or a push to the default branch, which take only a recorded yes, never open. On
+        the Herdr TUI the same job's questions and gates reach the phone. Fixed when a local Rex job's do."""
+        for job in self.jobs:
+            if job.on_rex:
+                self.assertEqual((self.step(job, 'ask')[0], self.step(job, 'gate')[0]), (0, 0), f'{job.client}/rex')
+
+    @unittest.expectedFailure
+    def test_f20_a_chat_in_rex_records_a_gates_yes(self):
+        """F20: a chat in a Rex pane is inside Rex, where approve and approve-gate refuse (an agent's own say-so never
+        counts), and a local Rex job has no phone (F19). So a gate of a job it starts opens only when the owner runs the
+        front door's approve-gate line in a plain terminal outside Rex. A chat in Herdr has the phone."""
+        job = Job('rex-chat', CLIENTS['rex-chat'], 'rex', self.root / 'f20', WORKERS, HANDED, door=True)
+        job.start()
+        self.assertEqual(job.steps['new'][0], 0, job.steps['new'])
+        job.lead('gate', 'ask', job.job, '--gate', '--sha', SHA, '--pr', '3', GATE)
+        argv = job.answer_line(1)
+        code, out, err = job.front('approve-gate', *argv[1:-1], argv[-1].replace('<chat>: <their exact words>', "rex-chat: 'yes'"))
+        self.assertIn(SAY_SO, err, 'proof: refused inside Rex')
+        self.assertEqual(code, 0, 'the chat in Rex records the owner\'s yes')
 
     def test_f17_a_native_ask_says_where_the_answer_goes(self):  # fixed: ask names the lead's terminal on a native job
         """F17: on a native job the answer is typed into the lead's terminal (there is no inbox), and ask told the lead the

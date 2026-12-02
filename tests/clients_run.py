@@ -1,12 +1,13 @@
 """One stampede job per client and backend, against the repo's fakes, for tests/test_clients.py.
 
 A Job is one client driving one job in a scratch folder of its own, on one backend: the Herdr TUI (`tui`), Herdr Core's
-relay path (`core`, new --core --relay) or a Core-native job (`native`, new --core). play() runs the
+relay path (`core`, new --core --relay), a Core-native job (`native`, new --core) or Rex (`rex`, new --rex). play() runs the
 steps behind the outcomes O2 to O9 once, in order, through the real `stampede` command, and keeps what each command
 did in `steps`; test_clients.py asserts them. The client's commands run with its environment and process tree: inside
-Herdr (the pane's ids), outside it (an app's command: no Herdr ids, no Herdr process above it), or over ssh (the same,
-under a process named sshd). The lead's commands run with the lead's own environment. Nothing touches a real Herdr,
-Herdr Core or agent CLI: the fake Herdr of test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC.
+Herdr (the pane's ids), outside it (an app's command: no Herdr ids, no Herdr process above it), over ssh (the same,
+under a process named sshd), or in a Rex pane (REX_BLOCK, under a process named rex). The lead's commands run with the
+lead's own environment. Nothing touches a real Herdr, Herdr Core, Rex or agent CLI: the fake Herdr of
+test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, tests/fake_rex.py through REX.
 tests/test_json.py plays the same steps plain and with --json.
 """
 from datetime import datetime
@@ -21,6 +22,9 @@ from test_fleet_job import valid_brief
 from test_herdr_reopen_snapshot import FAKE_HERDR, pane, rect
 
 STAMPEDE = ROOT / 'scripts/stampede'
+FAKE_REX = ROOT / 'tests/fake_rex.py'
+CODEX_EMPTY = '\u203a Ask Codex to do anything\n\n  ? for shortcuts'  # an idle Codex at an empty prompt, as Rex captures it
+CARD = 'Which db?\nEnter to select'  # a Claude question card on screen
 BOT_SCRIPTS = ROOT / 'skills/grokbot-herdr/scripts'
 OTHER_SHA = 'b' * 40
 LEAD_MODEL = 'test-lead-model'  # FLEET_LEAD_MODEL, as a front door sets it
@@ -102,11 +106,11 @@ class Job:
         door: a --front-door job, which plays only its outbox loop (play_door)."""
         self.client, self.row, self.backend, self.bot, self.lead_kind, self.door = client, row, backend, row.get('bot'), lead, door
         self.handed = handed if backend == 'core' else ()
-        self.on_core = backend in ('core', 'native')
+        self.on_core, self.on_rex = backend in ('core', 'native'), backend == 'rex'
         self.kinds, self.takes = tuple(dict.fromkeys(k for kinds in workers.values() for k in kinds)), workers[backend]
         self.worker = 'build-' + next(k for k in self.takes if k != 'claude')  # prompted, where a Claude agent reads its inbox
         self.root = root / (f'{client}-{backend}' + (f'-{lead}-lead' if lead else '') + ('-door' if door else ''))
-        self.repo, self.core, self.herdr = self.root / 'code/repo', self.root / 'core', self.root / 'herdr'
+        self.repo, self.core, self.herdr, self.rex = self.root / 'code/repo', self.root / 'core', self.root / 'herdr', self.root / 'rex'
         self.home, self.events, self.queue = self.root / 'home', self.root / 'events', self.root / 'queue'
         self.bin = self.home / '.local/bin'
         self.jobs_root = self.root / 'herdr-jobs'
@@ -121,7 +125,8 @@ class Job:
             (self.root / 'routes' / self.bot).write_text('URL=http://127.0.0.1:9/never\n')  # queued only: no flusher here
         self.base = {'HOME': str(self.home), 'PATH': f'{self.bin}:{Path(sys.executable).parent}:/usr/bin:/bin',
                      'TMPDIR': tempfile.gettempdir(), 'HERDR': str(self.bin / 'herdr'), 'FAKE_DIR': str(self.herdr),
-                     'HC': str(FAKE_HC), 'FAKE_HC': str(self.core), 'HERDR_EVENTS_DIR': str(self.events),
+                     'HC': str(FAKE_HC), 'FAKE_HC': str(self.core), 'REX': str(FAKE_REX), 'FAKE_REX': str(self.rex),
+                     'HERDR_EVENTS_DIR': str(self.events),
                      'HERDR_EVENTS_HOME': str(self.queue), 'HERDR_EVENTS_ROUTES_DIR': str(self.root / 'routes'),
                      'FLEET_TRUST_ROOT': str(self.root / 'code'), 'FLEET_JOBS_ROOT': str(self.jobs_root), 'FLEET_ASK_CMD': str(self.bin / 'ask'),
                      'HERDR_EVENTS_MACHINE': 'test', 'STAMPEDE_NO_UPDATE_CHECK': '1',
@@ -156,6 +161,8 @@ class Job:
             env.update(HERDR_ENV='1', HERDR_PANE_ID=f'{self.WS}:p9', HERDR_TAB_ID=f'{self.WS}:t9', HERDR_WORKSPACE_ID=self.WS)
         elif where == 'core':  # a program in a Herdr Core terminal, hc exec included
             env.update(HC_TERMINAL_ID='t9', HC_TERMINAL_SOCKET=str(self.root / 't9.sock'), HC_SCOPE='t9')
+        elif where == 'rex':  # a chat in a Rex pane of the owner's own session
+            env.update(REX_BLOCK='block:00000000-0000-7000-8000-999999999999', REX_SERVER='unix:///fake/server.sock', TERM_PROGRAM='rex')
         if self.bot and (self.on_core or self.row['owner_from'] == 'env'):
             env['HERDR_EVENTS_OWNER'] = self.bot  # on Core there is no workspace to tag
         return env
@@ -165,6 +172,8 @@ class Job:
         if self.backend == 'tui':
             return {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
                     'HERDR_WORKSPACE_ID': self.WS}
+        if self.on_rex:
+            return {**self.base, 'REX_BLOCK': self.block_of(self.LEAD), 'REX_SERVER': 'unix:///fake/server.sock'}
         owner = (self.job / 'owner').read_text().strip() if (self.job / 'owner').is_file() else ''
         return {**self.base, 'STAMPEDE_JOB_KEY': self.key, 'HC_TERMINAL_ID': self.address(self.LEAD),
                 **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
@@ -183,7 +192,7 @@ class Job:
         """A command the client runs: stampede's, unless argv names another program."""
         where = where or self.row['where']
         argv = argv if str(argv[0]).startswith('/') or argv[0] in ('bash', 'herdr') else (STAMPEDE, *argv)
-        return self.run(step, argv, self.client_env(where), {'outside': 'client', 'ssh': 'sshd'}.get(where))
+        return self.run(step, argv, self.client_env(where), {'outside': 'client', 'ssh': 'sshd', 'rex': 'rex'}.get(where))
 
     def lead(self, step, *argv):
         return self.run(step, (STAMPEDE, *argv), self.lead_env())
@@ -191,7 +200,31 @@ class Job:
     # what the job left
     @property
     def key(self):
+        """The job's workspace, or its Core or Rex key."""
         return (self.job / 'workspace').read_text().strip()
+
+    # the fake Rex
+    def rex_state(self):
+        path = self.rex / 'state.json'
+        return json.loads(path.read_text()) if path.is_file() else {'sessions': {}, 'blocks': {}}
+
+    def rex_shape(self, state):
+        (self.rex / 'state.json').write_text(json.dumps(state))
+
+    def block_of(self, agent):
+        return json.loads((self.job / 'rex.json').read_text())['agents'][agent]['block']
+
+    def rex_block(self, agent, **change):
+        """An agent's block in the fake Rex, changed first by change."""
+        state, block = self.rex_state(), self.block_of(agent)
+        if change:
+            state['blocks'][block].update(change)
+            self.rex_shape(state)
+        return state['blocks'][block]
+
+    def rex_calls(self):
+        path = self.rex / 'calls'
+        return [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
 
     def address(self, agent):
         """An agent's Core address: core.json on the relay path; on a native job, the terminal Core labels with it, the
@@ -273,6 +306,9 @@ class Job:
         ask.write_text(f'Write hello-{self.client}-{self.backend}.txt with one worker.\n')
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
+        if self.on_rex:  # every client asks for Rex with --rex, and names the repo
+            self.front('new', 'new', '--rex', '--file', ask, '--cwd', self.repo, '--name', self.NAME, *lead)
+            return
         if self.on_core:  # every client asks for Herdr Core with --core: the default is the Herdr TUI
             relay = ('--relay',) if self.backend == 'core' else ()
             self.front('new', 'new', '--core', *relay, '--file', ask, '--cwd', self.repo, '--name', self.NAME, *lead)
@@ -311,7 +347,8 @@ class Job:
             (self.job / 'plan.md').write_text('One worker writes hello.\n')
             self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
             wait('wait plan')
-            self.front('approve inside', 'approve', self.job, '--by', 'owner', where='core' if self.on_core else 'inside')
+            inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
+            self.front('approve inside', 'approve', self.job, '--by', 'owner', where=inside)
             self.front('approve', 'approve', self.job, '--by', f"owner in {self.client} chat: 'yes'")
             out = self.lead('gate', 'ask', self.job, '--gate', '--sha', SHA, '--pr', '3', GATE)[1]
             self.ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
@@ -319,7 +356,7 @@ class Job:
             argv = self.answer_line(3)
             by = argv[-1].replace('<chat>: <their exact words>', f"{self.client} chat: 'merge it'")
             self.lead('gate-ok before', 'gate-ok', self.job, self.ident, '--sha', SHA)
-            self.front('approve-gate inside', *argv[1:-1], by, where='core' if self.on_core else 'inside')
+            self.front('approve-gate inside', *argv[1:-1], by, where=inside)
             self.front('approve-gate', *argv[1:-1], by)
             self.lead('gate-ok', 'gate-ok', self.job, self.ident, '--sha', SHA)
             self.blocked(True)
@@ -339,6 +376,9 @@ class Job:
             self.terminal(self.address(self.LEAD), status={'state': 'blocked', 'kind': 'permission'} if on else {'state': 'idle'},
                           screen='Allow this command?' if on else '\u203a ')
             return
+        if self.on_rex:
+            self.rex_block(self.LEAD, screen=CARD if on else '')
+            return
         state = json.loads((self.herdr / 'state.json').read_text())
         state['agent read'] = 'Which db?\nEnter to select' if on else '\u203a Ask Codex to do anything'
         (self.herdr / 'state.json').write_text(json.dumps(state))
@@ -347,6 +387,8 @@ class Job:
         """The lead ends: Core holds no live lead, or Herdr no longer has the agent."""
         if self.backend == 'native':
             return self.terminal(self.address(self.LEAD), state='finished', reason='killed', status=None)
+        if self.on_rex:  # the lead's CLI ended: its kept-open pane reports nothing
+            return self.rex_block(self.LEAD, records=[])
         state = json.loads((self.herdr / 'state.json').read_text())
         state['agent get ' + self.LEAD] = {'error': 'agent_not_found'}
         (self.herdr / 'state.json').write_text(json.dumps(state))
@@ -364,6 +406,11 @@ class Job:
                               '--pane', f'{self.WS}:p{n}')
             self.lead('start program', 'start', self.job, 'watch-ci', '--', 'sleep', '60')
             return
+        if self.on_rex:  # each in the tab build: the first opens it, the next splits beside it
+            for kind in self.kinds:
+                self.lead('start ' + kind, 'start', self.job, 'build-' + kind, '--kind', kind, '--brief',
+                          valid_brief(self.job, 'build-' + kind), '--tab', 'build')
+            return
         for n, kind in enumerate(self.kinds, 2):
             brief = valid_brief(self.job, 'build-' + kind)
             where = ('--pane', f'{self.WS}:p{n}') if self.backend == 'tui' or kind in self.handed else ()
@@ -375,7 +422,9 @@ class Job:
     def question(self):
         """O4: the lead asks; the client's channel gets it; the client's answer reaches the lead. Then the lead posts."""
         self.lead('ask', 'ask', self.job, QUESTION, '--option', ANSWER, '--option', 'no')
-        if self.bot:
+        if self.on_rex:  # finding F19: a local Rex job has no phone, so ask refuses
+            pass
+        elif self.bot:
             event = next(q['payload'] for q in self.queued() if q['payload'].get('state') == 'question')
             answer = shlex.split(event['answer'])  # fleet-job tell <job> lead "ANSWER <id> <question>: <the owner's words>"
             self.front('answer', STAMPEDE, *answer[1:-1], answer[-1].replace("<the owner's words>", ANSWER))
@@ -388,6 +437,8 @@ class Job:
         refuses and no yes is recorded (`closed`); then the real yes, the bot's approve-gate over ssh or the tap on the
         phone card, opens it for that commit only."""
         out = self.lead('gate', 'ask', self.job, '--gate', '--kind', 'merge', '--sha', SHA, '--pr', '3', GATE)[1]
+        if self.on_rex:  # finding F19: no phone, so no gate is asked; the merge stays the owner's
+            return
         self.ident = ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
         event = next((q['payload'] for q in self.queued() if q['payload'].get('gate') == ident), None)
         digest = ('--digest', shlex.split(event['approve'])[shlex.split(event['approve']).index('--digest') + 1]) \
@@ -420,7 +471,28 @@ class Job:
         """O6: the client tells the lead (a Claude agent: its inbox) and an idle worker that is not Claude; on Core that
         worker again while it is working (refused) and once its turn is done (sent at once)."""
         self.front('tell lead', 'tell', self.job, 'lead', 'Use the repo root')
+        if self.on_rex:  # herdr-send's rules: a line goes in only at an empty prompt, and counts once the status moves
+            self.rex_block(self.worker, screen=CODEX_EMPTY)
+            moved = lambda: self.rex_shape({**self.rex_state(), 'on_enter': {self.block_of(self.worker): [{'records': [{'state': 'working'}]}]}})
+            moved()
         self.front('tell worker', 'tell', self.job, self.worker, 'Check the path')
+        if self.on_rex:
+            self.rex_block(self.worker, records=[{'state': 'working'}])
+            self.front('tell working worker', 'tell', self.job, self.worker, 'And the error path')
+            self.rex_block(self.worker, records=[{'state': 'done', 'updated_at': 't1'}])
+            state, block = self.rex_state(), self.rex_block(self.worker)
+            session = state['sessions'][block['session']]
+            was = session['active_window'], session['windows'][block['window']]['focused']
+            session['active_window'], session['windows'][block['window']]['focused'] = block['window'], self.block_of(self.worker)
+            self.rex_shape(state)  # the owner looks at the worker's pane
+            self.front('tell focused worker', 'tell', self.job, self.worker, 'And the focus')
+            state = self.rex_state()
+            session['active_window'], session['windows'][block['window']]['focused'] = was
+            state['sessions'][block['session']] = session
+            self.rex_shape(state)
+            moved()
+            self.front('tell done worker', 'tell', self.job, self.worker, 'And the docs')
+            return
         if self.on_core:
             for state, step, text in (('working', 'tell working worker', 'And the error path'),
                                       ('done', 'tell done worker', 'And the docs')):
@@ -430,6 +502,10 @@ class Job:
 
     def reopen(self):
         """O8: reopen.sh on the live job; on the TUI the lead first writes the reopen record. Native also checks a policy refusal."""
+        if self.on_rex:  # reopen is not built for Rex: refused, nothing opened
+            self.before_reopen = len(self.rex_calls()), 0
+            self.front('reopen', 'reopen', self.job)
+            return
         if self.backend == 'tui':
             self.run('snapshot', (BOT_SCRIPTS / 'herdr-reopen-snapshot', self.WS, self.job), self.lead_env())
         self.before_reopen = len(self.calls('run')), len(self.herdr_calls())
@@ -455,7 +531,9 @@ class Job:
 
     def no_poll(self):
         """O9: while the job is open, the lead's plain turn end stays on the machine and its block reaches the job's bot,
-        as the Herdr plugin (TUI) or the job's follower (Core) posts them."""
+        as the Herdr plugin (TUI) or the job's follower (Core) posts them. Rex has no relay: nothing to post."""
+        if self.on_rex:
+            return
         where = f'hc:{self.key}/{self.address(self.LEAD)}' if self.on_core else f'{self.WS}:p1'
         source, post = 'hc' if self.on_core else 'herdr', BOT_SCRIPTS / 'herdr-event-post'
         self.queue_before = len(self.queued())

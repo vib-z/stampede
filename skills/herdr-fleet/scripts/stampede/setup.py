@@ -67,9 +67,10 @@ QUESTIONS = (
              lambda a, v, r: {f'lead.{v["lead.kind"]}.effort': one_of(a, settings_.EFFORTS)}),
     Question('worker-effort', "every worker's effort", EFFORTS, "Every worker's effort", shared,
              lambda a, v, r: {f'roles.{role}.effort': worker_effort(a, v, r) for role in roles(v)}),
-    Question('backend', 'where jobs run', 'tui, core or auto',
-             'Where do jobs run? tui (the Herdr TUI), core (Herdr Core) or auto (the TUI inside Herdr, else Core)',
-             lambda v: v['backend'], lambda a, v, r: {'backend': one_of(a, ('tui', 'core', 'auto'))}),
+    Question('backend', 'where jobs run', 'tui, core, rex or auto',
+             'Where do jobs run? tui (the Herdr TUI), core (Herdr Core), rex (Rex, a preview) or auto (the TUI inside '
+             'Herdr, else Core)',
+             lambda v: v['backend'], lambda a, v, r: {'backend': one_of(a, ('tui', 'core', 'rex', 'auto'))}),
     Question('review', 'when the work is reviewed', 'end, each or none',
              'When is the work reviewed? end (one pass at the end), each (every pull request or step) or none',
              lambda v: v['review.step'], lambda a, v, r: {'review.step': one_of(a, settings_.CHOICES['review.step'])}),

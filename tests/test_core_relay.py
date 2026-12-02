@@ -338,7 +338,7 @@ exit 0
         self.assertEqual(self.both('--tui', TEST_SERVER_STATE='not running').returncode, 1)
         both = self.both('--tui', '--core')
         self.assertEqual((both.returncode, both.stdout), (2, ''))
-        self.assertIn('usage: herdr-doctor [--relay] [--tui|--core]', both.stderr)
+        self.assertIn('usage: herdr-doctor [--relay] [--tui|--core|--rex]', both.stderr)
 
     def test_a_machine_with_no_herdr_at_all_runs_on_core(self):
         fixed = '/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/bin:/bin'   # herdr-doctor always searches these

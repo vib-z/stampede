@@ -3,9 +3,11 @@ import contextlib, fcntl, hashlib, json, os, shlex, shutil, signal, stat, subpro
 from datetime import datetime
 from pathlib import Path
 
-from . import autoclose as autoclose_, base as base_, job as job_, herdrapi as herdrapi_, tui as tui_, settings as settings_, out as out_
+from . import autoclose as autoclose_, base as base_, job as job_, herdrapi as herdrapi_, tui as tui_, settings as settings_, out as out_, \
+    rex as rex_
 
 ASK_CMD = None  # a test's stand-in for the setting ask.command
+NO_PHONE = 'a Rex job started locally has no phone yet: '  # the phone is for later on Rex (docs/REX.md)
 
 
 def ask_command(job):
@@ -39,11 +41,19 @@ def tell(job, name, text):
         if name == lead:  # the backstop to a Claude lead's file hook, as for its inbox.log
             tui_.wake_lead(job)
         # a pending card holds the turn: the inbox is read only once the card is answered (a Core agent has no pane to read)
-        if job_.backend(job) != 'core' and agent_card(name):
+        rex = job_.backend(job) == 'rex'
+        if job_.backend(job) != 'core' and (rex_.card(job, name) if rex else agent_card(name)):
+            look = 'in its Rex pane' if rex else f'with: herdr agent read {name} --source visible --lines 40'
             out_.emit('BLOCKED_ON_CARD', f'BLOCKED_ON_CARD {name}: queued in its inbox, but it waits at a question card and reads '
-                      f'nothing until that is answered; read it with: herdr agent read {name} --source visible --lines 40', agent=name)
+                      f'nothing until that is answered; read it {look}', agent=name)
             return 3
         return out_.emit('DELIVERED', 'DELIVERED ' + name + ' (inbox file)', agent=name)
+    if job_.backend(job) == 'rex':  # herdr-send's rules, on Rex
+        ok, line = rex_.send(job, name, text, people[name])
+        out_.said(line)
+        if not ok:
+            raise SystemExit(2)
+        return
     if job_.backend(job) == 'core':
         return (handed_.tell_handed if job_.core_entries(job).get(name, {}).get('backend') == 'tui' else relay_.tell_core)(job, name, text)
     sent = subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'), name, text], stdout=subprocess.PIPE,
@@ -282,6 +292,8 @@ def post(job, text, files=()):
 
 def lead_card(job):
     """The lead's screen when it is held at a question card (Claude's 'Enter to select'), else ''."""
+    if job_.backend(job) == 'rex':
+        return rex_.card(job, job_.roster(job)[1])
     return agent_card(job_.roster(job)[1])
 
 
@@ -299,6 +311,8 @@ def lead_alive(job):
     from . import native as native_
     if job_.backend(job) == 'native':
         return native_.lead_alive(job)
+    if job_.backend(job) == 'rex':
+        return rex_.lead_alive(job)
     lead = job_.roster(job)[1]
     try:
         out = subprocess.run([os.environ.get('HERDR', 'herdr'), 'agent', 'get', lead], capture_output=True, text=True, timeout=10)
@@ -332,6 +346,8 @@ def wait(job, timeout=None, every=5):
                 out_.emit('LEAD_GONE', f'LEAD_GONE {job_.roster(job)[1]}: ' + (
                     f'Herdr Core holds no live lead of this job (crash, close or restart). Look with stampede tree {job}, '
                     f'then reopen it (stampede reopen {job}) or tell the owner.' if native else
+                    'its Rex pane is gone or its CLI ended. Look at the Rex session, then restart it or tell the owner.'
+                    if job_.backend(job) == 'rex' else
                     'its agent no longer exists in Herdr (crash, closed pane or restart). Look at the workspace, then restart '
                     'it or tell the owner.'), lead=job_.roster(job)[1])
                 return 0
@@ -393,7 +409,7 @@ def finish(job, summary):
             post_event(job, owner, fields)
         elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
             outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
-        else:
+        elif job_.backend(job) != 'rex':  # no relay on Rex yet
             post_local(job, fields)
         stamp.write_text(summary + '\n')
     for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
@@ -406,6 +422,8 @@ def finish(job, summary):
     handed_.unmark_handed(job)
     if gone:
         print('gates off: ' + ', '.join(gone))
+    if job_.backend(job) == 'rex' and rex_.load(job)['session']:
+        print(f'the Rex session {rex_.load(job).get("label", "")} stays open for reading: rex kill {rex_.load(job)["session"]} closes it')
     if closing:
         autoclose_.start(job)
         print(f'AUTO-CLOSE {closing}: closes once every agent is idle and nothing is left to lose or answer; see {job / "close.log"}')
@@ -444,6 +462,8 @@ def ask(job, question, options):
         where = 'Core types the answer into your terminal' if job_.backend(job) == 'native' else 'it comes to your inbox'
         out_.emit('ASKED', f'ASKED {ident} posted to the front door as outbox {n}; the owner answers there and {where}', id=ident, outbox=n)
         return ident
+    if not owner and job_.backend(job) == 'rex':
+        raise ValueError(NO_PHONE + 'ask the owner with your own question card, or start the job with --front-door')
     if not owner:
         return ask_background(job, question, options)
     ident = uuid.uuid4().hex[:12]
@@ -468,6 +488,9 @@ def ask_gate(job, action, sha, pr=None, kind=None):
     owner = job_.job_owner(job)
     ident = uuid.uuid4().hex[:12]
     route = owner or ('front-door' if job_.front_door(job) else 'local')
+    if route == 'local' and job_.backend(job) == 'rex':
+        raise ValueError(NO_PHONE + 'ask the owner in your own pane: their yes typed there counts, but a merge or a push to the '
+                         'default branch takes a recorded yes, which only a job started with --front-door gets')
     gate = {'gate': ident, 'action': base_.line(action), 'pr': pr, 'sha': sha, 'route': route,
             'asked': datetime.now().strftime('%Y-%m-%d %H:%M'), **({'kind': kind} if kind else {})}
     (job / 'gates').mkdir(exist_ok=True)
@@ -535,19 +558,24 @@ def record_yes(job, ident, sha, by, asked=None):
 
 
 def pane_yes(job):
-    """True when a yes typed in the lead's pane can only be the owner's: a Claude lead on the Herdr TUI. fleet-job types
-    inbox lines into a Codex lead's pane, and on Herdr Core anything can type, so there only gate-ok's recorded yes counts."""
-    return job_.backend(job) == 'tui' and job_.lead_kind(job) == 'claude'
+    """True when a yes typed in the lead's pane can only be the owner's: a Claude lead on the Herdr TUI or Rex (stampede
+    never types into a Rex lead: its inbox is a file and it is its session's focused pane). fleet-job types inbox lines
+    into a Codex lead's pane, and on Herdr Core anything can type, so there only gate-ok's recorded yes counts."""
+    return job_.backend(job) in ('tui', 'rex') and job_.lead_kind(job) == 'claude'
 
 
 def approve_gate(job, ident, sha, by, digest=None):
     """The starting bot's command, run outside Herdr: the owner said yes in its chat to this gate at this commit.
     digest: the gate as the bot was handed it (its approve command carries it); a gate changed since then takes no yes."""
-    core = job_.backend(job) != 'tui'
+    core = job_.backend(job) not in ('tui', 'rex')
     if load_gate(job, ident)['route'] == 'local':  # what is wrong with the gate first, then where this runs
         raise PermissionError(f'gate {ident} belongs to a job started locally: the owner answers on the phone'
                               + (' or in Herdr' if pane_yes(job) else ''))
     if herdrapi_.inside_herdr():
+        if job_.backend(job) == 'rex':
+            raise PermissionError('approve-gate runs only outside Rex and Herdr (a plain terminal, or over ssh), from the front '
+                                  'door that started the job: an agent\'s own say-so never counts. The owner answers the front '
+                                  'door in chat, or types yes in the lead\'s pane')
         if core:
             raise PermissionError('approve-gate runs only outside Herdr and Herdr Core (over plain ssh, never hc exec), from '
                                   'the bot that started the job: an agent\'s own say-so never counts. The owner answers the bot in chat')
@@ -607,7 +635,7 @@ def approve(job, by):
         raise ValueError('no plan.md or fleet-plan.md to approve')
     if job_.front_door(job):
         if herdrapi_.inside_herdr():  # the lead could otherwise post its own plan and approve it
-            raise PermissionError('in a front-door job approve runs only from the chat outside Herdr, after the owner said yes '
+            raise PermissionError('in a front-door job approve runs only from the chat outside Herdr and Rex, after the owner said yes '
                                   'to the plan: an agent\'s own say-so never counts')
         box = Path(job) / 'outbox'
         seen = int((box / '.seen').read_text() or 0) if (box / '.seen').is_file() else 0
