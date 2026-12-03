@@ -178,7 +178,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('would link', result.stdout)
         self.assertEqual(result.stdout.splitlines()[-2:], [
-            'New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core',
+            'New jobs run on the Herdr TUI. For Herdr Core or Rex by default: stampede config set backend core (or rex); for one job: stampede new --core (or --rex)',
             'Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)'])
         self.assertFalse((self.home / '.local').exists())
         self.assertFalse((self.home / '.claude/skills').exists())
