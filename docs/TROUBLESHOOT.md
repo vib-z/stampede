@@ -114,6 +114,8 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 |---|---|
 | `stampede new: the Rex CLI was not found (REX, default rex on PATH): ...` (exit 1) | outside a Rex pane the CLI is not on `PATH`: set `REX` to it (in a Rex pane, `echo $REX_BIN_DIR/rex` prints its path) |
 | `stampede new: Rex is not running: open the Rex app (stampede never starts its server)` (exit 1) | open the Rex app, then run `new` again; nothing was made |
+| `stampede new: the Rex server at <server> does not answer (<what rex said>); stampede never starts a server` (exit 1) | the server `--rex-server` or `REX_SERVER` names is down, or the address is wrong: what `rex` said in brackets names which. Nothing was made |
+| `stampede new: the Rex server at <server> runs on another computer: ...` (exit 2) | its panes could not reach the job folder: run stampede on that computer ([A job on another computer](REX.md#a-job-on-another-computer)). Inside a Rex pane on your own computer, a stale `REX_SERVER` can name another one: unset it or pass `--rex-server` |
 | `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex` | update the Rex app |
 | `stampede new: new runs the job on the Herdr TUI and needs a Herdr pane: ...; inside Rex, add --rex` (exit 2) | inside a Rex pane, `new` with no flag still means the Herdr TUI: add `--rex`, or `stampede config set backend rex` |
 | `stampede new: --rex runs the job on Rex, and --core is for another backend: drop one of them` (exit 2) | one backend per job: keep one flag |
@@ -125,7 +127,7 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `approve-gate runs only outside Rex and Herdr ...` (exit 2) | run the line from a plain terminal outside Rex (a new Terminal window), or over ssh |
 | `<command> is for a native job (new --core); <job> is a rex job`, or `reopen is not built for Rex jobs yet: ...` | not built for Rex: start a lost agent again with `stampede start` under a new name |
 | `stampede start: <agent> has a Rex pane already (block:...): tell it; ...` (exit 2) | that name's pane is still there, even when its CLI waits at a dialog or has ended. Tell it, close that pane in Rex, or start the agent under a new name |
-| the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex kill <session>` line `finish` printed |
+| the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex ... kill <session>` line `finish` printed |
 
 ## The relay and bots
 

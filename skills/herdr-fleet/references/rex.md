@@ -6,8 +6,9 @@ The plan, briefs, review and finish are as in [SKILL.md](../SKILL.md); this page
 ## Where things are
 
 - The job is one Rex session, labelled `stampede-<job name>`. You are the first pane, in the tab `lead`.
-- `<job>/rex.json` holds the session id, each tab, and each agent's pane (Rex calls a tab a window and a pane a block).
-- The Rex CLI is `rex` on PATH in a Rex pane, else `$REX`. Every call you make passes `--autostart=false` and `-s <session>`: you touch only this job's session.
+- `<job>/rex.json` holds the Rex server (`server`, empty for this computer's own), the session id, each tab, and each agent's pane (Rex calls a tab a window and a pane a block).
+- The Rex CLI is `rex` on PATH in a Rex pane, else `$REX`. Every call you make passes `--autostart=false`, `-S <server>` when `rex.json` names one, and `-s <session>`: you touch only this job's session.
+- Your pane runs on the computer of the job's server, which holds the job folder. Never point the job at another server.
 
 ## Before you start
 
@@ -29,8 +30,8 @@ stampede start <job> <name> --brief <file> [--kind claude|codex] [--model <m>] [
 ## Look at a pane
 
 ```bash
-rex --autostart=false do com.superlogical.terminal.program_status -s <session> -b <block>
-rex --autostart=false capture -s <session> -b <block> --trim
+rex --autostart=false [-S <server>] do com.superlogical.terminal.program_status -s <session> -b <block>
+rex --autostart=false [-S <server>] capture -s <session> -b <block> --trim
 ```
 
 - The status record's `state` is `idle`, `working`, `done`, or `blocked` at a dialog or a question card. No record: a shell, or an agent not up yet.
@@ -54,5 +55,5 @@ rex --autostart=false capture -s <session> -b <block> --trim
 
 ## Finish
 
-- `stampede finish <job> "<one line>"` once. It sends no event (Rex has no relay yet), and prints how the owner closes the session: `rex kill <session>`. Never run it yourself.
+- `stampede finish <job> "<one line>"` once. It sends no event (Rex has no relay yet), and prints how the owner closes the session: `rex -S <server> kill <session>`, or `env -u REX_SERVER rex kill <session>`. Never run it yourself.
 - `reopen` is not built for Rex. A name keeps its pane after its CLI ends: start the worker again under a new name, or ask the owner to close that pane first.

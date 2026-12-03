@@ -414,8 +414,19 @@ echo disabled; exit 1
         self.assertIn('ok backend tui,rex\n', result.stdout)
         alone = self.doctor('--rex', **self.rex())
         self.assertIn('ok backend rex\n', alone.stdout)
-        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0])
+        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0].replace(str(ROOT), '<repo>'), 'the checkout\'s path may hold it')
         self.assertNotIn('rex', self.doctor().stdout.lower().replace('ok backend tui', ''), 'no Rex CLI: Rex is not checked')
+
+    def test_rex_server_names_the_server_checked_and_it_must_run_on_this_computer(self):
+        fake = self.rex(servers={'unix:///run/rex/other.sock': 'host:here', 'ssh://box': 'host:box'})
+        result = self.doctor('--rex', REX_SERVER='unix:///run/rex/other.sock', **fake)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('ok Rex server answers at unix:///run/rex/other.sock\n'
+                      'ok Rex server at unix:///run/rex/other.sock runs on this computer\n', result.stdout)
+        self.assert_problem(self.doctor('--rex', REX_SERVER='ssh://box', **fake),
+                            "Rex server at ssh://box runs on another computer, or this computer's own does not answer")
+        self.assert_problem(self.doctor('--rex', REX_SERVER='ssh://gone', **fake),
+                            'Rex server at ssh://gone does not answer (this check never starts it)')
 
     def test_a_rex_gap_is_a_problem_with_rex_and_a_warn_beside_a_usable_backend(self):
         down = self.rex(server=False)

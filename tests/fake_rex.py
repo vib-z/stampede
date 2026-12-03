@@ -3,8 +3,12 @@
 
 State is FAKE_REX/state.json, every call one JSON line (its argv) in FAKE_REX/calls. As Rex 0.1.0-preview.25 answered
 live (2 Dec 2026): a session holds windows (tabs) and blocks (panes); `-s SESSION` scopes a lookup to that session, so a
-block elsewhere is exit 3, `Error: block target not found`; with no server and --autostart=false, exit 4. State:
-  server      false: no Rex server is running (exit 4)
+block elsewhere is exit 3, `Error: block target not found`; with no server and --autostart=false, exit 4. A call picks its
+server as rex does, by `-S` or else REX_SERVER: none, or HERE, is this computer's own; any other answers only when listed in
+`servers` (else exit 4), and `whoami --json` gives the host id of the one it reached. Every server shares one state. State:
+  server      false: this computer's Rex server is not running (exit 4)
+  host_id     this computer's host id (default host:here)
+  servers     {address: host id}: the other servers that answer
   version     [rex_version, api_revision] (default 0.1.0-preview.25, 24)
   sessions    {sid: {label, active_window, windows: {wid: {label, focused}}}}
   blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground}}
@@ -17,6 +21,7 @@ import fcntl, json, os, sys
 from pathlib import Path
 
 HOME = Path(os.environ['FAKE_REX'])
+HERE = 'unix:///fake/server.sock'
 
 
 def fail(code, text):
@@ -70,15 +75,26 @@ def command(state, argv):
     if argv[:1] != ['--autostart=false']:
         fail(2, 'stampede must pass --autostart=false first')
     argv = argv[1:]
+    server = os.environ.get('REX_SERVER', '')
+    if argv[:1] == ['-S']:
+        server, argv = argv[1], argv[2:]
     if argv[:2] == ['version', '--json']:
         version, api = state.get('version', ['0.1.0-preview.25', 24])
         return print(json.dumps({'rex_version': version, 'api_revision': api}))
-    if not state.get('server', True):
-        fail(4, 'no Rex server is running at unix:///fake/server.sock and autostart is disabled')
+    if server in ('', HERE):
+        if not state.get('server', True):
+            fail(4, f'no Rex server is running at {HERE} and autostart is disabled')
+        host = state.get('host_id', 'host:here')
+    elif server in state.get('servers', {}):
+        host = state['servers'][server]
+    else:
+        fail(4, f'connecting to Rex server {server}: nothing answered')
     verb, args = argv[0], argv[1:]
     opts, pos, cmd = flags(args)
     if verb == 'ls':
         return print('LABEL  ID')
+    if argv[:2] == ['whoami', '--json']:
+        return print(json.dumps({'endpoint': server or HERE, 'host_id': host}))
     if verb == 'new':
         session, window = new_id(state, 'session'), new_id(state, 'window')
         state['sessions'][session] = {'label': pos[0], 'active_window': window,
