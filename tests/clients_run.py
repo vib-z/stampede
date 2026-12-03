@@ -223,8 +223,16 @@ class Job:
         return state['blocks'][block]
 
     def rex_calls(self):
+        """Each call's argv after --autostart=false and the server it names (-S), if any."""
+        return [row[2:] if row[:1] == ['-S'] else row for row in self.rex_argv()]
+
+    def rex_argv(self):
         path = self.rex / 'calls'
         return [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
+
+    def rex_server(self):
+        """The Rex server the job runs on: the client's REX_SERVER (a chat in a Rex pane), else '' (this computer's own)."""
+        return self.client_env().get('REX_SERVER', '')
 
     def address(self, agent):
         """An agent's Core address: core.json on the relay path; on a native job, the terminal Core labels with it, the

@@ -376,8 +376,10 @@ A job runs on it only when you ask: with `stampede new --rex`, or with `backend 
    - `ok rex at <path>`, or `ok rex on PATH`: the CLI is there. Else `PROBLEM <rex> not found: set REX to the Rex CLI ...`.
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
+   - With `REX_SERVER` set (a Rex pane sets it): `ok Rex server answers at <server>` and `ok Rex server at <server> runs on this computer`. Else `PROBLEM Rex server at <server> does not answer ...`, or `PROBLEM Rex server at <server> runs on another computer, ...`.
    - `ok backend rex` when all three pass.
 4. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
+5. For jobs on another computer, such as a Linux server, do this setup on that computer and start the jobs there ([A job on another computer](REX.md#a-job-on-another-computer)).
 
 ## Uninstall
 

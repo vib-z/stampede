@@ -185,7 +185,12 @@ class Outcomes(unittest.TestCase):
     def test_o1_health(self):
         def check(job):
             code, out = self.health[(job.client, job.backend)]
-            self.assertEqual((code, out), self.reference[self.doctor_flags(job)], 'the doctor reads the machine, not the client')
+            expected = self.reference[self.doctor_flags(job)]
+            server = job.client_env().get('REX_SERVER') if job.on_rex else None
+            if server:  # a chat in a Rex pane: its pane's server is the one checked, and named
+                expected = (expected[0], expected[1].replace('ok Rex server answers\n', f'ok Rex server answers at {server}\n'
+                                                                                         f'ok Rex server at {server} runs on this computer\n'))
+            self.assertEqual((code, out), expected, 'the doctor reads the machine, not the client')
             self.assertIn('ok hc 0.1.20' if job.on_core else 'ok backend rex\n' if job.on_rex else 'ok herdr on PATH', out)
         self.outcome('O1', check)
 
@@ -217,6 +222,11 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual(lead['argv'][0], '/usr/bin/env')
                 self.assertIn('STAMPEDE_JOB_KEY=' + job.key, lead['argv'][:cli], 'the push hook knows its agents')
                 lead = ' '.join(lead['argv'])
+                server = job.rex_server()  # the client's own Rex server, recorded and named on every call of the job's
+                self.assertEqual(json.loads((job.job / 'rex.json').read_text())['server'], server)
+                named = [row for row in job.rex_argv() if row[:1] != ['whoami']]
+                self.assertTrue(all(row[:2] == ['-S', server] for row in named) if server else
+                                all(row[:1] != ['-S'] for row in named), named)
             else:
                 (lead,) = [c for c in job.herdr_calls() if c.startswith(f'agent start {Job.LEAD} --kind claude')]
                 self.assertIn(pointer, job.inbox())
@@ -466,7 +476,8 @@ class Outcomes(unittest.TestCase):
             elif job.on_rex:  # no relay on Rex: finish says how to close the session
                 self.assertEqual(done, [])
                 self.assertNotIn('state=done', job.relay_log())
-                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: rex kill session:', self.step(job, 'finish')[1])
+                close = 'rex ' + (f'-S {job.rex_server()} ' if job.rex_server() else '') + 'kill session:'
+                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: {close}', self.step(job, 'finish')[1])
             else:  # the ordinary relay: no route of the client's own, so the event is logged once
                 self.assertEqual(done, [])
                 self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 1)

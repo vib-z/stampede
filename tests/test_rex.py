@@ -45,9 +45,17 @@ class RexCase(CoreCase):
         self.rex_shape(**state)
 
     def rex_calls(self, verb=None):
-        path = self.rexdir / 'calls'
-        rows = [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
+        """Each call's argv after --autostart=false and the server it names (-S), if any."""
+        rows = [row[2:] if row[:1] == ['-S'] else row for row in self.rex_argv()]
         return [row for row in rows if verb is None or row[0] == verb]
+
+    def rex_argv(self):
+        path = self.rexdir / 'calls'
+        return [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
+
+    def rex_servers(self):
+        """(the server -S names, or '', and the verb) of each call."""
+        return [(row[1], row[2]) if row[:1] == ['-S'] else ('', row[0]) for row in self.rex_argv()]
 
     def fake(self, *argv):
         return subprocess.run([str(self.bin / 'rex'), '--autostart=false', *argv], capture_output=True, text=True)
@@ -81,6 +89,19 @@ class FakeRex(RexCase):
             rex_.rex('ls')
         self.assertEqual((raised.exception.code, str(raised.exception)),
                          (4, 'Rex is not running: open the Rex app (stampede never starts its server)'))
+
+    def test_a_named_server_is_passed_as_s_and_one_that_does_not_answer_is_named(self):
+        self.rex_shape(servers={'ssh://box': 'host:box'})
+        rex_.rex('ls', server='ssh://box')
+        self.assertEqual(self.rex_servers()[-1], ('ssh://box', 'ls'))
+        with self.assertRaises(rex_.RexError) as raised:
+            rex_.rex('ls', server='ssh://elsewhere')
+        self.assertEqual(raised.exception.code, 4)
+        self.assertEqual(str(raised.exception), 'the Rex server at ssh://elsewhere does not answer (connecting to Rex server '
+                                                'ssh://elsewhere: nothing answered); stampede never starts a server')
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
+            rex_.rex('ls')  # with no server named, this computer's own: a REX_SERVER in the environment is not read
+        self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
 
     def test_a_missing_cli_names_rex(self):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'nowhere/rex')}), self.assertRaises(rex_.RexError) as raised:
@@ -242,7 +263,7 @@ class New(JobCase):
             self.assertEqual((record['label'], record['agents'][f'lead-{name}']['tab']), (f'stampede-{name}', 'lead'))
             self.assertEqual(job_.roster(job), ({f'lead-{name}': 'claude'}, f'lead-{name}'))
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
-        self.assertTrue(all(c[0] in ('ls', 'new', 'block', 'do') for c in self.rex_calls()), self.rex_calls())
+        self.assertTrue(all(c[0] in ('whoami', 'new', 'block', 'do') for c in self.rex_calls()), self.rex_calls())
 
     def test_the_lead_brief_is_in_rex_terms(self):
         brief = (self.made() / 'briefs/lead-demo.md').read_text()
@@ -485,3 +506,61 @@ class Owner(JobCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Server(JobCase):
+    """A job's Rex server (docs/REX.md#a-job-on-another-computer): --rex-server, else REX_SERVER, recorded with the job and
+    named on every rex call; refused before anything is made when it runs on another computer."""
+    OTHER = 'unix:///run/rex/other.sock'
+
+    def test_a_server_on_this_computer_is_the_jobs_and_every_call_of_the_job_names_it(self):
+        self.rex_shape(servers={self.OTHER: 'host:here'})
+        job = self.made('--rex-server', self.OTHER)
+        self.assertEqual(rex_.load(job)['server'], self.OTHER)
+        code, out, err = self.cli('start', job, 'build-x', '--kind', 'codex', '--brief', self.brief(job, 'build-x'))
+        self.assertEqual(code, 0, out + err)
+        worker = self.agent_block(job, 'build-x')
+        self.block(worker, screen=CODEX_EMPTY)
+        self.rex_shape(on_enter={worker: [{'records': [{'state': 'working'}]}]})
+        self.assertEqual(self.cli('tell', job, 'build-x', 'Check the path')[:2], (0, 'SUBMITTED build-x\n'))
+        self.block(self.agent_block(job, 'lead-demo'), screen='Which db?\nEnter to select')
+        self.assertEqual(self.cli('tell', job, 'lead', 'And the docs')[0], 3, 'the card is read from the job\'s server')
+        code, out, err = self.cli('finish', job, 'done')
+        self.assertIn(f'rex -S {self.OTHER} kill {rex_.load(job)["session"]} closes it', out)
+        mine = [verb for server, verb in self.rex_servers() if not server]
+        self.assertEqual(mine, ['whoami'], 'only the host check asks this computer\'s own server')
+        self.assertEqual({server for server, _ in self.rex_servers() if server}, {self.OTHER})
+        for verb in ('new', 'run', 'do', 'capture', 'send', 'send-key', 'session'):
+            self.assertIn((self.OTHER, verb), self.rex_servers(), verb)
+
+    def test_a_rex_panes_own_server_is_the_jobs_and_the_flag_wins(self):
+        job = self.made(name='pane', REX_SERVER='unix:///fake/server.sock', REX_BLOCK='block:the-owners-own-pane')
+        self.assertEqual(rex_.load(job)['server'], 'unix:///fake/server.sock')
+        self.assertTrue(all(server == 'unix:///fake/server.sock' for server, verb in self.rex_servers() if verb == 'new'))
+        self.rex_shape(servers={self.OTHER: 'host:here'})
+        job = self.made('--rex-server', self.OTHER, name='flag', REX_SERVER='unix:///fake/server.sock')
+        self.assertEqual(rex_.load(job)['server'], self.OTHER)
+        self.assertEqual(rex_.load(self.made(name='none'))['server'], '', 'none named: this computer\'s own')
+
+    def test_a_server_on_another_computer_is_refused_before_anything_is_made(self):
+        self.rex_shape(servers={'ssh://box': 'host:box', 'ssh://twin': 'host:here'})
+        for flags, env in ((('--rex-server', 'ssh://box'), {}), ((), {'REX_SERVER': 'ssh://box'})):
+            code, out, err = self.new(*flags, **env)
+            self.assertEqual(code, 2, out + err)
+            self.assertIn('the Rex server at ssh://box runs on another computer: its panes would start there, without this '
+                          "job's folder. Run stampede on that computer (docs/REX.md#a-job-on-another-computer)", err)
+        self.rex_shape(server=False)
+        code, out, err = self.new('--rex-server', 'ssh://twin')
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("the Rex server at ssh://twin may run on another computer: this computer's own Rex server does not "
+                      'answer, so stampede cannot compare them', err)
+        self.assertIsNone(self.job_of())
+        self.assertEqual(self.rex_calls('new'), [])
+
+    def test_rex_server_is_for_a_rex_job(self):
+        ask = self.root / 'ask.md'
+        ask.write_text('x\n')
+        code, out, err = self.cli('new', '--core', '--file', ask, '--cwd', self.repo, '--rex-server', 'ssh://box')
+        self.assertEqual(code, 2)
+        self.assertIn('--rex-server names the Rex server of a Rex job: add --rex', err)
+        self.assertIsNone(self.job_of('x'))

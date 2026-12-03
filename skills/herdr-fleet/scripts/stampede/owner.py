@@ -423,7 +423,9 @@ def finish(job, summary):
     if gone:
         print('gates off: ' + ', '.join(gone))
     if job_.backend(job) == 'rex' and rex_.load(job)['session']:
-        print(f'the Rex session {rex_.load(job).get("label", "")} stays open for reading: rex kill {rex_.load(job)["session"]} closes it')
+        record = rex_.load(job)
+        close = shlex.join(['rex', *(['-S', record['server']] if record.get('server') else []), 'kill', record['session']])
+        print(f'the Rex session {record.get("label", "")} stays open for reading: {close} closes it')
     if closing:
         autoclose_.start(job)
         print(f'AUTO-CLOSE {closing}: closes once every agent is idle and nothing is left to lose or answer; see {job / "close.log"}')
