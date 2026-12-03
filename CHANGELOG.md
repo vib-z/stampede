@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **A job can run on Rex, a preview.** Rex is a terminal app with sessions, tabs and panes. `stampede new --rex` (or the setting `backend = "rex"`) gives the job a new Rex session: the session is the job, a tab is a workstream, and a pane is an agent. The lead is Claude; `stampede start` opens Claude and Codex workers; `tell`, the gates, `--front-door` and `finish` work as on the Herdr TUI. A job runs on Rex only when you ask; `auto` never picks it. `approve` and `approve-gate` refuse inside a Rex pane, as inside Herdr, and every Rex agent carries the job's key, so the `pre-push` hook stops its push to the default branch without your recorded yes. `stampede doctor --rex` checks the CLI (Rex 0.1.0-preview.25, API revision 24, or later) and its server, and never starts it. Not built for Rex yet, each refused with a clear line: a bot's job, the phone, `--lead codex`, `reopen`, and Cursor, Hermes and Kimi workers ([docs/REX.md](docs/REX.md)).
+- **Pick where jobs run when you set up.** `stampede setup` asks where new jobs run (`tui`, `core`, `rex` or `auto`; `--backend` without a prompt), and `install.sh` now ends by naming Rex beside Herdr Core.
 
 ## 0.2.6 (28 Nov 2026)
 
