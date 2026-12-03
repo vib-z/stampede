@@ -476,7 +476,7 @@ class Outcomes(unittest.TestCase):
             elif job.on_rex:  # no relay on Rex: finish says how to close the session
                 self.assertEqual(done, [])
                 self.assertNotIn('state=done', job.relay_log())
-                close = 'rex ' + (f'-S {job.rex_server()} ' if job.rex_server() else '') + 'kill session:'
+                close = f'rex -S {job.rex_server()} kill session:' if job.rex_server() else 'env -u REX_SERVER rex kill session:'
                 self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: {close}', self.step(job, 'finish')[1])
             else:  # the ordinary relay: no route of the client's own, so the event is logged once
                 self.assertEqual(done, [])

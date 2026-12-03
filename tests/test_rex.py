@@ -100,8 +100,21 @@ class FakeRex(RexCase):
         self.assertEqual(str(raised.exception), 'the Rex server at ssh://elsewhere does not answer (connecting to Rex server '
                                                 'ssh://elsewhere: nothing answered); stampede never starts a server')
         with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
-            rex_.rex('ls')  # with no server named, this computer's own: a REX_SERVER in the environment is not read
-        self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
+            rex_.rex('ls', server='')  # this computer's own: a REX_SERVER in the environment is not read
+            self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
+            with self.assertRaises(rex_.RexError, msg='no server recorded: Rex\'s own choice, as before') as raised:
+                rex_.rex('ls')
+            self.assertIn('connecting to Rex server ssh://elsewhere', str(raised.exception))
+
+    def test_a_job_recorded_before_its_server_was_keeps_rexs_own_choice(self):
+        job, session, worker = self.paned_job()  # a rex.json with no server key
+        self.rex_shape(servers={'unix:///run/rex/other.sock': 'host:here'})
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'unix:///run/rex/other.sock'}):
+            self.assertEqual(rex_.status(rex_.where(job, 'build-x')).get('state'), 'idle')
+        record = json.loads((job / 'rex.json').read_text())
+        (job / 'rex.json').write_text(json.dumps({**record, 'server': ''}))
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
+            self.assertEqual(rex_.status(rex_.where(job, 'build-x')).get('state'), 'idle', 'recorded: this computer\'s own')
 
     def test_a_missing_cli_names_rex(self):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'nowhere/rex')}), self.assertRaises(rex_.RexError) as raised:
@@ -478,7 +491,7 @@ class Owner(JobCase):
         session = rex_.load(job)['session']
         code, out, err = self.cli('finish', job, 'hello written')
         self.assertEqual(code, 0, err)
-        self.assertIn(f'the Rex session stampede-demo stays open for reading: rex kill {session} closes it', out)
+        self.assertIn(f'the Rex session stampede-demo stays open for reading: env -u REX_SERVER rex kill {session} closes it', out)
         self.assertIn(f'FINISHED {job}', out)
         self.assertFalse((self.root / 'queue').exists(), 'no relay event')
         self.assertEqual(self.rex_calls('kill'), [], 'finish closes nothing')

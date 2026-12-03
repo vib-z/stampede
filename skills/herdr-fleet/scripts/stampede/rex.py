@@ -13,7 +13,7 @@ SEND_WAIT = 15  # seconds a typed line has to move the agent's status
 STATUS = 'com.superlogical.terminal.program_status'
 
 
-Pane = collections.namedtuple('Pane', 'server session block')  # where an agent is: '' as server is this computer's own
+Pane = collections.namedtuple('Pane', 'server session block')  # where an agent is; its server as rex() takes it
 
 
 class RexError(RuntimeError):
@@ -22,10 +22,11 @@ class RexError(RuntimeError):
         self.code = code  # the rex CLI's exit status: 3 not found, 4 no server
 
 
-def rex(*args, server='', as_json=False, timeout=15):
-    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status. The server is
-    the job's (-S); with none, this computer's own: REX_SERVER is read once, by new, and never again."""
-    env = {k: v for k, v in os.environ.items() if k != 'REX_SERVER'}
+def rex(*args, server=None, as_json=False, timeout=15):
+    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status. server: the
+    job's (-S); '' for this computer's own, so REX_SERVER, read once by new, is not read again; None, for a job recorded
+    before rex.json named its server, Rex's own choice as then (REX_SERVER, else this computer's own)."""
+    env = {k: v for k, v in os.environ.items() if k != 'REX_SERVER' or server is None}
     try:
         done = subprocess.run([os.environ.get('REX', 'rex'), '--autostart=false', *(['-S', server] if server else []), *args],
                               capture_output=True, text=True, timeout=timeout, env=env)
@@ -35,8 +36,9 @@ def rex(*args, server='', as_json=False, timeout=15):
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RexError(f'rex {args[0]} did not answer ({base_.line(error)})') from None
     said = base_.line(done.stderr or done.stdout).removeprefix('Error: ')
-    if done.returncode == 4 and server:
-        raise RexError(f'the Rex server at {server} does not answer ({said}); stampede never starts a server', 4)
+    named = env.get('REX_SERVER', '') if server is None else server
+    if done.returncode == 4 and named:
+        raise RexError(f'the Rex server at {named} does not answer ({said}); stampede never starts a server', 4)
     if done.returncode == 4:
         raise RexError('Rex is not running: open the Rex app (stampede never starts its server)', 4)
     if done.returncode:
@@ -62,7 +64,7 @@ def here(server):
     if not server:
         return
     try:
-        mine = rex('whoami', '--json', as_json=True).get('host_id')
+        mine = rex('whoami', '--json', server='', as_json=True).get('host_id')
     except RexError as error:
         if error.code != 4:
             raise
@@ -93,7 +95,7 @@ def where(job, name):
     entry = data['agents'].get(name)
     if not entry or not data['session']:
         raise ValueError(f'{name} has no Rex pane on record in {Path(job) / "rex.json"}')
-    return Pane(data.get('server', ''), data['session'], entry['block'])
+    return Pane(data.get('server'), data['session'], entry['block'])
 
 
 # what Rex shows
@@ -144,7 +146,7 @@ def free(job, agent, data=None):
     if not entry:
         return
     try:
-        status(Pane(data.get('server', ''), data['session'], entry['block']))
+        status(Pane(data.get('server'), data['session'], entry['block']))
     except RexError as error:
         if error.code == 3:
             return
@@ -170,7 +172,7 @@ def open_pane(job, agent, tab, cwd, argv):
     """A pane for an agent, running its CLI (argv), focus left where it is: the first agent of a tab opens it (rex run),
     the next splits beside the tab's last agent. Returns its Pane."""
     with recording(job) as data:
-        server, session = data.get('server', ''), data['session']
+        server, session = data.get('server'), data['session']
         free(job, agent, data)
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))

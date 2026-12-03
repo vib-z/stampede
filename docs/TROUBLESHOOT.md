@@ -127,7 +127,7 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `approve-gate runs only outside Rex and Herdr ...` (exit 2) | run the line from a plain terminal outside Rex (a new Terminal window), or over ssh |
 | `<command> is for a native job (new --core); <job> is a rex job`, or `reopen is not built for Rex jobs yet: ...` | not built for Rex: start a lost agent again with `stampede start` under a new name |
 | `stampede start: <agent> has a Rex pane already (block:...): tell it; ...` (exit 2) | that name's pane is still there, even when its CLI waits at a dialog or has ended. Tell it, close that pane in Rex, or start the agent under a new name |
-| the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex kill <session>` line `finish` printed |
+| the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex ... kill <session>` line `finish` printed |
 
 ## The relay and bots
 

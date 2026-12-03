@@ -424,7 +424,9 @@ def finish(job, summary):
         print('gates off: ' + ', '.join(gone))
     if job_.backend(job) == 'rex' and rex_.load(job)['session']:
         record = rex_.load(job)
-        close = shlex.join(['rex', *(['-S', record['server']] if record.get('server') else []), 'kill', record['session']])
+        server = record.get('server')  # '' is this computer's own: the line must not read another REX_SERVER
+        close = shlex.join([*(['env', '-u', 'REX_SERVER'] if server == '' else []), 'rex', *(['-S', server] if server else []),
+                            'kill', record['session']])
         print(f'the Rex session {record.get("label", "")} stays open for reading: {close} closes it')
     if closing:
         autoclose_.start(job)

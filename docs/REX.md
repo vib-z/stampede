@@ -71,7 +71,7 @@ Rex runs the programs of a pane on the computer of its server. A job's agents re
 - else `REX_SERVER`, which a Rex pane sets to its own server;
 - else the computer's own.
 
-`rex.json` records it, and every `rex` call of the job names it with `-S`, so a `tell` from a plain terminal reaches the same panes as one from a Rex pane. `REX_SERVER` is not read again, and `finish` names it too: `rex -S <server> kill <session>`.
+`rex.json` records it, and every `rex` call of the job names it with `-S`, so a `tell` from a plain terminal reaches the same panes as one from a Rex pane. `REX_SERVER` is not read again. `finish` names the server in its close line too: `rex -S <server> kill <session>`, or `env -u REX_SERVER rex kill <session>` for this computer's own, so the line works in any terminal. A job made before stampede recorded its server has none in `rex.json`, and keeps Rex's own choice, as then.
 
 **A server on another computer is refused**, before anything is made. stampede asks the server and this computer's own server for their host id (`rex whoami --json`); when they differ, or this computer's own server does not answer, the panes would start without the job folder:
 
@@ -158,6 +158,7 @@ FINISHED $J
 ```
 
 A second job, started from a plain terminal's environment (no `REX_` variable, `rex` not on `PATH`, `REX` set), got its own session the same way, and its lead ran `finish` as its ask said.
+Since 3 Dec 2026 the close line names the job's server ([A job on another computer](#a-job-on-another-computer)): for this job, made in a Rex pane, `rex -S <its server> kill <session>`.
 
 ## Telling an agent
 
@@ -187,7 +188,7 @@ It prints `SUBMITTED <name>` or `FAILED <name> (<why>)`, and exits 2 on a `FAILE
 | `start --pane`, `--parent`, `--outlive-parent`, or a program after `--` | refused: `--tab` and `--cwd` place an agent |
 | `ask`, `ask --gate` on a job started locally | refused: ask in your own pane, or start the job with `--front-door` |
 | `reopen`, `snapshot`, `next`, `tree`, `close` | refused: not built for Rex jobs |
-| finish closing the session | `finish` leaves it open for reading, and prints `rex kill <session>` to close it |
+| finish closing the session | `finish` leaves it open for reading, and prints the line that closes it: `rex -S <server> kill <session>`, or `env -u REX_SERVER rex kill <session>` |
 | no Rex server | `Rex is not running: open the Rex app (stampede never starts its server)` |
 | a server that does not answer (`--rex-server` or `REX_SERVER`) | `the Rex server at <server> does not answer (<what rex said>); stampede never starts a server` |
 | a server on another computer | refused: run stampede on that computer ([above](#a-job-on-another-computer)) |
