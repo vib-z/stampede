@@ -266,6 +266,8 @@ def outbox_post(job, kind, text, files=(), answer=None):
             body += ['', 'Files:'] + [f'- {box / n / Path(f).name}' for f in files]
         if answer:
             body += ['', 'Answer with: ' + answer]
+        # the plan as posted, before anyone can see the item: what a receipt says reached the owner (receipt)
+        base_.append(box / '.staged', f'{n} {plan_digest(job, box / n) or "-"}')
         (box / (n + '.md')).write_text('\n'.join(body) + '\n')
         base_.append(job / 'outbox.log', f'{n} {kind} {base_.line(text)[:200]}')
     return n
@@ -644,14 +646,15 @@ def plan_digest(job, folder=None):
 
 def receipt(job, n):
     """Outbox item n just reached the owner's side (the bot's post event was queued, or the front door's wait handed it
-    on): a line in outbox/.delivered with the digest of the plan its copies carried then, '-' for none."""
-    base_.append(Path(job) / 'outbox' / '.delivered', f'{n} {plan_digest(job, Path(job) / "outbox" / n) or "-"}')
+    on): a line in outbox/.delivered with the digest of the plan its copies carried when it was posted (outbox/.staged),
+    '-' for none. Never read again here: a copy edited once it was handed on is not what was sent."""
+    base_.append(Path(job) / 'outbox' / '.delivered', f'{n} {delivered(job, n, ".staged") or "-"}')
 
 
-def delivered(job, n):
+def delivered(job, n, name='.delivered'):
     """The digest of the plan outbox item n carried when it reached the owner's side ('-' for none), or None when it never
-    did: a post the relay refused leaves its local copy, which counts for nothing."""
-    path = Path(job) / 'outbox' / '.delivered'
+    did: a post the relay refused leaves its local copy, which counts for nothing. name '.staged': as it was posted."""
+    path = Path(job) / 'outbox' / name
     rows = [row.split() for row in (path.read_text().splitlines() if path.is_file() else [])]
     return next((row[1] for row in rows if len(row) == 2 and row[0] == n), None)
 

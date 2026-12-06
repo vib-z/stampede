@@ -517,6 +517,43 @@ class Owner(JobCase):
         self.assertIn(f'outbox {d} changed since it reached the bot alpha', err)
         self.assertEqual((job / 'approved').read_text(), record, 'a yes to D never stamps E')
 
+    def test_a_receipt_keeps_the_plan_as_it_was_posted_though_its_copy_changes_the_moment_it_is_handed_on(self):
+        for where in ('bot', 'front'):
+            job = self.made(*(('--front-door',) if where == 'front' else ()), name=where,
+                            **({'HERDR_EVENTS_OWNER': 'alpha'} if where == 'bot' else {}))
+            plan = job / 'plan.md'
+            plan.write_text('# Plan A\nOne pane.\n')
+            posted = owner_.plan_digest(job)
+
+            def edit(n):   # the copy is edited right after it is handed on, before its receipt is written
+                (job / 'outbox' / n / 'plan.md').write_text('# Plan B\nTwo panes.\n')
+            if where == 'bot':
+                real = owner_.post_event
+
+                def handed_on(j, owner, fields, **options):
+                    real(j, owner, fields, **options)
+                    edit(fields['outbox'])
+                with mock.patch.object(owner_, 'post_event', side_effect=handed_on):
+                    self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 0)
+            else:
+                self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 0)
+                real = owner_.out_.emit
+
+                def handed_on(name, *args, **fields):
+                    real(name, *args, **fields)
+                    if name == 'ITEM':
+                        edit(fields['outbox'])
+                with mock.patch.object(owner_.out_, 'emit', side_effect=handed_on):
+                    self.assertEqual(self.cli('wait', job, '--timeout', '0')[0], 0)
+            n = max(p.stem for p in (job / 'outbox').glob('[0-9]*.md'))
+            self.assertEqual(owner_.delivered(job, n), posted, f'{where}: the plan as posted, not as it was read later')
+            plan.write_text('# Plan B\nTwo panes.\n')
+            with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
+                code, out, err = self.cli('approve', job, '--item', n, '--by', 'owner')
+            self.assertEqual(code, 2, where)
+            self.assertIn(f'outbox {n} changed since it reached', err)
+            self.assertFalse((job / 'approved').exists())
+
     def test_wait_names_a_card_and_a_lead_that_is_gone(self):
         job = self.made('--front-door')
         lead = self.agent_block(job, 'lead-demo')
