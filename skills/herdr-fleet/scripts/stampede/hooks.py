@@ -2,7 +2,7 @@
 import fcntl, glob, hashlib, json, os, re, shlex, subprocess
 from pathlib import Path
 
-from . import base as base_, job as job_, owner as owner_, tui as tui_
+from . import base as base_, job as job_, owner as owner_, rex as rex_, tui as tui_
 
 
 def report_done(path):
@@ -37,13 +37,25 @@ def wake(job, agent, payload):
     return lines
 
 
+def ends(job, agent, word):
+    """Whether this hook writes the agent's TURN (word TURN) or GONE line: on Rex, unless Rex's watcher already wrote
+    the line of this turn or this end (rex.claim); off Rex, or with no pane on record, always."""
+    if job_.backend(job) != 'rex':
+        return True
+    block = rex_.load(job)['agents'].get(agent, {}).get('block')
+    return not block or rex_.claim(job, block, word, 'hook')
+
+
 def claude_stop(job, agent, payload):
-    """Announce each report whose content changed; send a worker with no done report back once."""
+    """Announce each report whose content changed; send a worker with no done report back once. On Rex the turn's line
+    is this hook's, said or not, unless the watcher wrote it already (ends): a report is announced either way."""
     job = Path(job)
+    own = ends(job, agent, 'TURN')
     record = job / 'hooks' / (agent + '.json')
     reports = json.loads(record.read_text()).get('reports', []) if record.is_file() else []
     if not reports:
-        owner_.notify_lead(job, 'TURN ' + agent)
+        if own:
+            owner_.notify_lead(job, 'TURN ' + agent)
         return ''
     state_path = job / 'hooks' / ('reported-' + agent + '.json')
     seen = json.loads(state_path.read_text()) if state_path.is_file() else {}
@@ -60,7 +72,8 @@ def claude_stop(job, agent, payload):
         return json.dumps({'decision': 'block', 'reason': 'Finish your lane and write ' + ' or '.join(reports)
                            + ' with Status: DONE (a review: PASS or FINDINGS) in its first 10 lines. If you need an answer, write it to '
                            + str(job / 'questions' / (agent + '.md')) + ' and end your turn.'})
-    owner_.notify_lead(job, 'TURN ' + agent + ' ended without a report')
+    if own:
+        owner_.notify_lead(job, 'TURN ' + agent + ' ended without a report')
     return ''
 
 
@@ -126,7 +139,7 @@ def codex_notify(job, agent, payload):
         job_.record(job, agent, 'codex', row.get('brief') or '-', shlex.split(row.get('args', '')), thread)
     if lead:
         return tui_.deliver_soon(job)
-    if thread:
+    if thread and ends(job, agent, 'TURN'):
         owner_.notify_lead(job, base_.line('TURN ' + agent + ' ' + payload.get('last-assistant-message', '')))
 
 
@@ -149,7 +162,7 @@ def own_thread(payload):
 def session_end(job, agent, payload):
     """A worker's session ended (exit, crash, closed pane): tell the lead. Never for the lead itself, and never on Herdr
     Core, where the job's follower reports every exit, a hard kill that runs no hook included."""
-    if agent != job_.roster(job)[1] and job_.backend(job) != 'core':
+    if agent != job_.roster(job)[1] and job_.backend(job) != 'core' and ends(job, agent, 'GONE'):
         owner_.notify_lead(job, base_.line('GONE ' + agent + ' ' + payload.get('reason', '')))
     return ''
 

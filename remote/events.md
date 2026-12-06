@@ -16,7 +16,7 @@ When an agent finishes a turn, gets stuck or needs an answer, one short JSON mes
 | herdr-watchdog | stale, dead | `herdr-event-watchdog` ([watchdogs.md](watchdogs.md)) |
 | stampede | question, gate, post, done, blocked, closed, kept | `stampede ask`, `stampede ask --gate`, `stampede post`, `stampede finish`; `blocked` (`kind` `undelivered`) when a lead's inbox lines stayed untyped for 4 hours; `closed` or `kept` from `finish.auto_close` |
 | hc | blocked, error, stale, dead, and more | a Core job's watchers ([events-core.md](events-core.md)) |
-| rex | done, blocked, idle right after working, dead | `herdr-event-rex`, for a Rex job ([REX.md](../docs/REX.md#status-heard-from-rex)) |
+| rex | done, blocked, idle right after working, dead | `herdr-event-rex`, in a bot's Rex job ([REX.md](../docs/REX.md#status-heard-from-rex)) |
 
 ```bash
 mkdir -p ~/.config/herdr-events/routes
@@ -32,7 +32,8 @@ herdr-event-flush                                    # send what is queued, olde
 - A Codex turn with no Herdr pane and no Core terminal (the Codex desktop app) is skipped. With `HERDR_EVENTS_FALLBACK_ROUTE` set, it goes to that route as source `codex-desktop`, with no workspace or owner; each thread and turn is its own event.
 - A question, a gate or a post, and `stampede finish` in a job a bot started, go only through that bot's own route, with `herdr-event-post --strict`.
   - No route of its own: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
-  - A route with no URL holds it instead of dropping it. The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
+  - A route with no URL holds it instead of dropping it.
+- A Rex alert goes only to its job's recorded bot (`--owned`): with no route or URL there, it is held in `dead/`. The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
 - **Delivery:** an HTTP POST of the JSON to `URL`, with `Authorization: Bearer <KEY>` when `KEY` is set. URL and KEY are never logged.
 - **A failed send** waits in the queue, `HERDR_EVENTS_HOME` (default `~/.herdr-events`). After an outage only each pane's newest event goes; after 24 h undelivered an event moves to `dead/`.
 - **Log:** `~/Library/Logs/herdr-events.log` on macOS, `${XDG_STATE_HOME:-~/.local/state}/herdr-events.log` on Linux.
@@ -40,7 +41,7 @@ herdr-event-flush                                    # send what is queued, olde
 ## What a message holds
 - **Every event:** `source`, `state`, `pane`, `workspace`, `owner`, `route`, `machine` (`HERDR_EVENTS_MACHINE`), `timestamp`; a `codex-desktop` event (a Codex turn outside Herdr) has no `pane` and no `workspace`.
 - **From Herdr** also `workspace_label`, `tab`, `agent`, `previous_state` and `output_tail` (the pane's last 40 lines). **From Claude and Codex** `cwd`, `session_id` or `thread_id`, and `last_assistant_message` (its first 2000 characters).
-- **From Rex** the same as from Herdr, with `session` and `job`; `pane` is the block (`block:...`), `workspace` the job's key `rex-<12 hex>`, and a closed pane has no `output_tail`.
+- **From Rex** as from Herdr, with `session`, `job` and `event_id` (one per episode); `pane` is the block, `workspace` the key `rex-<12 hex>`.
 - **A question:** `job`, `agent` (the lead), `lead_pane`, `ask`, `question`, `options`, and `answer` (`stampede tell <job> lead "<the owner's words>"`). Ask the owner in chat, then run `answer` with their words.
 - **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action` (the exact action), `pr`, `sha`, `options` (`yes`, `no`), and two commands:
   - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
@@ -60,9 +61,9 @@ herdr-event-flush                                    # send what is queued, olde
 
 - Herdr `done` and `idle`, Rex `done` and `idle`, Claude `Stop` and its `idle_prompt` notification, Codex `agent-turn-complete`. In a Core terminal or Rex pane of a job, the hooks name the job by `STAMPEDE_JOB_KEY`, so the same holds.
 
-These still go out: `blocked`, a permission prompt, Claude `StopFailure`, the watchdog's `stale` and `dead`, and a `question`, `gate` or `post` in a job a bot started. `finish` sends one `done`: in a job a bot started on the strict route as a question does; in a job started locally on the ordinary relay, and it still clears the marker.
+These still go out: `blocked`, a permission prompt, Claude `StopFailure`, the watchdog's `stale` and `dead`, and a `question`, `gate` or `post` in a job a bot started. `finish` sends one `done`: in a job a bot started on the strict route as a question does; in a job started locally on the ordinary relay (on Rex, not at all), and it still clears the marker.
 
-A Codex turn with no Herdr pane (`HERDR_PANE_ID` empty), the Codex desktop app included, is never sent. Once the marker is gone, the workspace behaves as before.
+Once the marker is gone, the workspace behaves as before.
 
 ## Hooks
 

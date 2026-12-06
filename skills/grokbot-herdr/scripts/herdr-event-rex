@@ -4,9 +4,9 @@
 # For each open Rex job (its marker in $HERDR_EVENTS_DIR/jobs/rex-*) it runs one
 #   rex --autostart=false do -s <the job's session> rex-watch.lua
 # which hands each status change, exit and closed pane to fleet-job: the lead's TURN and GONE lines a hook missed, an
-# UNREAD line in inbox.log when the lead's file hook missed some, and the bot's events through herdr-event-post. It
-# never types into any pane, and never acts on a session that is not an open job's.
-# Writes ${HERDR_EVENTS_HOME:-~/.herdr-events}/rex/heartbeat every 5 s; stampede doctor --rex reads its age.
+# UNREAD line in each file the lead's file hook missed, and in a bot's job its alerts, to that bot only. It never types
+# into any pane, and never acts on a session that is not an open job's. A watch that ends starts again 30 s later.
+# Writes ${HERDR_EVENTS_HOME:-~/.herdr-events}/rex/heartbeat every 5 s, a line per open job; stampede doctor --rex reads it.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 _src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
 case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "$_src")";; esac

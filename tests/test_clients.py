@@ -370,6 +370,12 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual((event['route'], event['payload']['owner'], event['payload']['text'], event['payload']['outbox']),
                                  (job.bot, job.bot, POST, '001'))
                 self.assertNotIn('pane', event['payload'])
+                self.assertEqual([Path(f).name for f in event['payload']['files']], ['plan.md'])
+                self.refused(job, 'approve plan inside', f'in a job the bot {job.bot} relays, approve runs only from the bot', SAY_SO)
+                self.ok(job, 'approve plan')
+                self.assertIn('plan ', (job.job / 'approved').read_text(), 'the bot recorded the yes to the plan it was sent')
+                self.assertIn('Start the helpers the plan names' if job.backend == 'native' else 'Start the panes the plan names',
+                              self.heard(job))
             else:
                 self.ok(job, 'post', 'POSTED 001 to the outbox only')
                 self.assertEqual(self.events(job, 'post'), [])
@@ -467,9 +473,9 @@ class Outcomes(unittest.TestCase):
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')
                 self.assertEqual((done[0]['route'], done[0]['payload']['summary']), (job.bot, SUMMARY))
-            else:  # the ordinary relay: no route of the client's own, so the event is logged once
-                self.assertEqual(done, [])
-                self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 1)
+            else:  # the ordinary relay: no route of the client's own, so the event is logged once; a local Rex job's end
+                self.assertEqual(done, [])  # stays on the machine, as every Rex event of a job no bot started
+                self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 0 if job.on_rex else 1)
             if job.on_rex:  # finish closes nothing: it says how to close the session
                 self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: rex kill session:', self.step(job, 'finish')[1])
         self.outcome('O7', check)
@@ -515,8 +521,10 @@ class Outcomes(unittest.TestCase):
             if not job.bot:
                 self.skipTest('a local client is woken by its own pane or card; O9 is for a bot')
             self.ok(job, 'turn end')
-            if job.on_rex:  # the Rex watcher's done, and the owner's Claude hook in the lead's pane
+            if job.on_rex:  # the Rex watcher's done and its notice, and the owner's Claude hook in the lead's pane
+                self.ok(job, 'turn end notice')
                 self.ok(job, 'hook turn end')
+                self.ok(job, 'blocked notice')
             self.assertEqual(job.queue_after_turn_end, job.queue_before, 'a plain turn end of an open job never wakes the bot')
             self.assertIn('job-skip', job.relay_log())
             asked = [q['payload'] for q in job.queued() if q['payload'].get('source') == 'stampede']

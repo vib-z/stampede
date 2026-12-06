@@ -115,22 +115,25 @@ def deliver(job):
 
 
 def deliver_rex(job, lead):
-    """A Claude lead on Rex, HOOK_GRACE seconds after a line or once the watcher heard it end a turn: when its file hook
-    still has not taken a line, one more line in inbox.log, UNREAD, which changes the file again so the hook fires and
-    takes every line since its read offset. Nothing is typed: the lead is its session's focused pane, where herdr-send's
-    rules type nothing, and a yes typed there stays the owner's."""
+    """A Claude lead on Rex, HOOK_GRACE seconds after a line or once the watcher heard it end a turn: each watched file
+    whose lines its file hook still has not taken (a bot's reply in inbox/<lead>.md, inbox.log) gets one more line,
+    UNREAD, which changes that file again, so its hook fires and takes every line since its read offset, once. Under the
+    hook's own lock, so none is taken in between. Nothing is typed: the lead is its session's focused pane, where
+    herdr-send's rules type nothing, and a yes typed there stays the owner's."""
     time.sleep(HOOK_GRACE)  # the hook usually takes the line within a second; the deliverer is for one it missed
     with (job / 'hooks' / '.deliver.lock').open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0
-        found = unread(job, lead)
-        if found:  # straight into the file, never through notify_lead, which would start another deliverer
-            n = sum(len(lines) for _, lines, _ in found)
-            base_.append(job / 'inbox.log', f'UNREAD {lead}: your file hook did not take {n} line(s) of '
-                                            + ' and '.join(path.name for path, _, _ in found) + '; they come with this one')
-            print(f'{datetime.now():%Y-%m-%d %H:%M} UNREAD {lead} {n}')
+        with (job / 'hooks/.wake.lock').open('a') as wake:
+            fcntl.flock(wake, fcntl.LOCK_EX)
+            for path in watched(job, lead, True):
+                lines = new_lines(job, lead, path.resolve())[0]
+                if lines:  # straight into the file, never through notify_lead, which would start another deliverer
+                    base_.append(path, f'UNREAD {lead}: your file hook did not take the {len(lines)} line(s) before this one '
+                                       f'in {path.name}; they come with it')
+                    print(f'{datetime.now():%Y-%m-%d %H:%M} UNREAD {lead} {path.name} {len(lines)}')
     return 0
 
 

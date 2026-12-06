@@ -409,7 +409,7 @@ def finish(job, summary):
             post_event(job, owner, fields)
         elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
             outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
-        else:
+        elif job_.backend(job) != 'rex':  # a local Rex job's end stays on this machine: no bot or front door hears it
             post_local(job, fields)
         stamp.write_text(summary + '\n')
     for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
@@ -629,14 +629,17 @@ def plan_digest(job):
 
 
 def approve(job, by):
-    """Record the owner's yes for this exact plan, then wake the lead."""
+    """Record the owner's yes for this exact plan, then wake the lead. In a job a bot or a front door relays, only from
+    outside Herdr and Rex, and only for a plan as it was posted to them: the lead could otherwise approve its own."""
     digest = plan_digest(job)
     if not digest:
         raise ValueError('no plan.md or fleet-plan.md to approve')
-    if job_.front_door(job):
-        if herdrapi_.inside_herdr():  # the lead could otherwise post its own plan and approve it
-            raise PermissionError('in a front-door job approve runs only from the chat outside Herdr and Rex, after the owner said yes '
-                                  'to the plan: an agent\'s own say-so never counts')
+    front, owner = job_.front_door(job), job_.job_owner(job)
+    if front or owner:
+        if herdrapi_.inside_herdr():
+            raise PermissionError(f'in a job {"a front door" if front else "the bot " + owner} relays, approve runs only from '
+                                  f'{"the chat" if front else "the bot"} outside Herdr and Rex (a plain terminal, or over ssh), after '
+                                  'the owner said yes to the plan: an agent\'s own say-so never counts')
         box = Path(job) / 'outbox'
         seen = int((box / '.seen').read_text() or 0) if (box / '.seen').is_file() else 0
         for name in ('plan.md', 'fleet-plan.md'):
@@ -646,8 +649,9 @@ def approve(job, by):
             posted = [int(copy.parent.name) for copy in box.glob('*/' + name) if copy.read_bytes() == plan.read_bytes()]
             if not posted:
                 raise PermissionError(f'the owner has not been shown this {name}: the lead posts it (fleet-job post <job> "PLAN READY" '
-                                      f'--file {name}), the front door sends it to the owner, and only their yes to it is approved')
-            if min(posted) > seen:  # posted, but the front door has not had it: a yes now cannot be a yes to this plan
+                                      f'--file {name}), the {"front door" if front else "bot"} sends it to the owner, and only their '
+                                      'yes to it is approved')
+            if front and min(posted) > seen:  # posted, but the front door has not had it: a yes now cannot be a yes to this plan
                 raise PermissionError(f'the front door has not received this {name} yet: run fleet-job wait <job>, send the owner '
                                       'the file it names, and approve only their yes to that file')
     when = datetime.now().strftime('%Y-%m-%d %H:%M')

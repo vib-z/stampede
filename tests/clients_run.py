@@ -430,7 +430,14 @@ class Job:
             self.front('answer', STAMPEDE, *answer[1:-1], answer[-1].replace("<the owner's words>", ANSWER))
         else:
             self.until(lambda: ANSWER in self.inbox())
-        self.lead('post', 'post', self.job, POST)  # O4 too: a bot hears a post; the outbox stays the record
+        if not self.bot:
+            self.lead('post', 'post', self.job, POST)  # O4 too: the outbox stays the record
+            return
+        (self.job / 'plan.md').write_text('One worker writes hello.\n')  # a bot hears the post, and approves only that plan
+        self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
+        inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
+        self.front('approve plan inside', 'approve', self.job, '--by', 'owner', where=inside)
+        self.front('approve plan', 'approve', self.job, '--by', f"owner in {self.bot} chat: 'yes'")
 
     def gate(self):
         """O5: the lead asks a gate. Before the owner's yes, and after each approve-gate that must be refused, gate-ok
@@ -542,10 +549,12 @@ class Job:
             self.queue_before = len(self.queued())
             heard('working', event='status', state='working')
             heard('turn end', event='status', state='done')
+            heard('turn end notice', event='notice', state='done')  # what a bot hears of it, once it held: kept here
             hook = {**self.lead_env(), 'PATH': f'{BOT_SCRIPTS}:{self.base["PATH"]}'}  # the owner's Claude hook, in the lead's pane
             self.run('hook turn end', (BOT_SCRIPTS / 'herdr-event-claude-hook',), hook, stdin=json.dumps({'hook_event_name': 'Stop', 'session_id': 's-lead'}))
             self.queue_after_turn_end = len(self.queued())
             heard('blocked', event='status', state='blocked', kind='permission')
+            heard('blocked notice', event='notice', state='blocked', kind='permission')
             return
         where = f'hc:{self.key}/{self.address(self.LEAD)}' if self.on_core else f'{self.WS}:p1'
         source, post = 'hc' if self.on_core else 'herdr', BOT_SCRIPTS / 'herdr-event-post'

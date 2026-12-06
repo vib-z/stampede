@@ -244,7 +244,7 @@ plan.md       the lead's plan
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
 inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core); UNREAD on Rex
-inbox/        messages to each agent, one file per agent (not on Core)
+inbox/        messages to each agent, one file per agent (not on Core); on Rex an UNREAD line when a hook missed one
 questions/    a worker's questions, as files for the lead
 asks/         questions out to your phone, while they wait; on Core, a phone answer the lead could not take
 owner         the bot that started the job, when one did: its gates go back to it
@@ -252,7 +252,7 @@ workspace     the Herdr workspace id, a Herdr Core job's key hc-<12 hex>, or a R
               ~/.config/herdr-events/jobs/<id> names this job
 backend       native for a Herdr Core job, core for one on --relay, rex for a Rex job (no file: the Herdr TUI)
 rex.json      a Rex job's session, its tabs and each agent's pane
-rex-events.json what the Rex watcher last heard from each pane
+rex-events.json one record per Rex pane of its turns and its end, which the watcher and the agents' hooks share
 endpoint      the Herdr Core a Core job was made on (HC_SESSION, HC_SOCKET);
               every later command uses it
 space         a Core job's space name (the lead's stampede.space label)

@@ -76,7 +76,7 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | what you see | fix |
 |---|---|
 | `stampede start: the owner asked to see this plan` | a `--review` job: approve the plan as it stands with `stampede approve <job> --by <who>` |
-| `stampede approve: the owner has not been shown this plan.md` (or `this fleet-plan.md`) | a `--front-door` job. The lead posts `plan.md` (`stampede post <job> "PLAN READY" --file <job>/plan.md`), the front door sends that file to you, and only your yes to it is approved. Post again after any change |
+| `stampede approve: the owner has not been shown this plan.md` (or `this fleet-plan.md`) | a `--front-door` job or a bot's job. The lead posts `plan.md` (`stampede post <job> "PLAN READY" --file <job>/plan.md`), the front door or the bot sends that file to you, and only your yes to it is approved. Post again after any change |
 | `stampede approve: the front door has not received this plan.md yet` | the front door has not run `stampede wait` since the lead posted the plan. Run it, send the owner the file it names, and approve only their yes to that file |
 | `stampede merge: no review report <file>`, `... says Status: FINDINGS, not PASS` or `... names no Reviewed: <full sha>` | the reviewer writes `Status: PASS` and `Reviewed: <full sha>` in its report's first 10 lines. Fix any findings, review again, then merge |
 | `stampede merge: the review report <file> has 2 Status: lines ...`, `line <n> ... comes before or inside its header` or `says Reviewed: <text>: it takes one full sha and nothing else` | the header is a title line, then one `Status:` line and one `Reviewed: <40-hex sha>` line, before any code block, quote, comment or indented line. The reviewer fixes it |
@@ -122,13 +122,15 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `FAILED <agent> (a draft is in its prompt, or a prompt stampede does not know: stampede never clears one)` | text sits in the worker's prompt: send or clear it yourself in Rex, then tell again |
 | `FAILED <agent> (working: tell it after its turn)` or `(blocked at a dialog: the owner answers it in Rex)` | wait for its turn to end, or answer its dialog, then tell again |
 | `stampede ask: a Rex job started locally has no phone yet: ...` (exit 2) | the lead asks you in its own pane instead. For a merge or a push to the default branch, start the job with `--front-door` from a chat outside Rex |
-| `approve-gate runs only outside Rex and Herdr ...` (exit 2) | run the line from a plain terminal outside Rex (a new Terminal window), or over ssh |
+| `approve-gate runs only outside Rex and Herdr ...`, or `in a job the bot <bot> relays, approve runs only from the bot outside Herdr and Rex ...` (exit 2) | run the line from a plain terminal outside Rex (a new Terminal window), or over ssh |
 | `<command> is for a native job (new --core); <job> is a rex job`, or `reopen is not built for Rex jobs yet: ...` | not built for Rex: start a lost agent again with `stampede start` under a new name |
 | `stampede start: <agent> has a Rex pane already (block:...): tell it; ...` (exit 2) | that name's pane is still there, even when its CLI waits at a dialog or has ended. Tell it, close that pane in Rex, or start the agent under a new name |
 | the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex kill <session>` line `finish` printed |
 | `warn Rex watcher not installed: ...` or `PROBLEM Rex watcher not running: ...` from `doctor --rex` | load its launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); a job runs without it, but a bot hears none of its panes |
-| `PROBLEM Rex watcher <label> loaded, but its heartbeat is ...` | it ends at once, often because `rex` is not on its `PATH`: set `REX` in `~/.config/stampede/config`, run the `launchctl kickstart` line the doctor printed, and read `~/Library/Logs/herdr-event-rex.log` |
-| a bot heard nothing from a Rex job's pane that is stuck | the watcher posts only `blocked` and `dead`, for an open job; check `stampede doctor --rex`, then the `rex` lines in the relay log (`job-skip` is a plain turn end, kept home on purpose) |
+| `PROBLEM Rex watcher <label> loaded but not running (no PID ...)`, `... running, but it wrote no heartbeat` or `... its heartbeat is <n>s old` | it ends at once, often because `rex` is not on its `PATH`: set `REX` in `~/.config/stampede/config`, run the `launchctl kickstart` line the doctor printed, and read `~/Library/Logs/herdr-event-rex.log` |
+| `PROBLEM Rex job rex-<12 hex> not watched: its rex do ended ...` | that job's `rex do` keeps ending; the watcher starts it again 30 s after each end. Read `~/Library/Logs/herdr-event-rex.log` for its error. `warn ... not watched yet` just after `new` clears within 5 s |
+| a bot heard nothing from a Rex job's pane that is stuck | the watcher posts only `blocked` and `dead`, for an open bot's job; check `stampede doctor --rex`, then the `rex` lines in the relay log (`job-skip` is a plain turn end, kept home on purpose; `held` means the bot recorded at `new` has no route here: its alert waits in `~/.herdr-events/dead/`) |
+| a Rex job started locally or with `--front-door` sent no event | by design: its Rex events and its finish stay on this computer |
 | `stampede new: this job is the bot <bot>'s (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door` (exit 2) | a bot's job takes no front door: drop `--front-door`, or unset `HERDR_EVENTS_OWNER` for a job of your own |
 
 ## The relay and bots

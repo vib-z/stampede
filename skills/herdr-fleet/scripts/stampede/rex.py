@@ -262,7 +262,7 @@ def lead_alive(job):
     try:
         session, block = where(job, job_.roster(job)[1])
         path = Path(job) / 'rex-events.json'
-        if path.is_file() and json.loads(path.read_text()).get(block, {}).get('gone'):
+        if path.is_file() and json.loads(path.read_text()).get(block, {}).get('ended'):
             return False
         return bool(status(session, block).get('state'))
     except RexError as error:
@@ -284,7 +284,9 @@ def card(job, name):
 WATCH = Path(__file__).with_name('rex-watch.lua')
 POST = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'
 HOOK_WAIT = 10  # seconds after Rex heard a turn end or an exit that an agent's own hook has to write its line
-WATCH_EVERY, RESTART_AFTER = 5, 30  # seconds between the watcher's looks at the open jobs; between starts for one job
+WATCH_EVERY, RESTART_AFTER, STOP_WAIT = 5, 30, 5  # seconds between the watcher's looks at the open jobs; from a job's
+# watch ending to its next start; that a watch being stopped has to exit before it is killed
+BUSY = ('working', 'blocked')  # a turn under way: blocked is a dialog within it
 
 
 def open_jobs():
@@ -298,11 +300,23 @@ def open_jobs():
     return found
 
 
+def stop(child):
+    """Stop one watch: STOP_WAIT seconds to exit, then killed, so one that hangs never holds up the others."""
+    child.terminate()
+    try:
+        child.wait(timeout=STOP_WAIT)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            child.wait(timeout=STOP_WAIT)
+
+
 def watch():
     """herdr-event-rex: one rex-watch.lua per open Rex job, each naming its job's session (rex do -s), started within
-    WATCH_EVERY seconds of the job's start and stopped once it is finished; one that ends (its session closed) is started
-    again after RESTART_AFTER seconds while the job is open. Writes <HERDR_EVENTS_HOME>/rex/heartbeat each look, which
-    stampede doctor --rex reads. One at a time: a second one exits 0."""
+    WATCH_EVERY seconds of the job's start and stopped once it is finished. One that ends (its session closed, or rex do
+    failed) starts again RESTART_AFTER seconds after it ended, while the job is open. Each look writes
+    <HERDR_EVENTS_HOME>/rex/heartbeat, which stampede doctor --rex reads: the time, then one line per open job, its key,
+    its watch (live, starting: up for less than a look, or down) and its session. One at a time: a second one exits 0."""
     state = Path(os.environ.get('HERDR_EVENTS_HOME') or Path.home() / '.herdr-events').expanduser() / 'rex'
     state.mkdir(parents=True, exist_ok=True)
     with (state / 'watch.lock').open('a') as lock:
@@ -312,104 +326,147 @@ def watch():
             print('herdr-event-rex is already running')
             return 0
         env = {**os.environ, 'STAMPEDE_REX_HANDLER': str(base_.SCRIPTS / 'fleet-job')}
-        children = {}  # key -> (session, process, when started)
+        children = {}  # key -> [session, process, when it started, when it was seen ended]
         try:
             while True:
-                jobs = open_jobs()
-                for name, (session, child, started) in list(children.items()):
-                    wanted = jobs.get(name, (None, None))[1] == session
-                    if not wanted and child.poll() is None:
-                        print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} stopped watching {session}: its job is finished', flush=True)
-                        child.terminate()
-                        child.wait()
-                    if not wanted or (child.poll() is not None and time.monotonic() - started > RESTART_AFTER):
+                jobs, now = open_jobs(), time.monotonic()
+                for name, entry in list(children.items()):
+                    session, child, _, ended = entry
+                    if jobs.get(name, (None, None))[1] != session:
+                        if child.poll() is None:
+                            print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} stopped watching {session}: its job is finished', flush=True)
+                            stop(child)
+                        del children[name]
+                    elif ended is None and child.poll() is not None:
+                        entry[3] = now
+                        print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} the watch of {session} ended (exit {child.returncode}): '
+                              f'again in {RESTART_AFTER}s', flush=True)
+                    elif ended is not None and now - ended >= RESTART_AFTER:
                         del children[name]
                 for name, (job, session) in jobs.items():
                     if name not in children:
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} watching {session} for {job}', flush=True)
                         cli = os.environ.get('REX', 'rex')
                         try:
-                            children[name] = session, subprocess.Popen(
-                                [cli, '--autostart=false', 'do', '-s', session, str(WATCH)], env=env,
-                                stdin=subprocess.DEVNULL), time.monotonic()
+                            children[name] = [session, subprocess.Popen(
+                                [cli, '--autostart=false', 'do', '-s', session, str(WATCH)], env={**env, 'STAMPEDE_REX_SESSION': session},
+                                stdin=subprocess.DEVNULL), now, None]
                         except OSError as error:
                             print(f'herdr-event-rex: cannot run {cli} ({error.strerror}): set REX in ~/.config/stampede/config '
                                   'to the Rex CLI', file=sys.stderr, flush=True)
                             return 1
+                rows = [str(int(time.time()))] + [
+                    f'{name} {"down" if child.poll() is not None else "live" if now - began >= WATCH_EVERY else "starting"} {session}'
+                    for name, (session, child, began, _) in sorted(children.items())]
                 beat = state / f'.heartbeat.{os.getpid()}'
-                beat.write_text(f'{int(time.time())} {len(children)}\n')
+                beat.write_text('\n'.join(rows) + '\n')
                 os.replace(beat, state / 'heartbeat')
                 time.sleep(WATCH_EVERY)
         finally:
-            for _, child, _ in children.values():
+            for _, child, _, _ in children.values():
                 if child.poll() is None:
-                    child.terminate()
+                    stop(child)
 
 
-def told(job, agent, since, since_at, word):
-    """True when the agent's own hook spoke after byte since of inbox.log (time since_at): for a turn (word TURN) a TURN,
-    QUESTION or REPORT line, or its report record rewritten (a Stop hook with nothing new to say); for an end, GONE."""
+@contextlib.contextmanager
+def panes(job):
+    """<job>/rex-events.json under its lock, written back whole: {block: its pane's record}, the one record of each
+    pane's turns and end, which the watcher and the agents' own hooks share (claim). state and before: its last status
+    and the one before it; seq: transitions heard, each its own episode; turn: turns begun; line: [turn, by, at], the
+    last turn whose TURN line is written, by its hook or by Rex's watcher, and when; gone: who wrote its GONE line;
+    ended: Rex heard it exit or close, so nothing later of it counts; noticed: the transition last relayed."""
     job = Path(job)
-    path = job / 'inbox.log'
-    rows = path.read_bytes()[since:].decode('utf-8', 'replace').splitlines() if path.is_file() else []
-    if word == 'GONE':
-        return any(row.startswith('GONE ' + agent + ' ') or row == 'GONE ' + agent for row in rows)
-    record = job / 'hooks' / (agent + '.json')
-    reports = json.loads(record.read_text()).get('reports', []) if record.is_file() else []
-    marks = ('TURN ' + agent, *('REPORT ' + r for r in reports))
-    seen = job / 'hooks' / ('reported-' + agent + '.json')
-    return (any(row == m or row.startswith(m + ' ') for row in rows for m in marks)
-            or any(row.startswith('QUESTION ' + agent + ':') for row in rows)
-            or seen.is_file() and seen.stat().st_mtime >= since_at)
-
-
-def heard(event):
-    """One event rex-watch.lua heard in a job's session: {event: status (state, kind, app) | exited (exit_code) | closed,
-    session, block, at}. Only a pane stampede opened in an open job's own session counts; prints what it did.
-    - A worker's turn end (done, or idle right after working) or end (its CLI exited, or its pane closed): the TURN or
-      GONE line its own hook writes, when that hook wrote none within HOOK_WAIT seconds.
-    - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes the hook fire again.
-    - Every agent, as Herdr's plugin and watchdog post them on the TUI: done, blocked, idle right after working, and dead
-      (it ended while working or blocked, unless it exited 0 by itself), through herdr-event-post, which routes them by
-      the job's owner tag and keeps a plain turn end on the machine while the job is open."""
-    from . import owner as owner_
-    session = str(event.get('session', ''))
-    job = next((j for j, s in open_jobs().values() if s == session), None)
-    block, what, state = str(event.get('block', '')), event.get('event'), str(event.get('state', ''))
-    name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
-    if name is None:
-        return 0
-    lead, inbox = name == job_.roster(job)[1], job / 'inbox.log'
-    size, at = inbox.stat().st_size if inbox.is_file() else 0, float(event.get('at') or time.time())
-    check = post = None
     with (job / 'rex-events.json.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         path = job / 'rex-events.json'
         seen = json.loads(path.read_text()) if path.is_file() else {}
-        pane = seen.setdefault(block, {'since': 0, 'since_at': 0})  # first heard: any line of its own counts
-        before = pane.get('state', '')
-        if pane.get('gone'):
-            return 0
-        if what == 'status':
-            pane['state'] = state
-            if state == 'working' and before != 'working':
-                pane.update(since=size, since_at=at)
-            turn = state == 'done' or (state == 'idle' and before == 'working')
-            post = state if turn or state == 'blocked' else None
-            check = 'TURN' if turn else None
-        elif what in ('exited', 'closed'):
-            pane['gone'] = True
-            check = 'GONE'
-            code = event.get('exit_code')
-            post = 'dead' if before in ('working', 'blocked') and not (what == 'exited' and code == 0) else None
-        since, since_at = pane['since'], pane['since_at']
+        yield seen
         temporary = job / f'.rex-events.json.{os.getpid()}'
         temporary.write_text(json.dumps(seen) + '\n')
         os.replace(temporary, path)
+
+
+def claim(job, block, word, by, turn=None, at=None):
+    """Whether this side writes a pane's TURN (word TURN) or GONE line, so each turn and each end gets one line whoever
+    comes first: the agent's own hook (by hook), or the watcher (by rex) once no hook wrote it within HOOK_WAIT. A hook
+    ends the pane's current turn unless the watcher wrote that turn's line already; the watcher ends turn, the one it
+    heard end, unless its line, or a later one, is written. A pane ends once."""
+    with panes(job) as seen:
+        pane = seen.setdefault(block, {'turn': 0, 'seq': 0})
+        if word == 'GONE':
+            if pane.get('gone'):
+                return False
+            pane['gone'] = by
+            return True
+        line = pane.get('line') or [-1, '', 0]
+        if by == 'hook':
+            if line[0] == pane['turn'] and line[1] == 'rex':
+                return False
+            pane['line'] = [pane['turn'], 'hook', time.time()]
+            return True
+        if line[0] >= turn:
+            return False
+        pane['line'] = [turn, 'rex', at]
+        return True
+
+
+def written(job, block, word, turn):
+    """True once a pane's TURN line for turn (word TURN), or its GONE line, is written (claim)."""
+    path = Path(job) / 'rex-events.json'
+    pane = (json.loads(path.read_text()) if path.is_file() else {}).get(block, {})  # replaced whole: no lock to read it
+    return bool(pane.get('gone')) if word == 'GONE' else (pane.get('line') or [-1])[0] >= turn
+
+
+def heard(event):
+    """One event rex-watch.lua heard in a job's session: status (state, kind, app; every transition, at once), notice
+    (a done, blocked or idle that held for its debounce), exited (exit_code), closed, or attach (its watch just began).
+    Only a pane stampede opened in an open job's own session counts; prints what it did.
+    - A worker's turn end (done, or idle right after working or blocked) or end (its CLI exited, or its pane closed):
+      its TURN or GONE line, when its own hook wrote none within HOOK_WAIT seconds (claim).
+    - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes that hook fire again.
+    - In a bot's job, as Herdr's plugin and watchdog post them on the TUI: the notice of a done, a blocked or an idle
+      right after a turn, and dead (it ended while busy, unless it exited 0 by itself), to that bot only (relay). A job
+      started locally or by a front door keeps them on this machine."""
+    from . import owner as owner_
+    session = str(event.get('session', ''))
+    job = next((j for j, s in open_jobs().values() if s == session), None)
+    if job and event.get('event') == 'attach':
+        return attach(job)
+    block, what, state = str(event.get('block', '')), event.get('event'), str(event.get('state', ''))
+    name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
+    if name is None:
+        return 0
+    lead, at = name == job_.roster(job)[1], float(event.get('at') or time.time())
+    check = post = None
+    with panes(job) as seen:
+        pane = seen.setdefault(block, {'turn': 0, 'seq': 0})
+        if pane.get('ended'):
+            return 0
+        now, before = pane.get('state', ''), pane.get('before', '')
+        if what == 'status' and state and state != now:  # the same state again is no news
+            pane.update(state=state, before=now, seq=pane['seq'] + 1)
+            line = pane.get('line') or [-1, '', 0]
+            if state == 'working' and now not in BUSY:
+                pane['turn'] += 1
+            elif state == 'done' or (state == 'idle' and now in BUSY):
+                if now not in BUSY and not (line[0] == pane['turn'] and line[2] >= at - HOOK_WAIT):
+                    pane['turn'] += 1  # a turn whose start Rex never reported, and that no hook has just ended
+                check = 'TURN'
+        elif what == 'notice' and state == now and pane.get('noticed') != pane['seq']:
+            if state in ('done', 'blocked') or (state == 'idle' and before in BUSY):
+                post = state  # noticed once herdr-event-post took it, so a notice it failed is tried again at the next attach
+            else:
+                pane['noticed'] = pane['seq']
+        elif what in ('exited', 'closed'):
+            pane['ended'], check, before = True, 'GONE', now
+            if now in BUSY and not (what == 'exited' and event.get('exit_code') == 0):
+                post = 'dead'
+        turn, seq = pane['turn'], pane['seq']
+        episode = f'{block}:{"gone" if check == "GONE" else seq}'
     if check and not lead:
-        while not told(job, name, since, since_at, check) and time.time() < at + HOOK_WAIT:
+        while time.time() < at + HOOK_WAIT and not written(job, block, check, turn):
             time.sleep(0.5)
-        if not told(job, name, since, since_at, check):
+        if claim(job, block, check, 'rex', turn, at):
             code = event.get('exit_code')
             why = 'pane closed' if what == 'closed' else f'exited exit {code if code not in (None, -1) else "-"}'
             line = f'TURN {name} (heard from Rex: {state})' if check == 'TURN' else f'GONE {name} (heard from Rex: {why})'
@@ -418,22 +475,59 @@ def heard(event):
     if check == 'TURN' and lead and tui_.unread(job, name):
         tui_.deliver_soon(job)
         print('DELIVER ' + name)
-    if post:
-        relay(job, name, block, post, before, event)
+    if post and relay(job, name, block, post, before, event, episode) and what == 'notice':
+        with panes(job) as seen:
+            if seen.get(block, {}).get('seq') == seq:
+                seen[block]['noticed'] = seq
     return 0
 
 
-def relay(job, name, block, state, before, event):
-    """The bot's event for one pane, with the fields Herdr's plugin sends that Rex can give: agent is the agent's name."""
+def attach(job):
+    """A job's watch just began, at the watcher's start or again after a gap: each pane's state as Rex shows it now is
+    heard as a transition and a notice, so a lead already at a dialog is reported, and a pane gone meanwhile as closed.
+    A state already on record is no news, and a transition is relayed once (noticed)."""
+    data = load(job)
+    for entry in data['agents'].values():
+        event = {'session': data['session'], 'block': entry['block'], 'at': time.time()}
+        try:
+            record = status(data['session'], entry['block'])
+        except RexError as error:
+            if error.code == 3:  # its pane is gone
+                heard({**event, 'event': 'closed'})
+            continue
+        if record.get('state'):
+            for what in ('status', 'notice'):
+                heard({**event, 'event': what, 'state': record['state'], 'kind': record.get('kind'),
+                       'app': record.get('effective_app') or record.get('app')})
+    return 0
+
+
+def relay(job, name, block, state, before, event, episode):
+    """The bot's event for one pane of its job, with the fields Herdr's plugin sends that Rex can give (agent is the
+    agent's name), for the owner recorded at new and no other route (--owned: held here when it has none); episode
+    names the transition, so a repeat is one event and the next is new. Nothing for a job started locally or by a front
+    door. Prints what herdr-event-post did with it: queued, kept on this machine, held or failed; True once it took it
+    (exit 0), False when it failed to."""
+    owner = job_.job_owner(job)
+    if not owner:
+        return False
     data = load(job)
     payload = {'source': 'rex', 'state': state, 'previous_state': before, 'pane': block, 'session': data['session'],
                'workspace': key(job), 'workspace_label': data.get('label', ''), 'tab': data['agents'][name]['tab'],
-               'agent': name, 'job': str(Path(job).absolute()),
+               'agent': name, 'job': str(Path(job).absolute()), 'owner': owner, 'event_id': episode,
                **{k: str(event[k]) for k in ('kind', 'app') if event.get(k)}}
     if event.get('event') != 'closed':
         with contextlib.suppress(RexError):
             payload['output_tail'] = '\n'.join(rex('capture', '-s', data['session'], '-b', block, '--trim').splitlines()[-40:])
-    with contextlib.suppress(OSError, subprocess.TimeoutExpired):  # queued before it sends: a slow send is the flusher's
-        subprocess.run([str(POST), json.dumps(payload)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=30)
-    print(f'RELAY {state} {name}')  # herdr-event-post sends it, or keeps an open job's plain turn end home
+    try:
+        done = subprocess.run([str(POST), '--owned', '--echo', json.dumps(payload)], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=30)
+        said, took = (done.stdout.strip().splitlines() or [f'exit {done.returncode}'])[-1], done.returncode == 0
+    except subprocess.TimeoutExpired as error:  # queued first: a slow send is the flusher's
+        out = error.stdout.decode() if isinstance(error.stdout, bytes) else error.stdout or ''
+        said = (out.strip().splitlines() or ['no answer in 30 s'])[-1]
+        took = said.startswith('queued ')
+    except OSError as error:
+        said, took = f'not posted ({error.strerror})', False
+    print(f'RELAY {state} {name}: {said}')
+    return took

@@ -2,13 +2,16 @@
 --
 -- herdr-event-rex runs one per open Rex job, always naming that job's session:
 --   rex --autostart=false do -s <the job's session> rex-watch.lua
--- with STAMPEDE_REX_HANDLER set to fleet-job. It hands each event to `fleet-job _rex-event` as JSON on stdin:
--- a pane's status once it changed and held for DEBOUNCE seconds, and a program's exit or a pane's close at once
--- (a status still held back goes first). fleet-job acts only on a pane stampede opened in an open job's session.
--- It never types into a pane. It ends when its session closes.
+-- with STAMPEDE_REX_HANDLER set to fleet-job and STAMPEDE_REX_SESSION to the session. It hands each event to
+-- `fleet-job _rex-event` as JSON on stdin: attach once its handlers are in place; every change of a status record at
+-- once (status: the inbox lines need each one); a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
+-- bot hears, so a flicker counts once); and a program's exit or a pane's close at once, after any notice still held
+-- back. fleet-job acts only on a pane stampede opened in an open job's session. It never types into a pane. It ends
+-- when its session closes.
 --
 -- Adapted from lua/bot-watch.lua of rex-grokbot-bridge (https://github.com/smarzban/rex-grokbot-bridge, commit
--- 235105480c6501e17cb2c59e24846863b767bc14): the change filter, the debounce and the clean-up on a closed pane.
+-- 235105480c6501e17cb2c59e24846863b767bc14): state kept per block and status record, the change filter, the debounce,
+-- and the clean-up when a record is removed or a pane closes.
 --
 -- MIT License
 --
@@ -32,6 +35,8 @@ if not HANDLER or HANDLER == "" then
   error("STAMPEDE_REX_HANDLER is not set: herdr-event-rex starts this watcher", 0)
 end
 local DEBOUNCE = 3
+local NOTICE = { done = true, blocked = true, idle = true }  -- the states a bot can hear of
+local SESSION = os.getenv("STAMPEDE_REX_SESSION") or ""
 
 local function hand(event)
   local ok, r = pcall(rex.exec, { HANDLER, "_rex-event" }, { stdin = rex.json.encode(event), timeout = 60 })
@@ -41,49 +46,75 @@ local function hand(event)
   end
 end
 
-local last = {}     -- block -> the last state it reported
-local pending = {}  -- block -> {timer, event} held back for DEBOUNCE seconds
+local states = {}   -- "block|record id" -> the last state that status record reported
+local pending = {}  -- "block|record id" -> {timer, event}: a notice held back for DEBOUNCE seconds
 
-local function release(block)  -- a held-back status goes now, before an exit or a close
-  local held = pending[block]
-  if held then
-    held.timer:cancel()
-    pending[block] = nil
-    hand(held.event)
+local function cancel(key)  -- a notice no longer wanted: never sent
+  if pending[key] then
+    pending[key].timer:cancel()
+    pending[key] = nil
+  end
+end
+
+local function flush(block)  -- a pane's notices still held back go now, before its exit or its close
+  local prefix = block .. "|"
+  for key, held in pairs(pending) do
+    if key:sub(1, #prefix) == prefix then
+      held.timer:cancel()
+      pending[key] = nil
+      hand(held.event)
+    end
   end
 end
 
 rex.on("terminal.program_status_changed", function(ctx, ev)
   local record = ev.record or {}
   local block, state = ctx.block_id, record.state
-  if not block or not state or last[block] == state then return end  -- the same state again: nothing changed
-  last[block] = state
-  if pending[block] then pending[block].timer:cancel() end
-  local event = { event = "status", session = ctx.session_id, block = block, state = state, kind = record.kind,
-                  app = record.effective_app or record.app, at = os.time() }
-  pending[block] = { event = event, timer = rex.after(DEBOUNCE, function()
-    pending[block] = nil
-    if last[block] == state then hand(event) end
-  end) }
+  if not block or not state then return end
+  local key = block .. "|" .. (ev.id or "")
+  if states[key] == state then return end  -- a message or progress update: the same state
+  states[key] = state
+  cancel(key)
+  local function event(name)
+    return { event = name, session = ctx.session_id, block = block, record = ev.id or "", state = state,
+             kind = record.kind, app = record.effective_app or record.app, at = os.time() }
+  end
+  hand(event("status"))
+  if NOTICE[state] then
+    local notice = event("notice")
+    pending[key] = { event = notice, timer = rex.after(DEBOUNCE, function()
+      pending[key] = nil
+      if states[key] == state then hand(notice) end
+    end) }
+  end
 end)
 
 rex.on("terminal.program_status_removed", function(ctx, ev)
-  if ctx.block_id then last[ctx.block_id] = nil end
+  local block = ctx.block_id
+  if not block then return end
+  for _, id in ipairs(ev.ids or { ev.id or "" }) do
+    cancel(block .. "|" .. id)  -- before any flush: a removed record's notice is never sent
+    states[block .. "|" .. id] = nil
+  end
 end)
 
 rex.on("terminal.child_exited", function(ctx, ev)
   local block = ctx.block_id
   if not block then return end
-  release(block)
+  flush(block)
   hand({ event = "exited", session = ctx.session_id, block = block, exit_code = ev.exit_code, at = os.time() })
 end)
 
 rex.on("block_closed", function(ctx, ev)
   local block = ev.block_id
   if not block then return end
-  release(block)
-  last[block] = nil
+  flush(block)
+  local prefix = block .. "|"
+  for key in pairs(states) do
+    if key:sub(1, #prefix) == prefix then states[key] = nil end
+  end
   hand({ event = "closed", session = ctx.session_id, block = block, at = os.time() })
 end)
 
 print("rex-watch: listening, debounce " .. DEBOUNCE .. "s")
+hand({ event = "attach", session = SESSION, block = "", at = os.time() })  -- each pane's state now: what came before is read once

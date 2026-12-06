@@ -31,7 +31,8 @@ for f in "$O"/hc-*; do
     rm -f "$f" "$G/$ws"; echo "$(date '+%FT%T%z') watchdog: removed stale owner tag $ws (owner=$ow, Core job finished 24h)" >>"$LOG"
   fi
 done
-# A Rex job's owner tag (rex-<12 hex>) stays while the job is open (its marker), and goes a day after its finish.
+# A Rex job's owner tag (rex-<12 hex>) stays while the job is open (its marker), and goes a day after this watchdog first
+# finds the marker gone: within a run of finish (every 5 minutes) while the watchdog runs, later when it did not.
 for f in "$O"/rex-*; do
   [ -f "$f" ] || continue; ws=$(basename "$f"); ow=$(sed -n 's/^owner=//p' "$f" | head -1)
   [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]] || continue   # malformed: removed below with the TUI's tags

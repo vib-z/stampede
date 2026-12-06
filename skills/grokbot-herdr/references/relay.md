@@ -34,7 +34,9 @@ The watchdog removes malformed owner tags and the tags of workspaces gone a day.
 ## A Rex job
 
 - Its key, `rex-<12 hex>`, stands in for the workspace id, and `new` tags it with your slug. Its questions, gates, posts and finish come as above (`source` `stampede`).
-- The Rex watcher, `herdr-event-rex` ([watchdogs.md](../../../remote/watchdogs.md#the-rex-watcher)), posts each pane's `blocked` and `dead` as `source` `rex`, with `agent`, `tab`, `previous_state`, `output_tail` and `pane` `block:...`; its `done` and `idle` stay home while the job is open.
+- The Rex watcher, `herdr-event-rex` ([watchdogs.md](../../../remote/watchdogs.md#the-rex-watcher)), posts each pane's `blocked` and `dead` as `source` `rex`, with `agent`, `tab`, `previous_state`, `output_tail`, `pane` `block:...` and `event_id`; its `done` and `idle` stay home while the job is open.
+- Each `event_id` is one episode: a second dialog in the same pane is a new event. The alerts come only to you, the bot recorded at `new`, even if the tag changes; with no route for you they wait on the machine in `~/.herdr-events/dead/`.
+- The plan's yes is `stampede approve <job dir> --by "owner in <bot> chat"`, over plain ssh after the owner said yes to the plan the lead posted; it refuses inside Rex, and for a plan changed since the post.
 - With no watcher (`stampede doctor --rex` says so), you hear only the `stampede` events.
 - Read a pane once with `rex --autostart=false capture -s <session> -b <block> --trim` (both in `<job dir>/rex.json`), or the event's `output_tail`; never type into one. Answer with `stampede tell <job dir> lead "<their words>"`.
 

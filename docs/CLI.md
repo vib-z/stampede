@@ -43,7 +43,7 @@ Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=fa
 
 | command | flags | prints |
 |---|---|---|
-| `approve <job> --by <who>` | | records the plan's fingerprint, then tells the lead (the `tell` line); in a `--front-door` job only a plan the lead posted and `wait` handed on |
+| `approve <job> --by <who>` | | records the plan's fingerprint, then tells the lead (the `tell` line); in a `--front-door` job only a plan the lead posted and `wait` handed on, and in a bot's job only a plan the lead posted; in either, refused inside Herdr or Rex |
 | `approve-gate <job> <gate> --sha <commit> --by <who> --digest <d>` | run the `approve` line a gate event carries, as given | `APPROVED <gate> at <sha>`; refused for a local job's gate (`belongs to a job started locally: the owner answers on the phone`), checked first, then inside Herdr, Herdr Core or Rex |
 | `gate-ok <job> <gate> --sha <commit>` | | `APPROVED <gate> by <who> at <time>: <action> at <sha>`, only for the owner's recorded yes at that commit |
 | `cancel <job> <id>` | | `CANCELLED <id>`, or `CANCELLED <id> (its waiter had already gone)`; `finish` prints a `CANCELLED` line only for a question still waiting |
@@ -54,7 +54,7 @@ Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=fa
 
 | command | flags | prints |
 |---|---|---|
-| `finish <job> <summary>` | | `FINISHED <job>`, after one `done` event (sent once); `NOT CANCELLED <id>: ...` for a question it could not stop; first `gates off: <names>` when the job had gates off, which the done event carries as `gates_off`; with `finish.auto_close` on, `AUTO-CLOSE <ws>: ...` before it, and the done event carries `auto_close` `pending`. On a Rex job it also prints `the Rex session <label> stays open for reading: rex kill <session> closes it` |
+| `finish <job> <summary>` | | `FINISHED <job>`, after one `done` event (sent once); `NOT CANCELLED <id>: ...` for a question it could not stop; first `gates off: <names>` when the job had gates off, which the done event carries as `gates_off`; with `finish.auto_close` on, `AUTO-CLOSE <ws>: ...` before it, and the done event carries `auto_close` `pending`. On a Rex job it also prints `the Rex session <label> stays open for reading: rex kill <session> closes it`, and a job started locally sends no event |
 | `snapshot <job>` (a Core job) | | the record's path, or `FAILED snapshot (<why>)` |
 | `reopen <job>` (a Core job) | `--fresh`, `--prompt`, `--rerun-programs` | per agent: `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `NOT TOLD` or `FAILED`. On policy refusal, one `REFUSED` line, exit 2, and nothing starts |
 | `close <job> [<agent>]` (a Core job) | | `CLOSED <agent> (<address>)` per agent, deepest first; no agent closes the whole job; `SKIPPED <name> (<address>): ...` for a terminal of another job under it, its branch and the terminals above it, then exit 1 |
@@ -130,4 +130,4 @@ A Core job's commands, one by one (what each does: [CORE-NATIVE.md](CORE-NATIVE.
 
 On a Rex job, `next`, `tree`, `snapshot`, `reopen` and `close` exit 2 (`<command> is for a native job (new --core); <job> is a rex job`), and `_reopen` with `reopen is not built for Rex jobs yet: start each agent again with stampede start`. On a Rex job started locally (no `--front-door`, no bot), `ask` and `ask --gate` exit 2 with `a Rex job started locally has no phone yet: ...`, and nothing is asked ([REX.md](REX.md#questions-and-gates)). `new --rex --front-door` with `HERDR_EVENTS_OWNER` set exits 2: `this job is the bot <bot>'s (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door`.
 
-Two hidden commands serve the Rex watcher ([REX.md](REX.md#status-heard-from-rex)). `_rex-watch` is `herdr-event-rex`: it runs until stopped, and exits 0 at once with `herdr-event-rex is already running` when another holds its lock. `_rex-event` reads one event as JSON on stdin from `rex-watch.lua`, prints what it did (`TURN <agent> (heard from Rex: ...)`, `GONE <agent> (...)`, `DELIVER <lead>` when the lead's hook left lines unread, `RELAY <state> <agent>`), and exits 0, also for a pane that is not a job's.
+Two hidden commands serve the Rex watcher ([REX.md](REX.md#status-heard-from-rex)). `_rex-watch` is `herdr-event-rex`: it runs until stopped, and exits 0 at once with `herdr-event-rex is already running` when another holds its lock. `_rex-event` reads one event as JSON on stdin from `rex-watch.lua` (`status`, `notice`, `exited`, `closed` or `attach`), prints what it did (`TURN <agent> (heard from Rex: ...)`, `GONE <agent> (...)`, `DELIVER <lead>` when the lead's hook left lines unread, `RELAY <state> <agent>: <what herdr-event-post did>`), and exits 0, also for a pane that is not a job's.
