@@ -31,6 +31,13 @@ The watchdog removes malformed owner tags and the tags of workspaces gone a day.
 - Read that terminal once with `hc read <address>`, a helper too (`stampede tree <job dir>` lists them); never type into one. Answer with `stampede tell <job dir> lead "<their words>"`.
 - A `--core --relay` job has a follower that also posts `done`, `idle` and `relay_down`.
 
+## A Rex job
+
+- Its key, `rex-<12 hex>`, stands in for the workspace id, and `new` tags it with your slug. Its questions, gates, posts and finish come as above (`source` `stampede`).
+- The Rex watcher, `herdr-event-rex` ([watchdogs.md](../../../remote/watchdogs.md#the-rex-watcher)), posts each pane's `blocked` and `dead` as `source` `rex`, with `agent`, `tab`, `previous_state`, `output_tail` and `pane` `block:...`; its `done` and `idle` stay home while the job is open.
+- With no watcher (`stampede doctor --rex` says so), you hear only the `stampede` events.
+- Read a pane once with `rex --autostart=false capture -s <session> -b <block> --trim` (both in `<job dir>/rex.json`), or the event's `output_tail`; never type into one. Answer with `stampede tell <job dir> lead "<their words>"`.
+
 ## The scripts on the machine
 
 - The relay scripts live in `scripts/` here; `install.sh` links them into `~/.local/bin`. When you copy one by hand, back up the live copy first: `cp -p ~/.local/bin/<script> ~/.local/bin/<script>.bak-<date>`.

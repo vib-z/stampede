@@ -409,7 +409,7 @@ def finish(job, summary):
             post_event(job, owner, fields)
         elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
             outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
-        elif job_.backend(job) != 'rex':  # no relay on Rex yet
+        else:
             post_local(job, fields)
         stamp.write_text(summary + '\n')
     for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
@@ -669,10 +669,16 @@ def require_approval(job):
 
 def caller_ids(job):
     """Where a job's event comes from: on the TUI, the caller's Herdr workspace and pane; on Core, the job's key and its
-    lead's terminal, never the caller's environment (a TUI pane may run a Core job's command)."""
+    lead's terminal; on Rex, the job's key, its session and its lead's pane. Never the caller's environment on Core or
+    Rex (a TUI pane may run such a job's command)."""
     from . import native as native_
     if job_.backend(job) == 'native':
         return native_.caller_ids(job)
+    if job_.backend(job) == 'rex':
+        data = rex_.load(job)
+        lead = data['agents'].get(job_.roster(job)[1], {}).get('block')
+        return {'workspace': rex_.key(job), **({'session': data['session']} if data['session'] else {}),
+                **({'lead_pane': lead} if lead else {})}
     if job_.backend(job) != 'core':
         return {key: os.environ[name] for key, name in (('workspace', 'HERDR_WORKSPACE_ID'), ('lead_pane', 'HERDR_PANE_ID'))
                 if os.environ.get(name)}

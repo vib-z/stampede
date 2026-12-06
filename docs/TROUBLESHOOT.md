@@ -126,6 +126,10 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `<command> is for a native job (new --core); <job> is a rex job`, or `reopen is not built for Rex jobs yet: ...` | not built for Rex: start a lost agent again with `stampede start` under a new name |
 | `stampede start: <agent> has a Rex pane already (block:...): tell it; ...` (exit 2) | that name's pane is still there, even when its CLI waits at a dialog or has ended. Tell it, close that pane in Rex, or start the agent under a new name |
 | the job's Rex session is still open after `finish` | `finish` leaves it for reading. Close it in the Rex app, or with the `rex kill <session>` line `finish` printed |
+| `warn Rex watcher not installed: ...` or `PROBLEM Rex watcher not running: ...` from `doctor --rex` | load its launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); a job runs without it, but a bot hears none of its panes |
+| `PROBLEM Rex watcher <label> loaded, but its heartbeat is ...` | it ends at once, often because `rex` is not on its `PATH`: set `REX` in `~/.config/stampede/config`, run the `launchctl kickstart` line the doctor printed, and read `~/Library/Logs/herdr-event-rex.log` |
+| a bot heard nothing from a Rex job's pane that is stuck | the watcher posts only `blocked` and `dead`, for an open job; check `stampede doctor --rex`, then the `rex` lines in the relay log (`job-skip` is a plain turn end, kept home on purpose) |
+| `stampede new: this job is the bot <bot>'s (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door` (exit 2) | a bot's job takes no front door: drop `--front-door`, or unset `HERDR_EVENTS_OWNER` for a job of your own |
 
 ## The relay and bots
 

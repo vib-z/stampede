@@ -9,7 +9,7 @@
 # it is [export ]NAME=value, the value bare, '...' or "...", with $HOME, ${HOME} and a leading ~/ the only expansions,
 # then an optional " # comment"; only a space and a tab separate, and a final CR is dropped. Any other line, or one
 # holding another control byte, is skipped; herdr_settings_skipped lists its number for herdr-doctor. A setting
-# (FLEET_*, HERDR, HERDR_*, HC, HC_*, STAMPEDE_*) is exported unless the environment holds it, even empty; the names
+# (FLEET_*, HERDR, HERDR_*, HC, HC_*, STAMPEDE_*, REX) is exported unless the environment holds it, even empty; the names
 # Herdr, Herdr Core and stampede set per pane, terminal or job never are. A file that is not regular, over 4 KB or
 # over 100 lines, or holding a NUL byte, is skipped whole, and herdr_settings_unread says why. Nothing here prints.
 herdr_settings_skipped=""; herdr_settings_unread=""

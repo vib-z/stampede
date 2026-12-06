@@ -48,9 +48,9 @@ HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line befo
 
 def wakes(job):
     """True when a deliverer serves this job's lead: a Codex lead (it has no file hook), and a Claude lead on the Herdr
-    TUI, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on 24 Nov 2026)."""
+    TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on 24 Nov 2026)."""
     kind = job_.lead_kind(job)
-    return kind == 'codex' or (kind == 'claude' and job_.backend(job) == 'tui')
+    return kind == 'codex' or (kind == 'claude' and job_.backend(job) in ('tui', 'rex'))
 
 
 def wake_lead(job):
@@ -79,6 +79,8 @@ def deliver(job):
     if job_.backend(job) == 'core':
         hcapi_.target(job)
         return relay_.deliver_core(job, lead)
+    if job_.backend(job) == 'rex':
+        return deliver_rex(job, lead)
     if kind == 'claude':  # only a live Claude agent in the lead's name: anything else is not this deliverer's to type into
         try:
             if herdrapi_.herdr('agent', 'get', lead, timeout=DELIVER_CALL).get('agent', {}).get('agent') != 'claude':
@@ -110,6 +112,26 @@ def deliver(job):
                 time.sleep(DELIVER_EVERY)
         if not unread(job, lead):
             return 0
+
+
+def deliver_rex(job, lead):
+    """A Claude lead on Rex, HOOK_GRACE seconds after a line or once the watcher heard it end a turn: when its file hook
+    still has not taken a line, one more line in inbox.log, UNREAD, which changes the file again so the hook fires and
+    takes every line since its read offset. Nothing is typed: the lead is its session's focused pane, where herdr-send's
+    rules type nothing, and a yes typed there stays the owner's."""
+    time.sleep(HOOK_GRACE)  # the hook usually takes the line within a second; the deliverer is for one it missed
+    with (job / 'hooks' / '.deliver.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        found = unread(job, lead)
+        if found:  # straight into the file, never through notify_lead, which would start another deliverer
+            n = sum(len(lines) for _, lines, _ in found)
+            base_.append(job / 'inbox.log', f'UNREAD {lead}: your file hook did not take {n} line(s) of '
+                                            + ' and '.join(path.name for path, _, _ in found) + '; they come with this one')
+            print(f'{datetime.now():%Y-%m-%d %H:%M} UNREAD {lead} {n}')
+    return 0
 
 
 def gave_up(job, lead):

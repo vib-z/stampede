@@ -16,10 +16,10 @@ sys.path.insert(0, str(ROOT / 'tests'))
 # name: its front-door row in docs/GUIDE.md (None: not a front door there yet), where it runs (inside Herdr, outside it, over ssh,
 # or in a Rex pane),
 # the backends it can start. A bot also names its slug (its route, and the owner of its jobs) and how it makes a TUI job
-# its own: the workspace's owner tag (grokbot-herdr, Step 3) or HERDR_EVENTS_OWNER at new. On Core there is no workspace
-# to tag, so every bot sets HERDR_EVENTS_OWNER there. The backends: tui (the Herdr TUI), core (Herdr Core's relay path,
-# new --core --relay), native (a Core-native job, new --core: docs/CORE-NATIVE.md) and rex (Rex, new --rex: docs/REX.md),
-# which takes no bot yet: a bot's new --rex is refused (tests/test_rex.py).
+# its own: the workspace's owner tag (grokbot-herdr, Step 3) or HERDR_EVENTS_OWNER at new. On Core and Rex there is no
+# workspace to tag, so every bot sets HERDR_EVENTS_OWNER there. The backends: tui (the Herdr TUI), core (Herdr Core's
+# relay path, new --core --relay), native (a Core-native job, new --core: docs/CORE-NATIVE.md) and rex (Rex, new --rex:
+# docs/REX.md).
 CLIENTS = {
     'herdr-chat': {'door': 'a chat in Herdr', 'where': 'inside', 'backends': ('tui', 'core', 'native')},
     'rex-chat': {'door': 'a chat in Rex', 'where': 'rex', 'backends': ('rex',)},
@@ -27,8 +27,9 @@ CLIENTS = {
     'codex': {'door': 'Codex desktop or the ChatGPT app', 'where': 'outside', 'backends': ('tui', 'core', 'native', 'rex')},
     'cursor': {'door': 'Cursor', 'where': 'outside', 'backends': ('tui', 'core', 'native')},
     'hermes': {'door': None, 'where': 'outside', 'backends': ('tui', 'core', 'native')},
-    'grokbot': {'door': 'Grok Bot', 'where': 'ssh', 'backends': ('tui', 'core', 'native'), 'bot': 'grokbot', 'owner_from': 'tag'},
-    'other-bot': {'door': 'any other bot', 'where': 'ssh', 'backends': ('tui', 'core', 'native'), 'bot': 'other-bot', 'owner_from': 'env'},
+    'grokbot': {'door': 'Grok Bot', 'where': 'ssh', 'backends': ('tui', 'core', 'native', 'rex'), 'bot': 'grokbot', 'owner_from': 'tag'},
+    'other-bot': {'door': 'any other bot', 'where': 'ssh', 'backends': ('tui', 'core', 'native', 'rex'), 'bot': 'other-bot',
+                  'owner_from': 'env'},
     'remote-computer': {'door': 'a whole remote computer', 'where': 'inside', 'backends': ('tui', 'core', 'native')},
 }
 # the one worker registry: what start takes on each backend. A Core relay job runs claude and codex in Core terminals and
@@ -343,7 +344,7 @@ class Outcomes(unittest.TestCase):
 
     def test_o4_question(self):
         def check(job):
-            if job.on_rex:  # finding F19: a local Rex job has no phone, so the lead asks in its own pane
+            if job.on_rex and not job.bot:  # finding F19: a local Rex job has no phone, so the lead asks in its own pane
                 self.refused(job, 'ask', NO_PHONE, 'ask the owner with your own question card, or start the job with --front-door')
                 self.assertEqual((job.asked(), job.moshi()), ('', ''), 'no card went anywhere')
                 self.ok(job, 'post', 'POSTED 001 to the outbox only')
@@ -377,7 +378,7 @@ class Outcomes(unittest.TestCase):
 
     def test_o5_gate(self):
         def check(job):
-            if job.on_rex:  # finding F19: no phone, so a merge gate is refused before it is made, and stays the owner's
+            if job.on_rex and not job.bot:  # finding F19: no phone, so a merge gate is refused before it is made, and stays the owner's
                 self.refused(job, 'gate', NO_PHONE, 'a merge or a push to the default branch takes a recorded yes')
                 self.assertEqual(list((job.job / 'gates').glob('*.json')), [], 'no gate made')
                 brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
@@ -396,7 +397,8 @@ class Outcomes(unittest.TestCase):
                     self.ok(job, step, 'SUBMITTED' if job.backend == 'native' else 'DELIVERED')
             else:
                 self.assertNotIn(notice, brief)
-            refused = ['approve other commit', 'approve inside Herdr', 'approve in a Core terminal'] + ([] if job.bot else ['approve'])
+            refused = ['approve other commit', 'approve inside Herdr', 'approve in a Core terminal'] \
+                + (['approve inside Rex'] if job.on_rex else []) + ([] if job.bot else ['approve'])
             self.assertEqual(list(job.closed), ['the ask'] + typed + refused)
             for after, (code, recorded) in job.closed.items():  # no yes yet: the gate stays shut
                 self.assertEqual((code, recorded), (2, False), f'the gate opened after {after}')
@@ -404,6 +406,8 @@ class Outcomes(unittest.TestCase):
             local = 'belongs to a job started locally'  # what is wrong with the gate is said first
             self.refused(job, 'approve inside Herdr', SAY_SO if job.bot else local)
             self.refused(job, 'approve in a Core terminal', SAY_SO if job.bot else local)
+            if job.on_rex:
+                self.refused(job, 'approve inside Rex', 'approve-gate runs only outside Rex and Herdr', SAY_SO)
             self.refused(job, 'approve other commit')
             self.refused(job, 'gate-ok other commit', 'a push after the yes withdraws it')
             if job.bot:
@@ -463,13 +467,11 @@ class Outcomes(unittest.TestCase):
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')
                 self.assertEqual((done[0]['route'], done[0]['payload']['summary']), (job.bot, SUMMARY))
-            elif job.on_rex:  # no relay on Rex: finish says how to close the session
-                self.assertEqual(done, [])
-                self.assertNotIn('state=done', job.relay_log())
-                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: rex kill session:', self.step(job, 'finish')[1])
             else:  # the ordinary relay: no route of the client's own, so the event is logged once
                 self.assertEqual(done, [])
                 self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 1)
+            if job.on_rex:  # finish closes nothing: it says how to close the session
+                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: rex kill session:', self.step(job, 'finish')[1])
         self.outcome('O7', check)
 
     def test_o8_reopen_safe(self):
@@ -513,6 +515,8 @@ class Outcomes(unittest.TestCase):
             if not job.bot:
                 self.skipTest('a local client is woken by its own pane or card; O9 is for a bot')
             self.ok(job, 'turn end')
+            if job.on_rex:  # the Rex watcher's done, and the owner's Claude hook in the lead's pane
+                self.ok(job, 'hook turn end')
             self.assertEqual(job.queue_after_turn_end, job.queue_before, 'a plain turn end of an open job never wakes the bot')
             self.assertIn('job-skip', job.relay_log())
             asked = [q['payload'] for q in job.queued() if q['payload'].get('source') == 'stampede']
@@ -600,7 +604,7 @@ class Outcomes(unittest.TestCase):
         asks in its own pane, and a merge or a push to the default branch, which take only a recorded yes, never open. On
         the Herdr TUI the same job's questions and gates reach the phone. Fixed when a local Rex job's do."""
         for job in self.jobs:
-            if job.on_rex:
+            if job.on_rex and not job.bot:
                 self.assertEqual((self.step(job, 'ask')[0], self.step(job, 'gate')[0]), (0, 0), f'{job.client}/rex')
 
     @unittest.expectedFailure

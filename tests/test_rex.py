@@ -1,13 +1,14 @@
 """The Rex backend (docs/REX.md, the spec in docs/superpowers/specs/2026-12-02-rex-backend-design.md): every rex call goes
 to tests/fake_rex.py; nothing here starts a program or touches a real Rex."""
-import argparse, contextlib, io, json, os, subprocess, sys, time, unittest
+import argparse, contextlib, fcntl, io, json, os, subprocess, sys, time, unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, ROOT, SHA, git  # noqa: E402
 from quiet import setUpModule, tearDownModule  # noqa: E402,F401
-from stampede import cli as cli_, gates as gates_, herdrapi as herdrapi_, job as job_, rex as rex_, settings as settings_  # noqa: E402
+from test_core_relay import Shell  # noqa: E402
+from stampede import cli as cli_, gates as gates_, herdrapi as herdrapi_, job as job_, rex as rex_, settings as settings_, tui as tui_  # noqa: E402
 
 FAKE_REX = ROOT / 'tests/fake_rex.py'
 CODEX_EMPTY = '› Ask Codex to do anything\n\n  ? for shortcuts'
@@ -30,6 +31,8 @@ class RexCase(CoreCase):
             patch = mock.patch.object(rex_, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        self.kicked = mock.patch.object(tui_, 'deliver_soon').start()  # a deliverer runs detached: tests play it themselves
+        self.addCleanup(mock.patch.stopall)
 
     def rex_state(self):
         path = self.rexdir / 'state.json'
@@ -251,7 +254,20 @@ class New(JobCase):
                      'which a Rex job started locally cannot get'):
             self.assertIn(text, brief)
         self.assertNotIn('herdr ', brief.replace('herdr fleet', '').replace('herdr-fleet', ''))
-        self.assertNotIn('types any line they miss', brief, 'no deliverer on Rex')
+        self.assertIn('when they miss a line fleet-job writes an UNREAD line to', brief, 'nothing is typed into the lead')
+
+    def test_a_bots_job_is_tagged_with_its_owner_and_routes_questions_and_gates_to_it(self):
+        job = self.made(HERDR_EVENTS_OWNER='grokbot')
+        self.assertTrue(job.name.endswith('-grokbot-demo'), job)
+        self.assertEqual((job / 'owner').read_text(), 'grokbot\n')
+        self.assertEqual((job_.events_dir() / 'owners' / rex_.key(job)).read_text(), 'owner=grokbot\n', 'routes its events')
+        brief = (job / 'briefs/lead-demo.md').read_text()
+        for text in ('it goes back to grokbot, which asks the owner in chat', 'Reach the owner with: fleet-job post',
+                     'Ask the owner with: fleet-job ask', 'or after fleet-job gate-ok'):
+            self.assertIn(text, brief)
+        self.assertNotIn('has no phone', brief)
+        argv = self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]['argv']
+        self.assertIn('HERDR_EVENTS_OWNER=grokbot', argv[:argv.index(str(self.bin / 'claude'))], "its agents' hooks are the bot's")
 
     def test_only_when_asked_and_never_beside_another_backends_flag(self):
         a = argparse.Namespace(rex=False, core=False, relay=False, pane=None, workspace=None, app_space=False, space=None,
@@ -270,13 +286,16 @@ class New(JobCase):
             self.assertIn(f'--rex runs the job on Rex, and {flag[0]} is for another backend', err)
         self.assertIsNone(self.job_of())
 
-    def test_a_codex_lead_a_bots_job_and_a_rex_that_is_not_running_are_refused_before_anything_is_made(self):
+    def test_a_codex_lead_a_bots_front_door_and_a_rex_that_is_not_running_are_refused_before_anything_is_made(self):
         code, out, err = self.new('--lead', 'codex')
         self.assertEqual(code, 2)
         self.assertIn('a Rex job runs a Claude lead', err)
-        code, out, err = self.new(HERDR_EVENTS_OWNER='grokbot')
+        code, out, err = self.new('--front-door', HERDR_EVENTS_OWNER='grokbot')
         self.assertEqual(code, 2)
-        self.assertIn("a bot's job is not built for Rex", err)
+        self.assertIn("this job is the bot grokbot's (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door", err)
+        code, out, err = self.new(HERDR_EVENTS_OWNER='Not A Slug')
+        self.assertEqual(code, 2)
+        self.assertIn('HERDR_EVENTS_OWNER holds no bot slug', err)
         self.rex_shape(server=False)
         code, out, err = self.new()
         self.assertEqual(code, 1)
@@ -452,15 +471,19 @@ class Owner(JobCase):
         code, out, err = self.cli('wait', job, '--timeout', '1')
         self.assertIn('LEAD_GONE lead-demo: its Rex pane is gone or its CLI ended', out)
 
-    def test_finish_sends_no_relay_event_and_says_how_to_close_the_session(self):
-        job = self.made()
-        session = rex_.load(job)['session']
-        code, out, err = self.cli('finish', job, 'hello written')
-        self.assertEqual(code, 0, err)
-        self.assertIn(f'the Rex session stampede-demo stays open for reading: rex kill {session} closes it', out)
-        self.assertIn(f'FINISHED {job}', out)
-        self.assertFalse((self.root / 'queue').exists(), 'no relay event')
-        self.assertEqual(self.rex_calls('kill'), [], 'finish closes nothing')
+    def test_finish_relays_one_done_and_says_how_to_close_the_session(self):
+        for owner in ('', 'alpha'):
+            job = self.made(name='demo' + owner, **({'HERDR_EVENTS_OWNER': owner} if owner else {}))
+            session = rex_.load(job)['session']
+            code, out, err = self.cli('finish', job, 'hello written')
+            self.assertEqual(code, 0, err)
+            self.assertIn(f'the Rex session stampede-demo{owner} stays open for reading: rex kill {session} closes it', out)
+            self.assertIn(f'FINISHED {job}', out)
+            self.assertEqual(self.rex_calls('kill'), [], 'finish closes nothing')
+        (done,) = queued(self.root)  # the local job had no default route: logged only
+        self.assertEqual({k: done[k] for k in ('source', 'state', 'summary', 'owner', 'route', 'workspace', 'session', 'lead_pane')},
+                         {'source': 'stampede', 'state': 'done', 'summary': 'hello written', 'owner': 'alpha', 'route': 'alpha',
+                          'workspace': rex_.key(job), 'session': session, 'lead_pane': self.agent_block(job, 'lead-demoalpha')})
 
     def test_the_push_hook_stops_a_rex_jobs_agent_until_finish(self):
         job = self.made()
@@ -481,6 +504,264 @@ class Owner(JobCase):
             code, out, err = self.cli(*argv)
             self.assertEqual(code, 2, argv)
             self.assertIn('is a rex job', err)
+
+
+
+def queued(root):
+    """Every event queued for a bot, oldest first: its payload."""
+    folder = root / 'queue' / 'queue'
+    return [json.loads(f.read_text())['payload'] for f in sorted(folder.glob('*.json'))] if folder.is_dir() else []
+
+
+class Heard(JobCase):
+    """What the watcher hears (rex-watch.lua hands each event to fleet-job _rex-event): spec, Status heard from Rex."""
+
+    def setUp(self):
+        super().setUp()
+        self.made_job = self.made(HERDR_EVENTS_OWNER='alpha')
+        code, out, err = self.cli('start', self.made_job, 'build-x', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-x'))
+        self.assertEqual(code, 0, out + err)
+        self.session, self.worker = rex_.load(self.made_job)['session'], self.agent_block(self.made_job, 'build-x')
+        self.lead = self.agent_block(self.made_job, 'lead-demo')
+        self.block(self.worker, screen='line one\nthe last line')
+
+    def hear(self, block=None, session=None, **event):
+        """One event, as rex-watch.lua hands it: at a time whose hook wait is already over."""
+        event = {'session': session or self.session, 'block': block or self.worker, 'at': time.time() - rex_.HOOK_WAIT, **event}
+        with mock.patch.object(sys, 'stdin', io.StringIO(json.dumps(event))):
+            return self.cli('_rex-event')
+
+    def inbox(self):
+        path = self.made_job / 'inbox.log'
+        return path.read_text().splitlines() if path.is_file() else []
+
+    def test_a_turn_end_the_hook_missed_wakes_the_lead_once_and_one_it_wrote_is_left_alone(self):
+        self.hear(event='status', state='working')
+        self.assertEqual(self.hear(event='status', state='done')[:2], (0, 'TURN build-x (heard from Rex: done)\nRELAY done build-x\n'))
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: done)'])
+        self.hear(event='status', state='working')
+        rex_.job_.base_.append(self.made_job / 'inbox.log', 'TURN build-x the hook wrote this')
+        self.hear(event='status', state='idle')
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: done)', 'TURN build-x the hook wrote this'])
+        self.hear(event='status', state='working')
+        (self.made_job / 'hooks').mkdir(exist_ok=True)
+        (self.made_job / 'hooks/reported-build-x.json').write_text('{}\n')  # a Stop hook with no new report says nothing
+        self.hear(event='status', state='done')
+        self.assertEqual(len(self.inbox()), 2)
+        self.hear(event='status', state='idle')  # idle after done is no turn end
+        self.assertEqual(len(self.inbox()), 2)
+
+    def test_an_end_the_hook_missed_is_gone_once_and_the_pane_is_then_left_alone(self):
+        self.hear(event='exited', exit_code=-1)
+        self.hear(event='closed')
+        self.hear(event='status', state='done')
+        self.assertEqual(self.inbox(), ['GONE build-x (heard from Rex: exited exit -)'])
+        code, out, err = self.cli('start', self.made_job, 'review-x', '--kind', 'codex', '--brief', self.brief(self.made_job, 'review-x'))
+        self.assertEqual(code, 0, out + err)
+        rex_.job_.base_.append(self.made_job / 'inbox.log', 'GONE review-x exited')
+        self.hear(block=self.agent_block(self.made_job, 'review-x'), event='closed')
+        self.assertEqual(self.inbox()[-1], 'GONE review-x exited', 'its hook said it')
+
+    def test_only_a_pane_stampede_opened_in_an_open_jobs_own_session_counts(self):
+        other = json.loads(self.fake('new', 'other', '-c', str(self.repo), '--json', '--', 'sh').stdout)
+        for event in ({'session': other['session_id'], 'block': other['initial_windows'][0]['block_ids'][0]},
+                      {'block': 'block:00000000-0000-7000-8000-000000000000'},  # a pane the owner opened in the job's session
+                      {'session': other['session_id']}):  # the job's pane named with another session
+            self.assertEqual(self.hear(event='status', state='done', **event)[:2], (0, ''))
+        self.assertEqual((self.inbox(), queued(self.root)), ([], []))
+        self.assertEqual(self.cli('finish', self.made_job, 'done')[0], 0)
+        self.assertEqual(self.hear(event='exited', exit_code=1)[:2], (0, ''), 'a finished job is no longer heard')
+        self.assertEqual(self.inbox(), [])
+
+    def test_the_bot_hears_blocked_and_dead_and_a_plain_turn_end_stays_on_the_machine(self):
+        self.hear(event='status', state='working', app='codex')
+        self.hear(event='status', state='done', app='codex')
+        self.hear(event='status', state='blocked', kind='permission', app='codex')
+        self.hear(event='exited', exit_code=1)
+        events = queued(self.root)
+        self.assertEqual([e['state'] for e in events], ['blocked', 'dead'], 'done stays on the machine while the job is open')
+        blocked = events[0]
+        self.assertEqual({k: blocked[k] for k in ('source', 'previous_state', 'pane', 'session', 'workspace', 'workspace_label',
+                                                   'tab', 'agent', 'app', 'kind', 'job', 'owner', 'route', 'output_tail')},
+                         {'source': 'rex', 'previous_state': 'done', 'pane': self.worker, 'session': self.session,
+                          'workspace': rex_.key(self.made_job), 'workspace_label': 'stampede-demo', 'tab': 'main', 'agent': 'build-x',
+                          'app': 'codex', 'kind': 'permission', 'job': str(self.made_job), 'owner': 'alpha', 'route': 'alpha',
+                          'output_tail': 'line one\nthe last line'})
+        self.assertEqual(events[1]['previous_state'], 'blocked')
+        self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'it never types')
+        self.assertTrue(all(self.session in c for c in self.rex_calls() if c[0] not in ('new', 'ls')), 'every call names the session')
+
+    def test_an_agent_that_exits_0_by_itself_is_not_dead(self):
+        self.hear(event='status', state='working')
+        self.hear(event='exited', exit_code=0)
+        self.assertEqual(queued(self.root), [])
+
+    def test_the_leads_turn_end_starts_a_deliverer_only_for_lines_its_hook_did_not_take(self):
+        self.hear(block=self.lead, event='status', state='working')
+        self.hear(block=self.lead, event='status', state='done')
+        self.kicked.assert_not_called()
+        self.assertEqual(self.inbox(), [], 'no TURN line for the lead itself')
+        rex_.job_.base_.append(self.made_job / 'inbox.log', 'REPORT reports/build-x.md')
+        self.hear(block=self.lead, event='status', state='working')
+        self.hear(block=self.lead, event='status', state='idle')
+        self.kicked.assert_called_once_with(self.made_job)
+        self.assertTrue(rex_.lead_alive(self.made_job))
+        self.hear(block=self.lead, event='exited', exit_code=0)
+        self.assertFalse(rex_.lead_alive(self.made_job), 'Rex keeps its last status after an exit: the watcher heard it end')
+        self.assertNotIn('GONE lead-demo', '\n'.join(self.inbox()))
+
+
+class DeliverRex(JobCase):
+    """The backstop for a Claude lead's file hook on Rex: an UNREAD line that changes the file again; nothing is typed."""
+
+    def setUp(self):
+        super().setUp()
+        mock.patch.object(tui_, 'HOOK_GRACE', 0).start()
+        self.made_job = self.made()
+        rex_.job_.base_.append(self.made_job / 'inbox.log', 'TURN build-x')
+        self.assertEqual(self.cli('tell', self.made_job, 'lead', 'yes, merge it')[0], 0)
+
+    def test_lines_the_hook_missed_get_one_unread_line_and_nothing_is_typed(self):
+        self.assertEqual(tui_.deliver(self.made_job), 0)
+        self.assertEqual((self.made_job / 'inbox.log').read_text().splitlines()[-1],
+                         'UNREAD lead-demo: your file hook did not take 2 line(s) of lead-demo.md and inbox.log; they come with this one')
+        self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing typed into the lead')
+        self.assertEqual(self.kicked.call_count, 1, 'only by tell: the UNREAD line starts no deliverer')
+
+    def test_lines_the_hook_took_get_nothing(self):
+        for path, lines, end in tui_.unread(self.made_job, 'lead-demo'):
+            tui_.mark_read(self.made_job, 'lead-demo', path.resolve(), end, lines)
+        self.assertEqual(tui_.deliver(self.made_job), 0)
+        self.assertEqual((self.made_job / 'inbox.log').read_text().splitlines(), ['TURN build-x'])
+
+
+class Watch(JobCase):
+    def test_a_missing_rex_cli_is_one_line_and_exit_1(self):
+        self.made()
+        with mock.patch.dict(os.environ, {'REX': str(self.root / 'no-rex'), 'HERDR_EVENTS_HOME': str(self.root / 'events-home')}), \
+                contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rex_.watch(), 1)
+        self.assertEqual(said.getvalue(), f'herdr-event-rex: cannot run {self.root / "no-rex"} (No such file or directory): set REX in '
+                                          '~/.config/stampede/config to the Rex CLI\n')
+
+    def test_one_rex_do_per_open_job_naming_its_session_until_finish_and_a_heartbeat(self):
+        job = self.made()
+        stub = self.root / 'stub-rex'
+        stub.write_text('#!/bin/bash\nprintf "%s|%s\\n" "$*" "$STAMPEDE_REX_HANDLER" >> "$0.calls"\nexec sleep 60\n')
+        stub.chmod(0o755)
+        calls, home, looks, sleep = Path(str(stub) + '.calls'), self.root / 'events-home', [], time.sleep
+
+        def until(check):
+            for _ in range(200):
+                if check():
+                    return
+                sleep(0.05)
+
+        def look(seconds):  # the watcher's pause between looks: finish the job after the first, stop it after the second
+            if seconds != rex_.WATCH_EVERY:
+                return sleep(seconds)
+            looks.append(seconds)
+            if len(looks) == 1:
+                until(calls.is_file)
+                (job_.events_dir() / 'jobs' / rex_.key(job)).unlink()
+            else:
+                raise KeyboardInterrupt
+        with mock.patch.dict(os.environ, {'REX': str(stub), 'HERDR_EVENTS_HOME': str(home)}), \
+                mock.patch.object(rex_.time, 'sleep', look), self.assertRaises(KeyboardInterrupt), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            rex_.watch()
+        session = rex_.load(job)['session']
+        self.assertEqual(calls.read_text().splitlines(), [f'--autostart=false do -s {session} {rex_.WATCH}|{rex_.base_.SCRIPTS / "fleet-job"}'])
+        self.assertEqual([line.split(' ', 1)[1] for line in said.getvalue().splitlines()],
+                         [f'watching {session} for {job}', f'stopped watching {session}: its job is finished'])
+        beat = (home / 'rex/heartbeat').read_text().split()
+        self.assertEqual(beat[1], '0', 'its child stopped once the job was finished')
+        self.assertLess(time.time() - int(beat[0]), 60)
+        with (home / 'rex/watch.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            second = subprocess.run([str(ROOT / 'skills/herdr-fleet/scripts/fleet-job'), '_rex-watch'], capture_output=True,
+                                    text=True, timeout=30, env={**os.environ, 'HERDR_EVENTS_HOME': str(home)})
+        self.assertEqual((second.returncode, second.stdout.strip()), (0, 'herdr-event-rex is already running'))
+
+
+class RexRelayScripts(Shell):
+    """The relay's scripts take a Rex job's key, rex- and 12 hex, as they take a Core job's."""
+    KEY = 'rex-0123456789ab'
+
+    def setUp(self):
+        super().setUp()
+        (self.events / 'routes/alpha').write_text('URL=http://127.0.0.1:9/never\n')
+        self.fake('herdr', f'echo "$*" >> "{self.home}/herdr-calls"\ncase "$1 $2" in\n'
+                           '  "agent list") echo \'{"result":{"agents":[]}}\';;\n'
+                           '  "workspace list") echo \'{"result":{"workspaces":[{"workspace_id":"w1"}]}}\';;\nesac\n')
+
+    def post(self, *flags, **event):
+        return self.run_script('herdr-event-post', *flags, json.dumps(event), HERDR_EVENTS_ROUTES_DIR=str(self.events / 'routes'))
+
+    def queued(self):
+        return [json.loads(p.read_text()) for p in sorted((self.home / 'queue/queue').glob('*.json'))] \
+            if (self.home / 'queue/queue').is_dir() else []
+
+    def test_a_rex_key_routes_by_its_tag_and_its_plain_turn_ends_stay_home_while_the_job_is_open(self):
+        (self.events / 'owners' / self.KEY).write_text('owner=alpha\n')
+        self.post(source='rex', state='blocked', pane='block:1', workspace=self.KEY)
+        (self.events / 'jobs' / self.KEY).write_text('/jobs/demo\n')
+        for state in ('done', 'idle'):
+            self.post(source='rex', state=state, pane='block:2', workspace=self.KEY)
+        self.post(source='rex', state='dead', pane='block:2', workspace=self.KEY)
+        self.assertEqual([(q['route'], q['payload']['state'], q['payload']['owner']) for q in self.queued()],
+                         [('alpha', 'blocked', 'alpha'), ('alpha', 'dead', 'alpha')])
+        self.assertEqual(self.log().count('job-skip'), 2)
+
+    def test_the_agent_hooks_in_a_rex_pane_name_its_block_and_key_so_its_turn_ends_stay_home_while_the_job_is_open(self):
+        """The owner's Claude and Codex relay hooks in a Rex pane stampede started name the pane by REX_BLOCK and the job
+        by STAMPEDE_JOB_KEY, as in a Core terminal: a plain turn end of an open bot's job never wakes the bot."""
+        self.link('herdr-event-post')
+        (self.events / 'owners' / self.KEY).write_text('owner=alpha\n')
+        (self.events / 'jobs' / self.KEY).write_text('/jobs/demo\n')
+        pane = {'REX_BLOCK': 'block:01a2-77', 'STAMPEDE_JOB_KEY': self.KEY, 'HERDR_EVENTS_OWNER': 'alpha',
+                'HERDR_EVENTS_ROUTES_DIR': str(self.events / 'routes')}
+        stop = json.dumps({'hook_event_name': 'Stop', 'session_id': 's1', 'cwd': '/repo'})
+        self.run_script('herdr-event-claude-hook', stdin=stop, **pane)
+        self.run_script('herdr-event-codex-notify', json.dumps({'type': 'agent-turn-complete'}), **pane)
+        self.assertEqual(self.queued(), [], 'a plain turn end of an open job stays on the machine')
+        self.assertEqual(self.log().count('job-skip'), 2)
+        self.assertIn(f'claude pane=block:01a2-77 state=Stop workspace={self.KEY}', self.log())
+        failure = json.dumps({'hook_event_name': 'StopFailure', 'session_id': 's1', 'error': 'rate_limit'})
+        self.run_script('herdr-event-claude-hook', stdin=failure, **pane)
+        (event,) = self.queued()
+        self.assertEqual((event['route'], event['payload']['pane'], event['payload']['workspace']), ('alpha', 'block:01a2-77', self.KEY))
+        self.run_script('herdr-event-claude-hook', stdin=stop, REX_BLOCK='block:01a2-78')  # a Rex pane stampede did not start
+        self.assertIn('claude pane=s1 state=Stop', self.log())
+
+    def test_a_malformed_rex_key_is_refused_on_the_strict_route(self):
+        for bad in ('rex-0123', 'rex-0123456789AB', 'rex-0123456789abc'):
+            result = self.post('--strict', source='stampede', state='question', workspace=bad, owner='alpha', ask='x')
+            self.assertEqual(result.returncode, 6, bad)
+            self.assertIn('want a workspace id, hc-<12 hex> or rex-<12 hex>', result.stderr)
+        self.assertEqual(self.queued(), [])
+
+    def test_owner_sets_a_rex_tag_only_while_its_job_is_open_and_never_asks_herdr(self):
+        refused = self.run_script('herdr-events-owner', self.KEY, 'alpha')
+        self.assertEqual((refused.returncode, refused.stderr.strip()), (2, f'no open job {self.KEY} (no marker in {self.events}/jobs)'))
+        (self.events / 'jobs' / self.KEY).write_text('/jobs/demo\n')
+        self.assertEqual(self.run_script('herdr-events-owner', self.KEY, 'alpha').returncode, 0)
+        self.assertEqual((self.events / 'owners' / self.KEY).read_text(), 'owner=alpha\n')
+        self.assertFalse((self.home / 'herdr-calls').exists())
+
+    def test_the_watchdog_keeps_a_rex_tag_while_its_job_is_open_and_drops_it_a_day_after(self):
+        self.link('herdr-event-post', 'herdr-event-sweep')
+        done, live = self.KEY, 'rex-ba9876543210'
+        for name in (done, live):
+            (self.events / 'owners' / name).write_text('owner=alpha\n')
+        (self.events / 'jobs' / live).write_text('/jobs/live\n')
+        gone = self.home / '.local/state/herdr-events/watchdog/gone'
+        self.assertEqual(self.run_script('herdr-event-watchdog', HC_SOCKET=str(self.home / 'no.sock')).returncode, 0)
+        self.assertEqual(sorted(p.name for p in (self.events / 'owners').iterdir()), sorted([done, live]), 'a day first')
+        (gone / done).write_text(f'{int(time.time()) - 90000}\n')
+        self.assertEqual(self.run_script('herdr-event-watchdog', HC_SOCKET=str(self.home / 'no.sock')).returncode, 0)
+        self.assertEqual([p.name for p in (self.events / 'owners').iterdir()], [live])
+        self.assertIn(f'removed stale owner tag {done} (owner=alpha, Rex job finished 24h)', self.log())
 
 
 if __name__ == '__main__':

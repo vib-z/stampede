@@ -9,11 +9,13 @@ A job runs here only when you ask for it. The default is the Herdr TUI.
 - [One Rex job, start to finish](#one-rex-job-start-to-finish)
 - [Telling an agent](#telling-an-agent)
 - [Questions and gates](#questions-and-gates)
+- [Status heard from Rex](#status-heard-from-rex)
+- [A bot's job on Rex](#a-bots-job-on-rex)
 - [What is not built for Rex yet](#what-is-not-built-for-rex-yet)
 
 Rex is a terminal app for macOS. Its server (a program that keeps running in the background) holds sessions; a session holds tabs, and a tab holds panes. Its `rex` CLI drives it: the CLI calls a tab a window and a pane a block.
 An agent in a Rex pane reports its status (`idle`, `working`, `done`, or `blocked` at a dialog), as it does in Herdr.
-stampede was built against Rex 0.1.0-preview.25 (API revision 24), Claude Code 2.1.334 and Codex 0.173.0. Rex is a preview, so its CLI may change: `herdr-doctor --rex` names the oldest Rex it accepts.
+stampede was built against Rex 0.1.0-preview.25 (API revision 24), Claude Code 2.1.334 and Codex 0.173.0; the status watcher and a bot's job were run on Rex 1.0.2 (API revision 37), 5 Dec 2026. Rex is a preview, so its CLI may change: `herdr-doctor --rex` names the oldest Rex it accepts.
 
 ## When a job runs on Rex
 
@@ -128,15 +130,62 @@ It prints `SUBMITTED <name>` or `FAILED <name> (<why>)`, and exits 2 on a `FAILE
 
 ## Questions and gates
 
+- **A bot's job** works as on Herdr Core: its questions, gates and posts are events on the bot's route, and the bot records your yes over ssh ([A bot's job on Rex](#a-bots-job-on-rex)).
 - **A job started locally** (no `--front-door`) has no phone yet. `stampede ask` and `ask --gate` are refused: the lead asks you with its own question card in its pane, and your yes typed there counts for a gate, as on the TUI. A merge or a push to the default branch takes only a recorded yes, which such a job cannot get: those stay yours to do.
 - **A `--front-door` job** works as on the TUI: questions and gates go to the outbox, the front door relays them with `stampede wait`, and records your yes with the item's `approve-gate` line.
 - **`approve-gate`, and `approve` in a `--front-door` job, never run inside Rex**, as inside Herdr: an agent's own say-so never counts. (On a job started locally, `approve`, the plan's yes, is the owner's to run, on every backend.) stampede knows it is inside Rex by `REX_BLOCK`, or by a Rex process (`rex` or `Rex`) above it, and refuses when it cannot tell. Run the line in a plain terminal, or over ssh.
+
+## Status heard from Rex
+
+`herdr-event-rex` listens to Rex instead of asking it. launchd keeps it running ([watchdogs](../remote/watchdogs.md#the-rex-watcher)), and it keeps one `rex do -s <session> rex-watch.lua` for each open Rex job: it hears only that job's session, and stops once the job is finished. Its Lua comes from [rex-grokbot-bridge](https://github.com/smarzban/rex-grokbot-bridge) (MIT, by Saeed Marzban).
+It hears three things: an agent's status changing (held 3 seconds, so a flicker counts once), its CLI exiting, and its pane closing. It hands each to `fleet-job _rex-event`, which finds the agent by its pane in `rex.json` and does three things:
+
+- **A line a hook missed.** A worker's turn end and a pane that is gone are lines in the lead's `inbox.log`, written by the agent's own hook. When no hook wrote one within 10 seconds, it writes `TURN <agent> (heard from Rex: done)` or `GONE <agent> (heard from Rex: pane closed)` itself.
+- **A line the lead's hook missed.** When the lead's turn ends with inbox lines its file hook did not take, it adds one `UNREAD <lead>: your file hook did not take <n> line(s) of <names>; they come with this one` line, so the hook fires again. Nothing is typed into any pane.
+- **The relay.** `done`, `blocked`, `idle` right after working, and `dead` (a pane that ended while working or blocked, unless its CLI exited 0) go to `herdr-event-post` as source `rex`, with the agent, its tab, `previous_state` and the pane's last 40 lines (`output_tail`; a closed pane has none). While the job is open, `done` and `idle` stay on the machine; `blocked` and `dead` go to the job's bot, or to the default route for a job started locally.
+
+The one-time checks stay: `new` and `start` still read a new pane's status once, to say `BLOCKED` at a startup dialog, and `tell` reads it before it types.
+`stampede doctor --rex` checks the watcher on macOS: `ok Rex watcher local.herdr-event-rex running (heartbeat 5s old)`, or the fix on one line. Without it, a job still runs: a bot hears none of its panes, and a line a hook missed waits for the next one.
+
+A real run, 5 Dec 2026, on Rex 1.0.2: a bot's job ([below](#a-bots-job-on-rex), with a local stand-in for the bot's webhook) whose one worker ran a ten-minute command, and its pane was closed while it worked. The worker's own hook wrote `GONE slow-w other` to the lead's inbox, so the watcher wrote no line of its own; the lead posted and finished. Times and ids are cropped:
+
+```text
+# the watcher's log, ~/Library/Logs/herdr-event-rex.log
+23:24:42 watching session:01a24886-1aab-... for $J
+23:25:00 status block:01a24886-1aab-...: RELAY done lead-rex-gone2
+23:25:17 closed block:01a24886-4e86-...: RELAY dead slow-w
+23:25:23 stopped watching session:01a24886-1aab-...: its job is finished
+# the relay's log, ~/Library/Logs/herdr-events.log
+23:24:57 job-skip (turn end while a job is open): claude pane=block:01a24886-1aab-... state=Stop workspace=rex-bfa103f8f132
+23:25:00 job-skip (turn end while a job is open): rex pane=block:01a24886-1aab-... state=done workspace=rex-bfa103f8f132
+23:25:17 queued ...: rex pane=block:01a24886-4e86-... state=dead owner=standin route=standin
+23:25:21 queued ...: stampede pane=- state=post owner=standin route=standin
+23:25:22 queued ...: stampede pane=- state=done owner=standin route=standin
+# what the stand-in got for the closed pane, cropped
+{"source":"rex","state":"dead","previous_state":"working","agent":"slow-w","tab":"build","workspace":"rex-bfa103f8f132",
+ "workspace_label":"stampede-rex-gone2","pane":"block:01a24886-4e86-...","owner":"standin","route":"standin"}
+```
+
+After `stopped watching`, the log has the `Error: interrupted` of the `rex do` it stopped. Once `finish` clears the job, the lead's last turn end is an ordinary one and reaches the bot, as on Herdr Core.
+
+## A bot's job on Rex
+
+A bot over ssh starts a Rex job as it starts a Core one, with its slug in `HERDR_EVENTS_OWNER`:
+
+```bash
+stampede doctor --rex                    # with the Rex watcher; stop on a PROBLEM
+HERDR_EVENTS_OWNER=<bot> stampede new --rex --file <ask.md> --cwd <repo>
+```
+
+- **Its owner.** `new` records the bot in `<job>/owner` and tags the job's key: `~/.config/herdr-events/owners/rex-<12 hex>` holds `owner=<bot>`. A bot's job takes no `--front-door`: a bot relays its own jobs.
+- **What reaches the bot**, on its own route: the lead's questions, gates and posts, and the one `done` from `finish` (source `stampede`), as on every backend; and from the watcher, a pane that is `blocked` or `dead` (source `rex`). The owner's Claude and Codex hooks in a job's pane name the pane and the job too, so a plain turn end stays on the machine while the job is open.
+- **Reading a pane:** the event's `output_tail`, or `rex --autostart=false capture -s <session> -b <block> --trim`. Answer with `stampede tell <job> lead "..."`; `tell` keeps its rules.
+- **A gate's yes** is the event's `approve` line, run over plain ssh: `approve-gate` still refuses inside Rex.
 
 ## What is not built for Rex yet
 
 | you ask for | you get |
 |---|---|
-| a bot's job (`HERDR_EVENTS_OWNER` set) | refused: the bot relay is not built for Rex; start it on the Herdr TUI or Herdr Core |
 | `--lead codex` | refused: a Rex job runs a Claude lead |
 | `start --kind cursor`, `hermes` or `kimi` | refused: start claude or codex |
 | `start --pane`, `--parent`, `--outlive-parent`, or a program after `--` | refused: `--tab` and `--cwd` place an agent |
@@ -144,6 +193,7 @@ It prints `SUBMITTED <name>` or `FAILED <name> (<why>)`, and exits 2 on a `FAILE
 | `reopen`, `snapshot`, `next`, `tree`, `close` | refused: not built for Rex jobs |
 | finish closing the session | `finish` leaves it open for reading, and prints `rex kill <session>` to close it |
 | no Rex server | `Rex is not running: open the Rex app (stampede never starts its server)` |
+| the Rex watcher on Linux | Rex is for macOS: `herdr-event-rex` runs under launchd only |
 
-Planned, in [STATUS.md](STATUS.md): hearing status from `rex events` instead of asking, a Codex lead, a backstop for inbox lines a hook missed, reopen, the phone, the bot relay, Cursor, Hermes and Kimi workers, and jobs on another computer's Rex.
+Planned, in [STATUS.md](STATUS.md): a Codex lead, reopen, the phone, Cursor, Hermes and Kimi workers, and jobs on another computer's Rex.
 The design, with the four questions answered before the build: [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md). The lead's playbook: [references/rex.md](../skills/herdr-fleet/references/rex.md).

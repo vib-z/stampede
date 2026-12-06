@@ -16,6 +16,7 @@ When an agent finishes a turn, gets stuck or needs an answer, one short JSON mes
 | herdr-watchdog | stale, dead | `herdr-event-watchdog` ([watchdogs.md](watchdogs.md)) |
 | stampede | question, gate, post, done, blocked, closed, kept | `stampede ask`, `stampede ask --gate`, `stampede post`, `stampede finish`; `blocked` (`kind` `undelivered`) when a lead's inbox lines stayed untyped for 4 hours; `closed` or `kept` from `finish.auto_close` |
 | hc | blocked, error, stale, dead, and more | a Core job's watchers ([events-core.md](events-core.md)) |
+| rex | done, blocked, idle right after working, dead | `herdr-event-rex`, for a Rex job ([REX.md](../docs/REX.md#status-heard-from-rex)) |
 
 ```bash
 mkdir -p ~/.config/herdr-events/routes
@@ -39,6 +40,7 @@ herdr-event-flush                                    # send what is queued, olde
 ## What a message holds
 - **Every event:** `source`, `state`, `pane`, `workspace`, `owner`, `route`, `machine` (`HERDR_EVENTS_MACHINE`), `timestamp`; a `codex-desktop` event (a Codex turn outside Herdr) has no `pane` and no `workspace`.
 - **From Herdr** also `workspace_label`, `tab`, `agent`, `previous_state` and `output_tail` (the pane's last 40 lines). **From Claude and Codex** `cwd`, `session_id` or `thread_id`, and `last_assistant_message` (its first 2000 characters).
+- **From Rex** the same as from Herdr, with `session` and `job`; `pane` is the block (`block:...`), `workspace` the job's key `rex-<12 hex>`, and a closed pane has no `output_tail`.
 - **A question:** `job`, `agent` (the lead), `lead_pane`, `ask`, `question`, `options`, and `answer` (`stampede tell <job> lead "<the owner's words>"`). Ask the owner in chat, then run `answer` with their words.
 - **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action` (the exact action), `pr`, `sha`, `options` (`yes`, `no`), and two commands:
   - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
@@ -56,7 +58,7 @@ herdr-event-flush                                    # send what is queued, olde
 
 `stampede new` writes `~/.config/herdr-events/jobs/<workspace>`, holding the job folder's path. The lead runs `stampede finish <job> "<one line on where it ended>"` once, when the job is done or stopped for good, and that removes it. Until then these stay on the machine (logged, not sent):
 
-- Herdr `done` and `idle`, Claude `Stop` and its `idle_prompt` notification, Codex `agent-turn-complete`.
+- Herdr `done` and `idle`, Rex `done` and `idle`, Claude `Stop` and its `idle_prompt` notification, Codex `agent-turn-complete`. In a Core terminal or Rex pane of a job, the hooks name the job by `STAMPEDE_JOB_KEY`, so the same holds.
 
 These still go out: `blocked`, a permission prompt, Claude `StopFailure`, the watchdog's `stale` and `dead`, and a `question`, `gate` or `post` in a job a bot started. `finish` sends one `done`: in a job a bot started on the strict route as a question does; in a job started locally on the ordinary relay, and it still clears the marker.
 

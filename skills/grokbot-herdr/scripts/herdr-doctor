@@ -292,6 +292,20 @@ else
   ok "event relay not installed (optional): herdr-doctor --relay checks it"
 fi
 
+# the Rex watcher (macOS): launchd keeps herdr-event-rex running, and it writes its heartbeat every 5 s
+if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
+  j="$LD.herdr-event-rex"; beat="${HERDR_EVENTS_HOME:-$HOME/.herdr-events}/rex/heartbeat"
+  t=""; [ -r "$beat" ] && read -r t _ <"$beat"; [[ "$t" =~ ^[0-9]+$ ]] || t=""
+  age=$(( $(date +%s) - ${t:-0} ))
+  line=$(launchctl list 2>/dev/null | awk -v j="$j" '$3==j')
+  if [ -z "$line" ] && [ ! -e "$HOME/Library/LaunchAgents/$j.plist" ]; then
+    warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: install launchd $j (remote/watchdogs.md)"
+  elif [ -z "$line" ]; then problem "Rex watcher not running: launchctl load ~/Library/LaunchAgents/$j.plist"
+  elif [ -z "$t" ] || [ "$age" -gt 60 ]; then
+    problem "Rex watcher $j loaded, but its heartbeat is ${t:+${age}s old}${t:-missing}: launchctl kickstart -k gui/$(id -u)/$j, then read ~/Library/Logs/herdr-event-rex.log"
+  else ok "Rex watcher $j running (heartbeat ${age}s old)"; fi
+fi
+
 # owner tags
 O="$EV/owners"
 live=$(herdr workspace list 2>/dev/null | jq -r '.result.workspaces[].workspace_id' 2>/dev/null)
@@ -300,6 +314,8 @@ for f in "$O"/*; do
   [ -f "$f" ] || continue; ws=$(basename "$f"); n=$((n+1))
   if [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]]; then
     [ -f "$EV/jobs/$ws" ] || warn "owner tag $ws ($(sed -n 's/^owner=//p' "$f")) for a finished Core job: herdr-events-owner $ws --clear"
+  elif [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]]; then
+    [ -f "$EV/jobs/$ws" ] || warn "owner tag $ws ($(sed -n 's/^owner=//p' "$f")) for a finished Rex job: herdr-events-owner $ws --clear"
   elif ! [[ "$ws" =~ ^w[0-9A-Za-z]+$ ]]; then warn "malformed owner tag file in $O (not a workspace id): delete it"
   elif [ -n "$live" ] && ! grep -qx "$ws" <<<"$live"; then warn "owner tag $ws ($(sed -n 's/^owner=//p' "$f")) for a closed workspace: herdr-events-owner $ws --clear"; fi
 done

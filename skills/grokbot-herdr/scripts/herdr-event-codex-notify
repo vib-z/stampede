@@ -13,7 +13,11 @@ pane=${HERDR_PANE_ID:-}; ws=${HERDR_WORKSPACE_ID:-}
 if [ -z "$pane" ] && [ -n "${HC_TERMINAL_ID:-}" ] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^hc-[0-9a-f]{12}$ ]]; then
   pane="hc:$STAMPEDE_JOB_KEY/$HC_TERMINAL_ID"; ws=$STAMPEDE_JOB_KEY
 fi
-# A turn with no Herdr pane or stampede Core terminal (the Codex desktop app, any other notify) is not a fleet event,
+# A Rex pane stampede started: its block and its job's key, so an open job's plain turn end stays on the machine.
+if [ -z "$pane" ] && [[ "${REX_BLOCK:-}" =~ ^block:[0-9a-f-]+$ ]] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^rex-[0-9a-f]{12}$ ]]; then
+  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY
+fi
+# A turn with no Herdr pane, stampede Core terminal or Rex pane (the Codex desktop app, any other notify) is not a fleet event,
 # unless HERDR_EVENTS_FALLBACK_ROUTE names a route for it: then it goes as source codex-desktop (herdr-event-post checks the name).
 if [ -z "$pane" ] && [ -z "${HERDR_EVENTS_FALLBACK_ROUTE:-}" ]; then
   printf '%s skip: codex turn with no herdr pane\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" >>"$LOG"

@@ -39,14 +39,16 @@ D="${HERDR_EVENTS_DIR:-$HOME/.config/herdr-events}"; RD="${HERDR_EVENTS_ROUTES_D
 owner=$(jq -r '.owner // empty' <<<"$payload")
 ws=$(jq -r '.workspace // empty' <<<"$payload")
 # An explicit workspace names files (owner tag, job marker) only when well formed: a Core key is hc- and 12 lowercase
-# hex; anything else holding characters outside [A-Za-z0-9_-] is no workspace either. --strict refuses it (6).
+# hex, a Rex job's key rex- and 12 lowercase hex; anything else holding characters outside [A-Za-z0-9_-] is no
+# workspace either. --strict refuses it (6).
 malformed=0
 case "$ws" in
   hc-*) [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]] || malformed=1;;
+  rex-*) [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]] || malformed=1;;
   *[!A-Za-z0-9_-]*) malformed=1;;
 esac
 if [ "$malformed" = 1 ]; then
-  [ "$STRICT" = 1 ] && refuse 6 "malformed workspace $(printf '%q' "$ws" | cut -c1-60): want a workspace id or hc-<12 hex>"
+  [ "$STRICT" = 1 ] && refuse 6 "malformed workspace $(printf '%q' "$ws" | cut -c1-60): want a workspace id, hc-<12 hex> or rex-<12 hex>"
   log "dropped malformed workspace $(printf '%q' "$ws" | cut -c1-60): $summary"
   ws=""; payload=$(jq -c 'del(.workspace)' <<<"$payload")
 fi
@@ -75,7 +77,7 @@ fi
 # stale, dead, questions, gates and finish still post. No marker: unchanged.
 plain=0
 case "$esource:$state:$ntype" in
-  herdr:done:*|herdr:idle:*|hc:done:*|hc:idle:*|claude:Stop:*|codex:agent-turn-complete:*) plain=1;;
+  herdr:done:*|herdr:idle:*|hc:done:*|hc:idle:*|rex:done:*|rex:idle:*|claude:Stop:*|codex:agent-turn-complete:*) plain=1;;
   claude:Notification:idle_prompt) plain=1;;
 esac
 job_open=0

@@ -646,7 +646,8 @@ class StampedeReview1(unittest.TestCase):
         ask.write_text('Fix the login bug\n')
         herdr, log = fake_herdr(ask.parent)
         no_core = str(ask.parent / 'no-core.sock')   # this machine's own Herdr Core is not asked
-        result = self.cli('new', '--file', str(ask), '--set', 'backend=tui', drop=('HERDR_WORKSPACE_ID',), path_herdr=herdr, HC_SOCKET=no_core)
+        result = self.cli('new', '--file', str(ask), '--set', 'backend=tui', drop=('HERDR_WORKSPACE_ID', 'REX_BLOCK'), path_herdr=herdr,
+                          HC_SOCKET=no_core)  # REX_BLOCK: a run from a Rex pane would add the Rex hint
         self.assertEqual((result.returncode, result.stderr.strip()),
                          (2, 'stampede new: new runs the job on the Herdr TUI and needs a Herdr pane: run it inside Herdr, or pass --workspace or --pane; to run the job on Herdr Core instead, add --core, or for every job: stampede config set backend core'))
         self.assertFalse(log.exists())

@@ -7,6 +7,10 @@ pane=${HERDR_PANE_ID:-}; ws=${HERDR_WORKSPACE_ID:-}
 if [ -z "$pane" ] && [ -n "${HC_TERMINAL_ID:-}" ] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^hc-[0-9a-f]{12}$ ]]; then
   pane="hc:$STAMPEDE_JOB_KEY/$HC_TERMINAL_ID"; ws=$STAMPEDE_JOB_KEY
 fi
+# A Rex pane stampede started: its block and its job's key, so an open job's plain turn end stays on the machine.
+if [ -z "$pane" ] && [[ "${REX_BLOCK:-}" =~ ^block:[0-9a-f-]+$ ]] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^rex-[0-9a-f]{12}$ ]]; then
+  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY
+fi
 jq -c --arg pane "$pane" --arg ws "$ws" --arg ow "${HERDR_EVENTS_OWNER:-}" '{source:"claude", state:(.hook_event_name//"unknown"),
   hook_event_name, session_id, cwd, pane:(if $pane=="" then null else $pane end), workspace:(if $ws=="" then null else $ws end), owner:(if $ow=="" then null else $ow end),
   notification_type, message, error:(.error//null),

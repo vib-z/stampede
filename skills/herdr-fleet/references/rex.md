@@ -39,13 +39,15 @@ rex --autostart=false capture -s <session> -b <block> --trim
 
 ## Wait and talk
 
-- Never sleep or poll. With nothing else to do, end your turn: your hooks wake you when a line lands in your inbox.
+- Never sleep or poll. With nothing else to do, end your turn: your hooks wake you when a line lands in your inbox. When they miss one, the Rex watcher adds an `UNREAD` line, so they fire again.
+- A `TURN` or `GONE` line ending `(heard from Rex: ...)` was written by the Rex watcher, because the worker's own hook wrote none. It means the same.
 - You to a worker: `stampede tell <job> <agent> "<one line pointing at a file>"`. A Claude worker gets it in its inbox. A Codex worker gets it typed in, and only at an empty prompt while idle or done, never while it works, and never in the pane the owner looks at: `FAILED <name> (<why>)` means nothing was typed. Tell it again after its turn.
 - A worker to you: `stampede tell <job> lead "<name>: <one line> <result file>"`.
 - The owner to you: `stampede tell <job> lead "<their words>"`, or typed in your pane.
 
 ## Questions and gates
 
+- **A bot's job** (`<job>/owner` names the bot): `stampede ask`, `ask --gate` and `post` go to the bot, as on Herdr Core. The bot records the owner's yes over ssh, and `gate-ok` then prints `APPROVED`.
 - **A job started locally** (no `--front-door`) has no phone. `stampede ask` and `ask --gate` are refused. Ask the owner with your own question card, in your pane.
 - A yes the owner types in your pane counts for a gate, as on the Herdr TUI ([gates.md](gates.md)). A merge and a push to the default branch take only a recorded yes, which a job started locally cannot get: leave those two to the owner, and say so in your report.
 - **A `--front-door` job:** ask and post as [front-door.md](front-door.md) says; the front door records the yes from outside Rex.
@@ -54,5 +56,5 @@ rex --autostart=false capture -s <session> -b <block> --trim
 
 ## Finish
 
-- `stampede finish <job> "<one line>"` once. It sends no event (Rex has no relay yet), and prints how the owner closes the session: `rex kill <session>`. Never run it yourself.
+- `stampede finish <job> "<one line>"` once. It sends one `done` event (to the bot in a bot's job), and prints how the owner closes the session: `rex kill <session>`. Never run it yourself.
 - `reopen` is not built for Rex. A name keeps its pane after its CLI ends: start the worker again under a new name, or ask the owner to close that pane first.

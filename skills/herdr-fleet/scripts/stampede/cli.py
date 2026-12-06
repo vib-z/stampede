@@ -218,26 +218,32 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
 
 def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its Claude lead in
-    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. Local
-    only: a bot's job and a Codex lead are refused before anything is made, and so is a Rex that is not running."""
-    if os.environ.get('HERDR_EVENTS_OWNER'):
-        raise ValueError('a bot\'s job is not built for Rex (no bot relay yet): start it on the Herdr TUI or Herdr Core')
+    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. A bot's
+    job (HERDR_EVENTS_OWNER, as on Core: there is no workspace to tag) gets the owner tag rex-<key>, which routes its
+    events to that bot. A Codex lead, a bot's job with --front-door and a Rex that is not running are refused before
+    anything is made."""
+    owner = job_.starter('')
+    if owner and front:
+        raise ValueError(f'--front-door is for a chat outside Herdr and Rex, but this job is the bot {owner}\'s '
+                         '(HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door')
     if kind != 'claude':
         raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet): drop --lead codex')
     if fork is not None and not base_.SESSION.fullmatch(fork):
         raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
     rex_.rex('ls')  # a Rex that is not there, or not running, is said before anything is made
     ask = Path(ask_file).expanduser().read_text()
-    job, name = job_.new_folder(name or job_.slug(ask), '')
-    lead = job_.make_job(repo, job, ask, '', review, name, front)
+    job, name = job_.new_folder(name or job_.slug(ask), owner)
+    lead = job_.make_job(repo, job, ask, owner, review, name, front)
     (job / 'backend').write_text('rex\n')
     job_.mark_job(rex_.key(job), job)  # open until finish: the push hook stops its agents' pushes to the default branch
+    if owner:
+        job_.tag_owner(job, rex_.key(job), owner)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     label = 'stampede-' + name
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(agents_.lead_brief(job, lead, '', review, fork, front=front, kind=kind, rex=label))
+    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
     session, block = rex_.open_session(job, label, repo, lead,
@@ -545,6 +551,8 @@ def parse_and_run(argv):
     sub.add_parser('_deliver').add_argument('job')
     sub.add_parser('_wake').add_argument('job')
     sub.add_parser('_autoclose').add_argument('job')
+    sub.add_parser('_rex-event')  # rex-watch.lua hands it one event as JSON on stdin
+    sub.add_parser('_rex-watch')  # herdr-event-rex: the watcher of every open Rex job
     p = sub.add_parser('_ask'); p.add_argument('job'); p.add_argument('--command'); p.add_argument('--option', action='append', default=[])
     p.add_argument('--gate')
     p.add_argument('--ident', help='this question\'s id: names its waiter, so cancel signals only that process')
@@ -787,6 +795,10 @@ def run(a):
         return tui_.deliver(a.job)
     if a.cmd == '_autoclose':
         return autoclose_.run(a.job)
+    if a.cmd == '_rex-event':
+        return rex_.heard(json.loads(sys.stdin.read() or '{}'))
+    if a.cmd == '_rex-watch':
+        return rex_.watch()
     if a.cmd == '_wake':
         return tui_.wake_lead(a.job) or 0
     if a.cmd == '_ask':

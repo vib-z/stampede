@@ -98,7 +98,7 @@ Gate questions then reach your phone through Moshi, if you use it. Otherwise you
 **On Herdr Core instead of the Herdr TUI.** Set up and check [Herdr Core](CORE.md) first. Then ask *"With stampede, on Herdr Core: ..."*.
 The front door then runs `stampede new` with `--core`. A job runs on Herdr Core only when you ask for it.
 
-**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, and no phone or bot yet.
+**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, a bot's job, and no phone yet.
 
 **Limits.**
 
@@ -243,7 +243,7 @@ lead          the lead's name
 plan.md       the lead's plan
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
-inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core)
+inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core); UNREAD on Rex
 inbox/        messages to each agent, one file per agent (not on Core)
 questions/    a worker's questions, as files for the lead
 asks/         questions out to your phone, while they wait; on Core, a phone answer the lead could not take
@@ -252,6 +252,7 @@ workspace     the Herdr workspace id, a Herdr Core job's key hc-<12 hex>, or a R
               ~/.config/herdr-events/jobs/<id> names this job
 backend       native for a Herdr Core job, core for one on --relay, rex for a Rex job (no file: the Herdr TUI)
 rex.json      a Rex job's session, its tabs and each agent's pane
+rex-events.json what the Rex watcher last heard from each pane
 endpoint      the Herdr Core a Core job was made on (HC_SESSION, HC_SOCKET);
               every later command uses it
 space         a Core job's space name (the lead's stampede.space label)
