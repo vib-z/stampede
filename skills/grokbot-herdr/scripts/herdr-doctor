@@ -292,21 +292,12 @@ else
   ok "event relay not installed (optional): herdr-doctor --relay checks it"
 fi
 
-# the Rex watcher (macOS): launchd keeps herdr-event-rex running; each 5 s it writes its heartbeat, the time and one
-# line per open Rex job: its key, its watch (watched once its listener read every pane, attaching before, or down) and
-# its session
-if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
-  j="$LD.herdr-event-rex"; beat="${HERDR_EVENTS_HOME:-$HOME/.herdr-events}/rex/heartbeat"
-  t=""; [ -r "$beat" ] && read -r t <"$beat"; [[ "$t" =~ ^[0-9]+$ ]] || t=""
-  age=$(( $(date +%s) - ${t:-0} ))
-  line=$(launchctl list 2>/dev/null | awk -v j="$j" '$3==j')
-  kick="launchctl kickstart -k gui/$(id -u)/$j, then read ~/Library/Logs/herdr-event-rex.log"
-  if [ -z "$line" ] && [ ! -e "$HOME/Library/LaunchAgents/$j.plist" ]; then
-    warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: install launchd $j (remote/watchdogs.md)"
-  elif [ -z "$line" ]; then problem "Rex watcher not running: launchctl load ~/Library/LaunchAgents/$j.plist"
-  elif ! [[ "$(awk '{print $1}' <<<"$line")" =~ ^[0-9]+$ ]]; then
-    problem "Rex watcher $j loaded but not running (no PID; last exit $(awk '{print $2}' <<<"$line")): $kick"
-  elif [ -z "$t" ]; then problem "Rex watcher $j running, but it wrote no heartbeat: $kick"
+# the Rex watcher: launchd keeps herdr-event-rex running on macOS, a systemd user service on Linux; each 5 s it writes
+# its heartbeat, the time and one line per open Rex job: its key, its watch (watched once its listener read every pane,
+# attaching before, or down) and its session
+rex_watch_jobs(){   # rex_watch_jobs <name> <fix> <log>: once the watcher runs, its heartbeat and a line per open Rex job
+  local j=$1 kick=$2 logs=$3 m k w
+  if [ -z "$t" ]; then problem "Rex watcher $j running, but it wrote no heartbeat: $kick"
   elif [ "$age" -gt 60 ]; then problem "Rex watcher $j running, but its heartbeat is ${age}s old: $kick"
   else
     ok "Rex watcher $j running (heartbeat ${age}s old)"
@@ -314,11 +305,41 @@ if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
       [ -f "$m" ] || continue; k=$(basename "$m"); w=$(awk -v k="$k" '$1==k {print $2}' "$beat")
       case "$w" in
         watched) ok "Rex job $k watched";;
-        attaching) ok "Rex job $k: its watch is attaching (watched once it has read its panes); if this stays, read ~/Library/Logs/herdr-event-rex.log";;
-        down) problem "Rex job $k not watched: its rex do ended, and it starts again within 30 s; if this stays, read ~/Library/Logs/herdr-event-rex.log";;
+        attaching) ok "Rex job $k: its watch is attaching (watched once it has read its panes); if this stays, read $logs";;
+        down) problem "Rex job $k not watched: its rex do ended, and it starts again within 30 s; if this stays, read $logs";;
         *) warn "Rex job $k not watched yet: the watcher looks every 5 s; if this stays, $kick";;
       esac
     done
+  fi
+}
+if [ "$rex" = 1 ] && { [ "$(uname -s)" = Darwin ] || [ "$(uname -s)" = Linux ]; }; then
+  beat="${HERDR_EVENTS_HOME:-$HOME/.herdr-events}/rex/heartbeat"
+  t=""; [ -r "$beat" ] && read -r t <"$beat"; [[ "$t" =~ ^[0-9]+$ ]] || t=""
+  age=$(( $(date +%s) - ${t:-0} ))
+fi
+if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
+  j="$LD.herdr-event-rex"; logs="~/Library/Logs/herdr-event-rex.log"
+  line=$(launchctl list 2>/dev/null | awk -v j="$j" '$3==j')
+  kick="launchctl kickstart -k gui/$(id -u)/$j, then read $logs"
+  if [ -z "$line" ] && [ ! -e "$HOME/Library/LaunchAgents/$j.plist" ]; then
+    warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: install launchd $j (remote/watchdogs.md)"
+  elif [ -z "$line" ]; then problem "Rex watcher not running: launchctl load ~/Library/LaunchAgents/$j.plist"
+  elif ! [[ "$(awk '{print $1}' <<<"$line")" =~ ^[0-9]+$ ]]; then
+    problem "Rex watcher $j loaded but not running (no PID; last exit $(awk '{print $2}' <<<"$line")): $kick"
+  else rex_watch_jobs "$j" "$kick" "$logs"; fi
+elif [ "$rex" = 1 ] && [ "$(uname -s)" = Linux ]; then
+  j=herdr-event-rex; logs="its log (journalctl --user -u herdr-event-rex)"
+  kick="systemctl --user restart herdr-event-rex, then read $logs"
+  if ! systemctl --user show-environment >/dev/null 2>&1; then
+    warn "Rex watcher: no systemd --user here, so install.sh loads none; a bot's Rex job hears nothing unless herdr-event-rex runs under your own supervisor (remote/watchdogs.md)"
+  else
+    enabled=$(systemctl --user is-enabled herdr-event-rex.service 2>/dev/null || true)
+    active=$(systemctl --user is-active herdr-event-rex.service 2>/dev/null || true)
+    if [ -z "$enabled" ] || [ "$enabled" = not-found ]; then
+      warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: set REX in ~/.config/stampede/config, then run install.sh (remote/watchdogs.md)"
+    elif [ "$enabled" != enabled ]; then problem "systemd herdr-event-rex is $enabled: systemctl --user enable --now herdr-event-rex"
+    elif [ "$active" != active ]; then problem "Rex watcher $j is ${active:-inactive}: $kick"
+    else rex_watch_jobs "$j" "$kick" "$logs"; fi
   fi
 fi
 

@@ -46,6 +46,15 @@ Otherwise, when `flock` is installed, it starts one `herdr-event-supervise` loop
   - To keep your own version of one, make sure the text `stampede-unit` appears nowhere in the file, comments included. The installer then leaves it alone (`skip ... left as is`) and does not enable the timers.
   - Under `install.sh --replace`, an older marked unit that differs is first saved in that run's backup folder (`replaced ...`). A rollback leaves the unit files, and says so ([SETUP, Install](SETUP.md#install)).
 
+## The Rex watcher
+
+For [Rex](REX.md) jobs, `install.sh` also writes `~/.config/systemd/user/herdr-event-rex.service` (`Restart=always`, 15 s apart) and enables and restarts it, so it runs the checkout's code. It does so only when `systemctl --user` answers and the Rex CLI is found: `REX` in `~/.config/stampede/config`, else `rex` on `PATH`. Otherwise it says why it skipped.
+
+- Set `REX` first when `rex` is not on `PATH` outside Rex, then run `install.sh` again.
+- `stampede doctor --rex` checks it: `ok Rex watcher herdr-event-rex running (heartbeat 5s old)`, and a line per open Rex job.
+- Its log: `journalctl --user -u herdr-event-rex`. To stop it: `systemctl --user disable --now herdr-event-rex`.
+- `--no-supervise` skips it, and it needs the user manager running, as the timers do.
+
 ## What differs from macOS
 
 | | macOS | Linux |

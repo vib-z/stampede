@@ -1,6 +1,7 @@
 #!/bin/bash
 # herdr-event-rex: hears every open Rex job's status from Rex (docs/REX.md). launchd keeps it running on macOS
-# ($HERDR_EVENTS_LAUNCHD.herdr-event-rex, remote/watchdogs.md); run it in a terminal to try it, Ctrl-C to stop.
+# ($HERDR_EVENTS_LAUNCHD.herdr-event-rex, remote/watchdogs.md), a systemd user service install.sh writes on Linux
+# (herdr-event-rex.service, docs/LINUX.md); run it in a terminal to try it, Ctrl-C to stop.
 # For each open Rex job (its marker in $HERDR_EVENTS_DIR/jobs/rex-*) it runs one
 #   rex --autostart=false do -s <the job's session> rex-watch.lua
 # which hands each status change, exit and closed pane to fleet-job: the lead's TURN and GONE lines a hook missed, an

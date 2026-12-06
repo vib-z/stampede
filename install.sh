@@ -168,12 +168,15 @@ replace_unit() {  # write_unit under --replace: an older marked unit is saved to
   UNITS="$UNITS${UNITS:+, }$1${saved:+ (its older copy is $saved)}"
   if [ -n "$saved" ]; then echo "replaced $1 (stampede's own unit; the old one is in $saved)"; fi
 }
+login_home() {  # true when HOME is this user's login home, or --supervise forces it
+  local login
+  login=$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || printf '%s\n' "$HOME")
+  [ "$HOME" = "$login" ] || [ "$FORCE_SUPERVISE" = 1 ]
+}
 linux_timers() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
-  local login
-  login=$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || printf '%s\n' "$HOME")
-  if [ "$HOME" != "$login" ] && [ "$FORCE_SUPERVISE" != 1 ]; then echo "skip event timers: HOME is not this user's login home"; return 0; fi
+  login_home || { echo "skip event timers: HOME is not this user's login home"; return 0; }
   if systemctl --user show-environment >/dev/null 2>&1; then
     local dir="$HOME/.config/systemd/user" n=0
     write_unit "$dir/herdr-event-watchdog.service" '# stampede-unit
@@ -241,6 +244,36 @@ WantedBy=timers.target' && n=$((n+1))
   fi
 }
 linux_timers
+# The Rex watcher (docs/REX.md) on Linux: a systemd user service, written when the Rex CLI (REX, from the settings file
+# herdr-platform read) is there. It is restarted, so it runs this checkout's code. macOS loads its plist (remote/watchdogs.md).
+linux_rex_watcher() {
+  [ "$(uname -s)" = Linux ] || return 0
+  [ "$NO_SUPERVISE" = 1 ] && return 0
+  login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
+  if ! command -v "${REX:-rex}" >/dev/null 2>&1; then
+    echo "skip the Rex watcher: no Rex CLI (${REX:-rex}); for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; return 0
+  fi
+  if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "skip the Rex watcher: no systemd --user; run herdr-event-rex under your own supervisor (remote/watchdogs.md)"; return 0
+  fi
+  write_unit "$HOME/.config/systemd/user/herdr-event-rex.service" '# stampede-unit
+[Unit]
+Description=Stampede Rex watcher (herdr-event-rex)
+
+[Service]
+ExecStart=%h/.local/bin/herdr-event-rex
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target' || return 0
+  if [ "$DRY" = 1 ]; then echo "would enable and restart the Rex watcher (systemd user service herdr-event-rex)"; return 0; fi
+  systemctl --user daemon-reload
+  systemctl --user enable herdr-event-rex.service
+  systemctl --user restart herdr-event-rex.service
+  echo "ok Rex watcher (systemd user service herdr-event-rex)"
+}
+linux_rex_watcher
 echo "Next, once per repo: herdr-trust <repo dir>   (pre-trusts it for Claude and Codex, so agents start without a dialog)"
 echo "New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core"
 echo "Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)"
