@@ -98,3 +98,15 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 - [Changelog](CHANGELOG.md): what each version shipped.
 - [Contributing](CONTRIBUTING.md): how to help, and how to run the tests.
 - [License](LICENSE): MIT.
+
+## Made by
+
+[Vaibhav Rana](https://github.com/vib-z) · [@vib_z on X](https://x.com/vib_z) · [LinkedIn](https://www.linkedin.com/in/vaibhav-rana1)
+
+I'm working toward agents that run an always-on company by themselves, on any machine, acting on live feedback from the real world. Each project below is one piece of that.
+
+## More from the creator
+
+- [faceplate](https://github.com/vib-z/faceplate): live terminal dashboards that you and your agents both read.
+- [tremor](https://github.com/vib-z/tremor): a calmer layout for the Herdr desktop app, with a live map of every agent, readable Claude Code and Codex chat, and usage per machine.
+- [herdr-layouts](https://github.com/vib-z/herdr-layouts): seven layouts for the Herdr app, each with its own mod, a recipe and a recorded demo.
