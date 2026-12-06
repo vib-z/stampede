@@ -697,6 +697,9 @@ def approve(job, by, item=None):
             raise PermissionError(f'outbox {n} never reached {relay}: ' + (
                 'run fleet-job wait <job>, send the owner the file it names, and approve only their yes to that item'
                 if front else 'its post was not queued, so the owner never saw it. Fix the route, and the lead posts it again'))
+        if sent == '-' and delivered(job, n, '.staged') is None and (front or owner):
+            raise PermissionError(f'outbox {n} was posted by an older stampede, which kept no fingerprint of the plan it sent: '
+                                  'the lead posts it again, and only a yes to the new item is approved')
         if sent != shown:
             raise PermissionError(f'outbox {n} changed since it reached {relay}: the owner saw the plan it carried then, not '
                                   'this. The lead posts it again, and only a yes to the new item is approved')

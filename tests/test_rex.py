@@ -554,6 +554,20 @@ class Owner(JobCase):
             self.assertIn(f'outbox {n} changed since it reached', err)
             self.assertFalse((job / 'approved').exists())
 
+    def test_a_plan_posted_before_receipts_were_kept_is_posted_again_and_never_fingerprinted_later(self):
+        job = self.made('--front-door', name='upgraded')
+        plan = job / 'plan.md'
+        plan.write_text('# Plan A\nOne pane.\n')
+        self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 0)
+        (job / 'outbox/.staged').unlink()  # as an older stampede posted it: no fingerprint kept when it was posted
+        self.assertEqual(self.cli('wait', job, '--timeout', '0')[0], 0)
+        self.assertEqual(owner_.delivered(job, '001'), '-', 'never read from the copy after the fact')
+        with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
+            code, out, err = self.cli('approve', job, '--item', '1', '--by', 'owner')
+        self.assertEqual(code, 2)
+        self.assertIn('outbox 001 was posted by an older stampede', err)
+        self.assertIn('the lead posts it again', err)
+
     def test_wait_names_a_card_and_a_lead_that_is_gone(self):
         job = self.made('--front-door')
         lead = self.agent_block(job, 'lead-demo')
