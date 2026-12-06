@@ -23,7 +23,7 @@ stampede start <job> <name> --brief <file> [--kind claude|codex] [--model <m>] [
 
 - stampede opens the pane: the first agent of a tab opens the tab, and the next splits beside that tab's last agent. `--tab` names the tab (default `main`); `--cwd` is the folder (default: the repo).
 - The pane's command is the agent CLI, with its brief pointer as the first prompt. Nothing is typed into a shell.
-- `STARTED <name> (Rex pane <block>, tab <tab>)`, exit 0. `BLOCKED <name>: no status from it yet: ...`, exit 0 too: a startup dialog, or Codex at its trust screen. Ask the owner to clear it in Rex, then `stampede tell` the line the output gives.
+- `STARTED <name> (Rex pane <block>, tab <tab>)`, exit 0. `BLOCKED <name>: Rex shows it at a dialog ...` or `NO_STATUS <name>: no status yet ...` (no proof of a dialog: still starting, or Codex at its trust screen), exit 0 too. Ask the owner to clear it in Rex, then `stampede tell` the line the output gives.
 - `--pane`, `--parent`, `--outlive-parent` and a program after `--` are refused: they belong to other backends.
 
 ## Look at a pane

@@ -100,11 +100,22 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
     session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
     job_.record(job, agent, kind, brief, args)
+    rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
-    if rex_.wait_started(session, block) == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {agent}: no status from it yet: clear the startup dialog in its Rex pane (tab {tab}); its '
-                         f'brief pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    started = rex_.wait_started(session, block)
+    if started == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); its brief '
+                         f'pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    if started != 'started':
+        return out_.emit('NO_STATUS', f'NO_STATUS {agent}: {no_status(started)}: look at its Rex pane (tab {tab}), and clear a '
+                         f'startup dialog if one shows. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
     out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab)
+
+
+def no_status(state):
+    """Why an agent Rex gave no ready status by START_WAIT is not said to be at a dialog."""
+    return (f'no status yet after {rex_.START_WAIT}s' if not state else f'status {state} after {rex_.START_WAIT}s') + \
+        ', which proves no dialog: it may still be starting, or wait at a startup dialog that reports none (Codex at its trust screen)'
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
@@ -249,11 +260,18 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     session, block = rex_.open_session(job, label, repo, lead,
                                        [agents_.cli(kind), *(['--resume', fork, '--fork-session'] if fork else []), *args, pointer])
     job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
+    rex_.registered(job, block)
     print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
-    if rex_.wait_started(session, block) == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {lead}: no status from it yet: clear the startup dialog in the Rex session {label}, '
-                         f'tab lead; its brief pointer is its first prompt. If it then sits idle: stampede tell {job} lead "Read {brief}"',
-                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=f'stampede tell {job} lead "Read {brief}"')
+    retry = f'stampede tell {job} lead "Read {brief}"'
+    started = rex_.wait_started(session, block)
+    if started == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; its '
+                         f'brief pointer is its first prompt. If it then sits idle: {retry}',
+                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
+    if started != 'started':
+        return out_.emit('NO_STATUS', f'NO_STATUS {lead}: {no_status(started)}: look at the Rex session {label}, tab lead, and clear a '
+                         f'startup dialog if one shows. If it then sits idle: {retry}',
+                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
     out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session)
 
 

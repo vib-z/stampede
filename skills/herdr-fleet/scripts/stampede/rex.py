@@ -2,7 +2,7 @@
 agent. Every call goes through rex(), which never starts a server (--autostart=false) and always names the job's
 session (-s), so a job only ever touches its own session. <job>/rex.json records the session, the tabs and each
 agent's block."""
-import contextlib, fcntl, json, os, re, subprocess, sys, time
+import contextlib, fcntl, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
 from . import base as base_, hcapi as hcapi_, job as job_, tui as tui_
@@ -189,15 +189,16 @@ def open_pane(job, agent, tab, cwd, argv):
 
 
 def wait_started(session, block, timeout=None):
-    """'started' once the agent reports idle, done or working; 'blocked' when it waits at a dialog, or reports nothing
-    by the timeout (Codex reports nothing at its trust dialog)."""
+    """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
+    timeout, the state it shows then, '' when it reported none: no status yet, which proves no dialog (Codex reports
+    none at its trust dialog, and a slow start none yet)."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
     while True:
         state = status(session, block).get('state', '')
         if state in READY + ('working',):
             return 'started'
         if state == 'blocked' or time.monotonic() > deadline:
-            return 'blocked'
+            return state
         time.sleep(0.5)
 
 
@@ -551,19 +552,32 @@ def attach(job):
     A state already on record is no news, and a transition is relayed once (noticed)."""
     data = load(job)
     for entry in data['agents'].values():
-        event = {'session': data['session'], 'block': entry['block'], 'at': time.time(), 'attach': True}
-        try:
-            found = records(data['session'], entry['block'])
-        except RexError as error:
-            if error.code == 3:  # its pane is gone
-                heard({**event, 'event': 'closed'})
-            continue
-        heard({**event, 'event': 'snapshot', 'records': found})
-        for n, record in enumerate(found):
-            if record.get('state'):
-                heard({**event, 'event': 'notice', 'record': record_id(record, n), 'state': record['state'],
-                       'kind': record.get('kind'), 'app': record.get('effective_app') or record.get('app')})
+        look(data['session'], entry['block'])
     return deliver(job)
+
+
+def look(session, block):
+    """One pane's records as Rex shows them now, heard as its records (snapshot) and a notice each; a pane gone, as
+    closed: at an attach, and once a pane is on record (registered)."""
+    event = {'session': session, 'block': block, 'at': time.time(), 'attach': True}
+    try:
+        found = records(session, block)
+    except RexError as error:
+        if error.code == 3:  # its pane is gone
+            heard({**event, 'event': 'closed'})
+        return
+    heard({**event, 'event': 'snapshot', 'records': found})
+    for n, record in enumerate(found):
+        if record.get('state'):
+            heard({**event, 'event': 'notice', 'record': record_id(record, n), 'state': record['state'],
+                   'kind': record.get('kind'), 'app': record.get('effective_app') or record.get('app')})
+
+
+def registered(job, block):
+    """A pane just put on record in an open job: what it reported before, which the watcher heard of a pane it did not
+    know yet and so let go, is heard now as at an attach. Quiet: its lines are the watcher's own."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        look(load(job)['session'], block)
 
 
 def deliver(job):

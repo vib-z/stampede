@@ -304,7 +304,7 @@ class New(JobCase):
         self.assertIsNone(self.job_of())
         self.assertEqual(self.rex_calls('new'), [])
 
-    def test_a_fork_resumes_the_planning_chat_and_a_silent_start_is_blocked(self):
+    def test_a_fork_resumes_the_planning_chat_and_a_silent_start_is_no_status_yet(self):
         fork = '0123abcd-0000-4000-8000-000000000000'
         self.rex_shape(on_start={'': []})  # nothing reports a status: a dialog, or Codex at its trust prompt
         code, out, err = self.new('--fork', fork)
@@ -312,7 +312,9 @@ class New(JobCase):
         program = self.rex_calls('new')[0][self.rex_calls('new')[0].index('--') + 1:]
         cli = program.index(str(self.bin / 'claude'))
         self.assertEqual(program[cli + 1:cli + 4], ['--resume', fork, '--fork-session'])
-        self.assertIn('BLOCKED lead-demo: no status from it yet: clear the startup dialog in the Rex session stampede-demo', out)
+        self.assertIn(f'NO_STATUS lead-demo: no status yet after {rex_.START_WAIT}s, which proves no dialog: it may still be starting, '
+                      'or wait at a startup dialog that reports none (Codex at its trust screen): look at the Rex session stampede-demo, '
+                      'tab lead', out)
 
     def test_inside_rex_without_the_flag_the_tui_refusal_names_it(self):
         ask = self.root / 'ask.md'
@@ -400,11 +402,16 @@ class Start(JobCase):
         self.assertNotEqual(self.agent_block(self.jobdir, 'build-x'), block)
         self.assertEqual(len(self.rex_calls('run')), 2)
 
-    def test_a_silent_start_is_blocked(self):
-        self.rex_shape(on_start={'build-api': []})
+    def test_a_silent_start_is_no_status_yet_and_a_reported_dialog_is_blocked(self):
+        self.rex_shape(on_start={'build-api': [], 'build-db': [{'state': 'blocked', 'kind': 'permission'}]})
         code, out, err = self.start('build-api')
         self.assertEqual(code, 0, err)
-        self.assertIn('BLOCKED build-api: no status from it yet: clear the startup dialog in its Rex pane (tab main)', out)
+        self.assertIn(f'NO_STATUS build-api: no status yet after {rex_.START_WAIT}s, which proves no dialog', out)
+        self.assertIn('look at its Rex pane (tab main), and clear a startup dialog if one shows', out)
+        self.assertNotIn('BLOCKED', out)
+        code, out, err = self.start('build-db')
+        self.assertEqual(code, 0, err)
+        self.assertIn('BLOCKED build-db: Rex shows it at a dialog: clear it in its Rex pane (tab main)', out)
 
 
 class Owner(JobCase):
@@ -772,6 +779,20 @@ class Heard(JobCase):
                       {'event': 'exited', 'exit_code': 1}, {'event': 'closed'}):  # the order Rex 1.0.2 sent on 6 Dec 2026
             self.hear(**event)
         self.assertEqual([e['state'] for e in queued(self.root)], ['blocked', 'dead'])
+
+    def test_what_a_new_pane_reported_before_it_was_on_record_is_heard_once_it_is(self):
+        self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}],
+                                                         'build-z': []}})
+        code, out, err = self.cli('start', self.made_job, 'build-y', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-y'))
+        self.assertTrue(out.startswith('BLOCKED build-y: Rex shows it at a dialog'), out)
+        self.assertNotIn('RELAY', out, "the watcher's lines stay out of start's own")
+        self.assertEqual([(e['agent'], e['state'], e.get('kind')) for e in queued(self.root)], [('build-y', 'blocked', 'permission')])
+        self.hear(block='', event='attach')
+        self.assertEqual(len(queued(self.root)), 1, 'once')
+        code, out, err = self.cli('start', self.made_job, 'build-z', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-z'))
+        self.assertTrue(out.startswith('NO_STATUS build-z'), out)
+        self.hear(block='', event='attach')
+        self.assertEqual(len(queued(self.root)), 1, 'no status is no proof of a dialog: no alert')
 
     def test_an_attach_reads_every_record_of_a_pane(self):
         self.block(self.worker, records=[{'state': 'idle', 'app': 'codex'}, {'state': 'blocked', 'kind': 'permission', 'app': 'codex'}])
