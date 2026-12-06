@@ -1,5 +1,5 @@
 """Reaching the owner and the lead: questions, gates, plan approval, posts, tell, wait and finish."""
-import contextlib, fcntl, hashlib, json, os, shlex, shutil, signal, stat, subprocess, sys, time, uuid
+import contextlib, fcntl, hashlib, io, json, os, shlex, shutil, signal, stat, subprocess, sys, time, uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -408,7 +408,15 @@ def finish(job, summary):
         if workspace:
             fields['workspace'] = workspace
         owner = job_.job_owner(job)
-        if owner:
+        if owner and job_.backend(job) == 'rex':  # its panes' alerts first, then the summary, both held here if need be
+            with contextlib.redirect_stdout(io.StringIO()):
+                left = rex_.deliver(job)
+            if left:
+                raise ValueError(f'{left} alert{"s" if left > 1 else ""} of its panes {"are" if left > 1 else "is"} not queued '
+                                 f'for {owner} yet (herdr-event-post failed): fix the queue (herdr-doctor --relay), then finish '
+                                 'again; the summary goes after them')
+            post_event(job, owner, {**fields, 'event_id': 'finish:' + rex_.key(job)}, owned=True)
+        elif owner:
             post_event(job, owner, fields)
         elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
             outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
@@ -436,15 +444,17 @@ def finish(job, summary):
             native_.refresh(job)
 
 
-def post_event(job, owner, fields, refused=None):
+def post_event(job, owner, fields, refused=None, owned=False):
     """One event to the bot that started the job, queued by the relay in strict mode: only the bot's own route with a
     URL (never the default route, perhaps another bot's), or a refusal. No `pane`: the flusher keeps only a pane's
     newest event after an outage, and a question, a gate or a post must never be dropped for a later turn end.
-    refused: the error for a refusal, given the relay's reason; by default the one for a question, a gate or finish."""
+    refused: the error for a refusal, given the relay's reason; by default the one for a question, a gate or finish.
+    owned (a Rex job's finish, with an event_id): never refused for the route; with no route or URL for the bot, now or
+    once queued, it is held here as a dead letter; only a queue write that fails is an error."""
     event = {'source': 'stampede', 'owner': owner, 'job': str(Path(job).absolute()), 'agent': job_.roster(job)[1], **fields,
              **caller_ids(job)}
-    result = subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'), '--strict', json.dumps(event)],
-                            capture_output=True, text=True)
+    result = subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'),
+                             '--owned' if owned else '--strict', json.dumps(event)], capture_output=True, text=True)
     if result.returncode and refused:
         raise ValueError(refused(base_.line(result.stderr) or 'exit ' + str(result.returncode)))
     if result.returncode:

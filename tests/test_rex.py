@@ -840,6 +840,42 @@ class Heard(JobCase):
         self.assertEqual(len(queued(self.root)), 1, 'sent once')
         self.assertEqual(self.inbox().count('GONE build-x (heard from Rex: exited exit 1)'), 1)
 
+    def dead_letters(self):
+        return [json.loads(f.read_text()) for f in sorted((self.root / 'queue/dead').glob('*.json'))]
+
+    def test_finish_with_no_url_for_its_bot_holds_the_summary_here_and_still_finishes(self):
+        (Path(os.environ['HERDR_EVENTS_ROUTES_DIR']) / 'alpha').write_text('KEY=\n')
+        code, out, err = self.cli('finish', self.made_job, 'the summary')
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue((self.made_job / 'finished').is_file())
+        self.assertEqual(queued(self.root), [])
+        self.assertEqual([(d['route'], d['payload']['state'], d['payload']['summary']) for d in self.dead_letters()],
+                         [('alpha', 'done', 'the summary')])
+
+    def test_a_summary_queued_for_a_route_that_then_loses_its_url_is_held_by_the_flusher(self):
+        self.assertEqual(self.cli('finish', self.made_job, 'the summary')[0], 0)
+        self.assertEqual([(e['state'], e['summary']) for e in queued(self.root)], [('done', 'the summary')])
+        (Path(os.environ['HERDR_EVENTS_ROUTES_DIR']) / 'alpha').unlink()
+        flushed = subprocess.run([str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], capture_output=True, text=True,
+                                 timeout=60)
+        self.assertEqual(flushed.returncode, 0, flushed.stderr)
+        self.assertEqual(queued(self.root), [])
+        self.assertEqual([(d['route'], d['payload']['summary']) for d in self.dead_letters()], [('alpha', 'the summary')])
+
+    def test_finish_sends_an_alert_still_waiting_before_its_summary_and_refuses_while_the_queue_fails(self):
+        self.hear(event='status', state='working')
+        blocker = self.queue_fails()
+        self.hear(event='exited', exit_code=1)
+        code, out, err = self.cli('finish', self.made_job, 'the summary')
+        self.assertEqual(code, 2, out + err)
+        self.assertIn('1 alert of its panes is not queued for alpha', err)
+        self.assertFalse((self.made_job / 'finished').exists(), 'not finished: a finish again sends both')
+        blocker.unlink()
+        code, out, err = self.cli('finish', self.made_job, 'the summary')
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual([(e['source'], e['state']) for e in queued(self.root)], [('rex', 'dead'), ('stampede', 'done')])
+        self.assertEqual(json.loads((self.made_job / 'rex-events.json').read_text())[self.worker].get('pending'), {})
+
     def test_a_notice_the_queue_did_not_take_goes_at_the_jobs_next_event_after_its_state_changed(self):
         blocker = self.queue_fails()
         self.assertIn('queue-write-failed', self.held('blocked', kind='permission')[1])

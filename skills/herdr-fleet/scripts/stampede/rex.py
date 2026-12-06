@@ -500,7 +500,9 @@ def heard(event):
     block, what, state = str(event.get('block', '')), event.get('event'), str(event.get('state', ''))
     name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
     if name is None:
-        return deliver(job) if job else 0
+        if job:
+            deliver(job)
+        return 0
     lead, at = name == job_.roster(job)[1], float(event.get('at') or time.time())
     check = post = None
     with panes(job) as seen:
@@ -555,7 +557,8 @@ def heard(event):
     if check == 'TURN' and lead and tui_.unread(job, name):
         tui_.deliver_soon(job)
         print('DELIVER ' + name)
-    return deliver(job)
+    deliver(job)
+    return 0
 
 
 def attach(job, listener=''):
@@ -571,7 +574,8 @@ def attach(job, listener=''):
         temporary = folder / f'.{key(job)}.{os.getpid()}'
         temporary.write_text(listener + '\n')
         os.replace(temporary, folder / key(job))
-    return deliver(job)
+    deliver(job)
+    return 0
 
 
 def look(session, block):
@@ -601,14 +605,14 @@ def registered(job, block):
 
 def deliver(job):
     """The job's alerts the relay has not taken yet, oldest first, each dropped from its pane's record once it takes it;
-    stops at the first it does not take, which waits for the job's next event or attach. Two at once are one event:
-    herdr-event-post keeps one per episode (event_id)."""
+    stops at the first it does not take, which waits for the job's next event or attach, or its finish. Two at once are
+    one event: herdr-event-post keeps one per episode (event_id). Returns how many still wait."""
     with panes(job) as seen:
         waiting = sorted(((alert.get('at', 0), block, episode, alert) for block, pane in seen.items()
                           for episode, alert in (pane.get('pending') or {}).items()), key=lambda w: w[0])
-    for _, block, episode, alert in waiting:
+    for n, (_, block, episode, alert) in enumerate(waiting):
         if not relay(job, block, episode, alert):
-            break
+            return len(waiting) - n
         with panes(job) as seen:
             (seen.get(block, {}).get('pending') or {}).pop(episode, None)
     return 0
