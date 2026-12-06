@@ -501,6 +501,7 @@ def heard(event):
     name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
     if name is None:
         if job:
+            write_due(job)
             deliver(job)
         return 0
     lead, at = name == job_.roster(job)[1], float(event.get('at') or time.time())
@@ -526,7 +527,7 @@ def heard(event):
             state = pane_state(held) or now  # no record left: the last state stands until it ends
         if what in ('status', 'removed', 'snapshot') and state != now:  # the same state again is no news
             pane.update(state=state, before=now, seq=pane['seq'] + 1)
-            if state == 'working' and now not in BUSY:
+            if state in BUSY and now not in BUSY:  # working, or a dialog (blocked), after a turn end: a turn begins
                 pane['turn'] += 1
             elif state == 'done' or (state == 'idle' and now in BUSY):
                 if now not in BUSY and not event.get('attach'):
@@ -542,6 +543,11 @@ def heard(event):
             if now in BUSY and not (what == 'exited' and event.get('exit_code') == 0):
                 post = 'dead'
         turn, seq = pane['turn'], pane['seq']
+        if check and not lead:  # due until it is written, by its hook or here (write_due), even when a write fails
+            code = event.get('exit_code')
+            why = 'pane closed' if what == 'closed' else f'exited exit {code if code not in (None, -1) else "-"}'
+            line = f'TURN {name} (heard from Rex: {state})' if check == 'TURN' else f'GONE {name} (heard from Rex: {why})'
+            pane.setdefault('due', []).append([check, turn, line, at])
         if post and job_.job_owner(job):
             pane.setdefault('pending', {})[f'{block}:{"gone" if check == "GONE" else seq}'] = {
                 'state': post, 'before': before, 'agent': name, 'tab': load(job)['agents'][name]['tab'], 'event': what, 'at': at,
@@ -549,16 +555,37 @@ def heard(event):
     if check and not lead:
         while time.time() < at + HOOK_WAIT and not written(job, block, check, turn):
             time.sleep(0.5)
-        code = event.get('exit_code')
-        why = 'pane closed' if what == 'closed' else f'exited exit {code if code not in (None, -1) else "-"}'
-        line = f'TURN {name} (heard from Rex: {state})' if check == 'TURN' else f'GONE {name} (heard from Rex: {why})'
-        if claim(job, block, check, 'rex', lambda: owner_.notify_lead(job, line), turn, at):
-            print(line)
     if check == 'TURN' and lead and tui_.unread(job, name):
         tui_.deliver_soon(job)
         print('DELIVER ' + name)
+    write_due(job)
     deliver(job)
     return 0
+
+
+def write_due(job):
+    """The job's TURN and GONE lines due (heard), oldest first: each written once its hook had HOOK_WAIT seconds to write
+    it, unless one was written already (claim). One whose write fails (inbox.log cannot be written) stays due, with the
+    rest of its pane's, for the job's next event or attach, so the handler never fails on it."""
+    from . import owner as owner_
+    with panes(job) as seen:
+        due = [(block, item) for block, pane in seen.items() for item in pane.get('due') or []]
+    failed = set()
+    for block, item in due:
+        word, turn, line, at = item
+        if block in failed or time.time() < at + HOOK_WAIT:
+            continue  # behind a line not written yet, or its own handler still gives the hook its time
+        try:
+            if claim(job, block, word, 'rex', lambda: owner_.notify_lead(job, line), turn, at):
+                print(line)
+        except OSError as error:
+            failed.add(block)
+            print(f'NOT WRITTEN {line}: {error.strerror or error}')
+            continue
+        with panes(job) as seen:
+            left = seen.get(block, {}).get('due') or []
+            if item in left:
+                left.remove(item)
 
 
 def attach(job, listener=''):
@@ -568,6 +595,7 @@ def attach(job, listener=''):
     pane was read, its listener's token goes in ack/<key> (watch): the job is watched from then."""
     data = load(job)
     read = [look(data['session'], entry['block']) for entry in data['agents'].values()]
+    write_due(job)
     if all(read) and listener:
         folder = watch_dir() / 'ack'
         folder.mkdir(parents=True, exist_ok=True)

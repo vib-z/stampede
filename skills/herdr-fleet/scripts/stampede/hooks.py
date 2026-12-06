@@ -50,8 +50,9 @@ def ends(job, agent, word, write):
 
 def claude_stop(job, agent, payload):
     """Announce each report whose content changed; send a worker with no done report back once. On Rex the turn's line
-    is this hook's, said or not, unless the watcher wrote it already (ends): a report is announced either way. A worker
-    sent back is still in its turn: no line, and the turn stays open."""
+    is this hook's, unless the watcher wrote it already (ends): a changed report stands for it, a turn that changed none
+    gets a TURN line, and a report is announced either way. A worker sent back is still in its turn: no line, and the
+    turn stays open."""
     job = Path(job)
     record = job / 'hooks' / (agent + '.json')
     reports = json.loads(record.read_text()).get('reports', []) if record.is_file() else []
@@ -60,15 +61,17 @@ def claude_stop(job, agent, payload):
         return ''
     state_path = job / 'hooks' / ('reported-' + agent + '.json')
     seen = json.loads(state_path.read_text()) if state_path.is_file() else {}
-    done = [report for report in reports if report_done(job / report)]
+    done, changed = [report for report in reports if report_done(job / report)], False
     for report in done:
         digest = hashlib.sha256((job / report).read_bytes()).hexdigest()
         if seen.get(report) != digest:
-            seen[report] = digest
+            seen[report], changed = digest, True
             owner_.notify_lead(job, 'REPORT ' + report)
     state_path.write_text(json.dumps(seen) + '\n')
-    if done:
-        ends(job, agent, 'TURN', lambda: None)  # its REPORT lines stand for the turn's line
+    if done:  # its REPORT lines stand for the turn that wrote them; on Rex, where this hook claims the turn, one that
+        # changed none still gets its line
+        ends(job, agent, 'TURN', (lambda: None) if changed or job_.backend(job) != 'rex' else
+             lambda: owner_.notify_lead(job, 'TURN ' + agent + ' (its report is unchanged)'))
         return ''
     if payload.get('hook_event_name') == 'Stop' and not payload.get('stop_hook_active'):
         return json.dumps({'decision': 'block', 'reason': 'Finish your lane and write ' + ' or '.join(reports)

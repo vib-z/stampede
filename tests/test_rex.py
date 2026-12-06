@@ -659,6 +659,45 @@ class Heard(JobCase):
         self.hook('claude-stop', hook_event_name='Stop', stop_hook_active=True)  # its hook after the watcher's line: no second
         self.assertEqual(len(self.inbox()), 3, self.inbox())
 
+    def test_two_turns_that_block_then_go_idle_with_no_working_between_are_two_lines(self):
+        for _ in range(2):
+            self.hear(event='status', state='blocked', kind='permission')
+            self.hear(event='status', state='idle')
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: idle)'] * 2)
+
+    def test_a_turn_whose_report_is_unchanged_gets_a_line_of_its_own(self):
+        report = self.made_job / 'reports' / 'build-x.md'
+        report.parent.mkdir(exist_ok=True)
+        report.write_text('Status: DONE\nAll of it.\n')
+        record = self.made_job / 'hooks' / 'build-x.json'
+        record.parent.mkdir(exist_ok=True)
+        record.write_text(json.dumps({**(json.loads(record.read_text()) if record.is_file() else {}), 'reports': ['reports/build-x.md']}))
+        for _ in range(2):
+            self.hear(event='status', state='working')
+            self.hook('claude-stop', hook_event_name='Stop', stop_hook_active=True)
+            self.hear(event='status', state='done')
+        self.assertEqual(self.inbox(), ['REPORT reports/build-x.md', 'TURN build-x (its report is unchanged)'],
+                         'the report stands for the turn that wrote it, and only that one')
+
+    def test_a_line_the_watcher_could_not_write_is_written_at_the_jobs_next_event_once(self):
+        inbox = self.made_job / 'inbox.log'
+        kept = inbox.read_text() if inbox.is_file() else ''
+        inbox.unlink(missing_ok=True)
+        inbox.mkdir()  # every append fails
+        self.hear(event='status', state='working')
+        code, out, err = self.hear(event='status', state='done')
+        self.assertEqual(code, 0, err)
+        self.assertIn('NOT WRITTEN TURN build-x (heard from Rex: done)', out)
+        code, out, err = self.hear(event='exited', exit_code=1)
+        self.assertEqual(code, 0, err)
+        self.assertIn('NOT WRITTEN TURN build-x (heard from Rex: done)', out, 'tried again at the next event')
+        self.assertNotIn('GONE', out, 'its GONE waits behind its TURN, so the lines keep their order')
+        inbox.rmdir()
+        inbox.write_text(kept)
+        self.hear(event='closed')  # nothing of the ended pane counts, but its lines still due are written
+        self.hear(block='', event='attach')
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: done)', 'GONE build-x (heard from Rex: exited exit 1)'])
+
     def test_with_no_watch_live_each_hook_is_its_own_turn(self):
         self.watching(live=False)
         for _ in range(3):
