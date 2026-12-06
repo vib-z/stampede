@@ -466,6 +466,39 @@ echo disabled; exit 1
         self.assertIn('warn Rex job rex-00000000000d not watched yet: the watcher looks every 5 s', result.stdout)
         self.assertNotEqual(result.returncode, 0, 'a job whose watch is down is a problem')
 
+    def test_on_linux_the_rex_watcher_is_its_systemd_user_service(self):
+        rex = self.rex()
+        self.fake('uname', 'echo Linux\n')
+        self.assertIn('warn Rex watcher: no systemd --user here, so install.sh loads none', self.doctor('--rex', **rex).stdout)
+        self.fake('systemctl', '''case "$1 $2" in
+  "--user show-environment") exit 0;;
+  "--user is-enabled") echo "${TEST_ENABLED:-not-found}";;
+  "--user is-active") echo "${TEST_ACTIVE:-inactive}";;
+esac
+exit 0
+''')
+        self.assertIn("warn Rex watcher not installed: a bot's Rex job hears nothing", self.doctor('--rex', **rex).stdout)
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='disabled', **rex),
+                            'systemd herdr-event-rex is disabled: systemctl --user enable --now herdr-event-rex')
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='enabled', TEST_ACTIVE='failed', **rex),
+                            'Rex watcher herdr-event-rex is failed: systemctl --user restart herdr-event-rex, then read its log '
+                            '(journalctl --user -u herdr-event-rex)')
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='masked', **rex),
+                            'systemd herdr-event-rex is masked: systemctl --user unmask herdr-event-rex, then')
+        self.assertIn('warn systemd herdr-event-rex is disabled: it runs now, but not after a restart',
+                      self.doctor('--rex', TEST_ENABLED='disabled', TEST_ACTIVE='active', **rex).stdout)
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='masked-runtime', **rex),
+                            'systemd herdr-event-rex is masked-runtime: systemctl --user unmask --runtime herdr-event-rex')
+        up = dict(TEST_ENABLED='enabled', TEST_ACTIVE='active', **rex)
+        self.assert_problem(self.doctor('--rex', **up), 'Rex watcher herdr-event-rex running, but it wrote no heartbeat')
+        beat = self.home / '.herdr-events/rex/heartbeat'
+        beat.parent.mkdir(parents=True)
+        beat.write_text(f'{int(time.time())}\n')
+        self.assertRegex(self.doctor('--rex', **up).stdout, r'ok Rex watcher herdr-event-rex running \(heartbeat [0-9]s old\)\n')
+        manual = self.doctor('--rex', **rex).stdout   # no unit, but a watcher you run yourself
+        self.assertIn('warn Rex watcher runs, but not as its systemd user service', manual)
+        self.assertRegex(manual, r'ok Rex watcher herdr-event-rex running \(heartbeat [0-9]s old\)\n')
+
     def test_help_and_usage_do_not_run_health_checks(self):
         for flag in ('--help', '-h'):
             result = self.doctor(flag)

@@ -52,7 +52,8 @@ open_backup() {  # the backup folder, rollback.sh and an empty journal, before t
 # Undo one install.sh --replace from the journal beside it, newest step first. Each step is checked against what is
 # there now: a link the run made is removed, an original goes back when its path is free, a folder it made is removed
 # when empty, a step that never happened is skipped. What cannot be undone is named, with where its original is.
-# Linux timer unit files are stampede's own and stay; it names them. Exit 0 all undone, 1 something left.
+# Linux unit files are stampede's own and stay; it names them. The Rex watcher's service, if that run enabled it, is
+# disabled. Exit 0 all undone, 1 something left.
 B=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 status=0
 n=0
@@ -80,6 +81,15 @@ while [ "$i" -gt 0 ]; do
       if [ -L "$p" ]; then left "$p: a folder install.sh made is a link now"
       elif [ -d "$p" ]; then rmdir "$p" 2>/dev/null || left "$p: a folder install.sh made, not empty now"
       elif there "$p"; then left "$p: a folder install.sh made is something else now"; fi;;
+    enabled)   # the enablement that run added, if it did; stopped too, unless it ran before that run
+      e=$(systemctl --user is-enabled "$p" 2>/dev/null) || true
+      case $e in
+        enabled|enabled-runtime) ;;
+        "") left "$p: could not tell whether the service that run enabled is enabled (systemctl --user is-enabled $p)"; i=$((i-1)); continue;;
+        *) i=$((i-1)); continue;;   # never enabled, or disabled since
+      esac
+      if [ "$s" = active ]; then systemctl --user disable "$p" >/dev/null 2>&1; else systemctl --user disable --now "$p" >/dev/null 2>&1; fi &&
+        echo "disabled $p" || left "$p: could not disable the service that run enabled";;
     unit) if there "$p"; then units="$p${s:+ (its older copy is $s)}${units:+, }$units"; fi;;   # only one written; newest first, so in order
     *) left "$p: a step this rollback does not know (${K[$i]})";;
   esac
@@ -146,8 +156,8 @@ write_unit() {  # write_unit <path> <text>. A file without the stampede marker i
   if [ -e "$1" ] && ! grep -q 'stampede-unit' "$1" 2>/dev/null; then echo "skip $1: something else is there; left as is"; return 1; fi
   if [ "$REPLACE" = 1 ]; then replace_unit "$@"; return; fi
   if [ "$DRY" = 1 ]; then echo "would write $1"; return 0; fi
-  mkdir -p "$(dirname "$1")"
-  printf '%s\n' "$2" > "$1"
+  mkdir -p "$(dirname "$1")" || stopped "could not make $(dirname "$1")"
+  printf '%s\n' "$2" > "$1" || stopped "could not write $1"
 }
 . "$ROOT/skills/grokbot-herdr/scripts/herdr-platform"   # event_loop_running
 replace_unit() {  # write_unit under --replace: an older marked unit is saved to the backup first; the same one is kept
@@ -168,12 +178,15 @@ replace_unit() {  # write_unit under --replace: an older marked unit is saved to
   UNITS="$UNITS${UNITS:+, }$1${saved:+ (its older copy is $saved)}"
   if [ -n "$saved" ]; then echo "replaced $1 (stampede's own unit; the old one is in $saved)"; fi
 }
+login_home() {  # true when HOME is this user's login home, or --supervise forces it
+  local login
+  login=$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || printf '%s\n' "$HOME")
+  [ "$HOME" = "$login" ] || [ "$FORCE_SUPERVISE" = 1 ]
+}
 linux_timers() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
-  local login
-  login=$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)' 2>/dev/null || printf '%s\n' "$HOME")
-  if [ "$HOME" != "$login" ] && [ "$FORCE_SUPERVISE" != 1 ]; then echo "skip event timers: HOME is not this user's login home"; return 0; fi
+  login_home || { echo "skip event timers: HOME is not this user's login home"; return 0; }
   if systemctl --user show-environment >/dev/null 2>&1; then
     local dir="$HOME/.config/systemd/user" n=0
     write_unit "$dir/herdr-event-watchdog.service" '# stampede-unit
@@ -241,6 +254,60 @@ WantedBy=timers.target' && n=$((n+1))
   fi
 }
 linux_timers
+# The Rex watcher (docs/REX.md) on Linux: a systemd user service that runs ~/.local/bin/herdr-event-rex with the Rex CLI
+# this run found (REX, from the settings file or the environment, else rex on PATH) written into the unit, so the service
+# runs what was checked here. Only when that link is this checkout's; restarted, so it runs this checkout's code. macOS
+# loads its plist (remote/watchdogs.md).
+linux_rex_watcher() {
+  [ "$(uname -s)" = Linux ] || return 0
+  [ "$NO_SUPERVISE" = 1 ] && return 0
+  login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
+  local esc cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
+  cli=$(command -v "${REX:-rex}" 2>/dev/null) || cli=""
+  case $cli in
+    "") echo "skip the Rex watcher: no Rex CLI (${REX:-rex}); for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; return 0;;
+    /*) ;;
+    *) echo "skip the Rex watcher: REX ($cli) is not an absolute path; set it to one, then run install.sh again"; return 0;;
+  esac
+  case $cli in *$'\n'*) echo "skip the Rex watcher: the Rex CLI path $cli has a newline a unit cannot carry"; return 0;; esac
+  esc=${cli//\\/\\\\}; esc=${esc//\"/\\\"}; esc=${esc//\%/%%}   # as Environment= reads it: \\ \" and %%
+  if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "skip the Rex watcher: no systemd --user; run herdr-event-rex under your own supervisor (remote/watchdogs.md)"; return 0
+  fi
+  linked=$(readlink "$h" 2>/dev/null) || linked=""
+  if { [ "$DRY" != 1 ] && [ "$linked" != "$helper" ]; } ||   # a dry run: the link step would keep another checkout's
+     { [ "$DRY" = 1 ] && [ "$REPLACE" = 0 ] && { [ -e "$h" ] || [ -L "$h" ]; } && [ "$linked" != "$helper" ] && ! ours "$linked" "$helper"; }; then
+    echo "skip the Rex watcher: ~/.local/bin/herdr-event-rex is not this checkout's (${linked:-not a link}); install.sh --replace links it"; return 0
+  fi
+  unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/herdr-event-rex.service"
+  write_unit "$unit" "# stampede-unit
+[Unit]
+Description=Stampede Rex watcher (herdr-event-rex)
+
+[Service]
+Type=exec
+Environment=\"REX=$esc\"
+ExecStart=%h/.local/bin/herdr-event-rex
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target" || return 0
+  if [ "$DRY" = 1 ]; then echo "would enable and restart the Rex watcher (systemd user service herdr-event-rex, REX=$cli)"; return 0; fi
+  systemctl --user daemon-reload || stopped "could not reload the user manager; systemctl --user status says why"
+  loaded=$(systemctl --user show -p FragmentPath --value herdr-event-rex.service 2>/dev/null) || loaded=""
+  if [ -z "$loaded" ] || ! [ "$loaded" -ef "$unit" ]; then   # the same file, however each path is spelled
+    echo "skip the Rex watcher: the user manager loads herdr-event-rex from '${loaded:-nowhere}', not $unit; set XDG_CONFIG_HOME alike in this shell and the manager, then run install.sh again" >&2
+    return 0
+  fi
+  was=$(systemctl --user is-enabled herdr-event-rex.service 2>/dev/null || true)
+  ran=$(systemctl --user is-active herdr-event-rex.service 2>/dev/null || true)
+  if [ "$REPLACE" = 1 ] && [ "$was" != enabled ]; then open_backup; step enabled herdr-event-rex.service "" "$ran"; fi
+  systemctl --user enable herdr-event-rex.service || stopped "could not enable the Rex watcher; systemctl --user status herdr-event-rex says why"
+  systemctl --user restart herdr-event-rex.service || stopped "could not start the Rex watcher; systemctl --user status herdr-event-rex says why"
+  echo "ok Rex watcher (systemd user service herdr-event-rex, REX=$cli)"
+}
+linux_rex_watcher
 echo "Next, once per repo: herdr-trust <repo dir>   (pre-trusts it for Claude and Codex, so agents start without a dialog)"
 echo "New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core"
 echo "Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)"

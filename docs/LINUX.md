@@ -46,6 +46,21 @@ Otherwise, when `flock` is installed, it starts one `herdr-event-supervise` loop
   - To keep your own version of one, make sure the text `stampede-unit` appears nowhere in the file, comments included. The installer then leaves it alone (`skip ... left as is`) and does not enable the timers.
   - Under `install.sh --replace`, an older marked unit that differs is first saved in that run's backup folder (`replaced ...`). A rollback leaves the unit files, and says so ([SETUP, Install](SETUP.md#install)).
 
+## The Rex watcher
+
+For [Rex](REX.md) jobs, `install.sh` also writes `herdr-event-rex.service` in `${XDG_CONFIG_HOME:-~/.config}/systemd/user/` (`Type=exec`, `Restart=always`, 15 s apart), enables it and restarts it, so it runs this checkout's code. The unit carries the Rex CLI the install found (`Environment="REX=<its full path>"`): `REX` from the settings file (`${XDG_CONFIG_HOME:-~/.config}/stampede/config`) or the environment, else `rex` on `PATH`. Run `install.sh` again after you change `REX`. It does all this only when:
+
+- `systemctl --user` answers, and `HOME` is the login home (or `--supervise`);
+- `~/.local/bin/herdr-event-rex` links to this checkout (`--replace` takes it over);
+- after a reload, the user manager loads the unit from the file it wrote (else set `XDG_CONFIG_HOME` alike in your shell and the manager).
+
+Otherwise it says why it skipped. A failed `systemctl` call or write stops the install, with the rollback line under `--replace`. A rollback disables the service if that run enabled it and it is enabled still, stops it unless it ran before that run, and says when it cannot tell.
+
+- `stampede doctor --rex` checks it: `ok Rex watcher herdr-event-rex running (heartbeat 5s old)`, and a line per open Rex job. A masked service, or one disabled or not active, is a `PROBLEM` with its fix; a disabled one that runs is a `warn`, as is a watcher that runs but not as the service.
+- Its log: `journalctl --user -u herdr-event-rex`. To stop it: `systemctl --user disable --now herdr-event-rex`.
+- While another `herdr-event-rex` runs (one you started in a terminal), the service's copy exits at once and starts again every 15 s, and takes over once that one ends.
+- `--no-supervise` skips it, and it needs the user manager running, as the timers do.
+
 ## What differs from macOS
 
 | | macOS | Linux |

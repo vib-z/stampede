@@ -56,7 +56,7 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 - It links the four skills into `~/.claude/skills/` and `~/.codex/skills/`, each only when `~/.claude` or `~/.codex` exists. A skill is a set of instructions an agent reads. The four are `skills/stampede` (the front door, the part you talk to), `skills/herdr-fleet`, `skills/grokbot-herdr` and `skills/share-plan`.
 - It links `scripts/stampede` (also as `fleet-job`, its first name) and every `skills/grokbot-herdr/scripts/herdr-*` helper into `~/.local/bin`.
 - Your PATH (the list of folders your terminal looks in for commands) must hold `~/.local/bin`. If a bot will run stampede over SSH, set it for non-interactive SSH shells too.
-- On Linux, when the machine supports it, it sets up the event relay's schedule for its watchdog and flusher: two systemd timers, or one loop. When `--replace` first saves an older timer file of stampede's, it prints `replaced <unit> (stampede's own unit; the old one is in <backup>)`. The rest: [LINUX, the event timers](LINUX.md#the-event-timers). On macOS you load them by hand ([watchdogs](../remote/watchdogs.md)).
+- On Linux, when the machine supports it, it sets up the event relay's schedule for its watchdog and flusher: two systemd timers, or one loop; and, for Rex jobs, the Rex watcher's systemd user service ([LINUX](LINUX.md#the-rex-watcher)). When `--replace` first saves an older unit file of stampede's, it prints `replaced <unit> (stampede's own unit; the old one is in <backup>)`. The rest: [LINUX, the event timers](LINUX.md#the-event-timers). On macOS you load them by hand ([watchdogs](../remote/watchdogs.md)).
 - It never installs Herdr or an agent CLI. Start each agent CLI once by hand to sign in.
 - Its last two lines are `New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core` and `Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)`. A `--replace` run that recorded changes in its journal prints its rollback line after them.
 
@@ -71,12 +71,12 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 - Before each change (a move, a new link or a new folder), it writes the change to the folder's `journal`. If it cannot write a change there, it does not make it.
 - When the run recorded changes in its journal, its last line is the command that undoes its link and folder changes, ready to paste: `rollback: bash <backup>/rollback.sh`.
 - If a move, link, folder or journal write fails, the run stops at once with exit 1. Once it has journaled a change, it also prints the rollback line on stderr (the error output).
-- If every link (and, on Linux, every timer unit) is already right, the run makes no backup folder. New links are journaled too, so they can be undone.
+- If every link (and, on Linux, every unit file) is already right and the Rex watcher's service is already enabled, the run makes no backup folder. New links are journaled too, so they can be undone, and so is enabling that service.
 - Nothing is ever deleted. Remove a backup folder yourself once you are sure.
 
 **The rollback** undoes the run's links and folders. It reads the journal newest first, and checks each step against what is there now.
 - It removes a link the run made (`unlinked`), moves an original back when its path is free (`restored`), and removes a folder the run made when it is empty. It skips a step that never happened.
-- On success it ends `rolled back: every link and folder that run made is undone`. It keeps stampede's own timer unit files, and says so.
+- On success it ends `rolled back: every link and folder that run made is undone`. It keeps stampede's own unit files, and says so, and disables the Rex watcher's service if that run enabled it (stopping it unless it ran before).
 - Some things it cannot undo: a path that changed since, a folder it made that is now a file or a link, or a link or a move the file system refuses. It names each one in a `left <path>: ...` line, with where the original is. It carries on with the rest, ends `rollback incomplete: each left line says what is where`, and exits 1.
 
 **Installer flags.** Exit 0 means done, 1 a failed link or move, 2 a usage error.
@@ -87,7 +87,7 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 | `--replace` | takes over an older install, as above |
 | `--no-skills` | links the commands only, and leaves `~/.claude/skills` and `~/.codex/skills` alone |
 | `--from-plugin` | what Herdr's plugin build passes; it makes the same links |
-| `--no-supervise` | skips the Linux event timers |
+| `--no-supervise` | skips the Linux event timers and the Rex watcher's service |
 | `--supervise` | starts them even when `HOME` is not the login home |
 | `--help` | prints how to use it |
 
@@ -370,15 +370,15 @@ A bot that starts a Core job and tags it uses the job's key (`hc-<12 hex>`) in p
 Rex is a terminal app with sessions, tabs and panes, driven by its `rex` CLI. It is a preview, and an optional place to run a job ([REX.md](REX.md)).
 A job runs on it only when you ask: with `stampede new --rex`, or with `backend = "rex"` in your config (`stampede config set backend rex` writes it). `auto` never picks Rex.
 
-1. Install the Rex app, 0.1.0-preview.25 or later, and open it: stampede never starts its server.
+1. Install the Rex app, 0.1.0-preview.25 or later, and open it (on Linux, start its server): stampede never starts its server.
 2. Inside a Rex pane, `rex` is on PATH. Outside one it may not be: set `REX` to the CLI's full path (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints it).
 3. Run `herdr-doctor --rex` (or `stampede doctor --rex`). It reads:
    - `ok rex at <path>`, or `ok rex on PATH`: the CLI is there. Else `PROBLEM <rex> not found: set REX to the Rex CLI ...`.
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
    - `ok backend rex` when all three pass.
-   - The Rex watcher, on macOS: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)`, then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
-4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)), with `REX` set in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
+   - The Rex watcher: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)` (on Linux, `herdr-event-rex`), then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, on Linux a service masked, disabled or not active (a disabled one that runs is a `warn`), a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
+4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)) when it finds the Rex CLI (`REX`, else `rex` on `PATH`), and writes its full path into the unit. On macOS set `REX` in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
 5. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
 
 ## Uninstall
@@ -411,7 +411,7 @@ Already uninstalled? Then `herdr plugin list` no longer names the checkout.
 Never match links by a pattern such as `stampede-*`: another plugin or a backup can share it. Never remove a real folder or another checkout's links. Herdr deletes the old checkout (about 31 MB) the next time its server starts.
 
 If you set up the relay, remove it too.
-- Its timers: on macOS, unload its two launchd jobs, and the Rex watcher's if you loaded it; on Linux, disable the systemd user timers or stop the flock loop.
+- Its timers: on macOS, unload its two launchd jobs, and the Rex watcher's if you loaded it; on Linux, disable the systemd user timers and the Rex watcher's service (`systemctl --user disable --now herdr-event-rex`), or stop the flock loop.
 - Remove only its hook and notify entries, and do that before you remove its helper links. Their labels and commands: [watchdogs](../remote/watchdogs.md) and [hooks](../remote/events.md#hooks).
 - Uninstalling the plugin alone does not remove timers, hooks or route files.
 
