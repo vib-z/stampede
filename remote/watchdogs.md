@@ -44,7 +44,7 @@ herdr-doctor --relay
 ### The Rex watcher
 
 With Rex jobs on macOS, launchd keeps `herdr-event-rex` running (on Linux, `install.sh` loads it as a systemd user service: [LINUX.md](../docs/LINUX.md#the-rex-watcher)): it restarts it if it ends. The watcher itself starts a job's `rex do` again 30 seconds after it ended.
-`herdr-doctor --rex` checks it by the label `<prefix>.herdr-event-rex`, its PID and its heartbeat, `${HERDR_EVENTS_HOME:-~/.herdr-events}/rex/heartbeat`, written every 5 seconds with a line per open job: `watched` once that watch read every pane (its attach acknowledged with the token in `rex/listener/<key>`), `attaching` until then (it attaches again, at most a minute apart), or `down`:
+On macOS `herdr-doctor --rex` checks it by the label `<prefix>.herdr-event-rex`, its PID and its heartbeat, `${HERDR_EVENTS_HOME:-~/.herdr-events}/rex/heartbeat`, written every 5 seconds with a line per open job: `watched` once that watch read every pane (its attach acknowledged with the token in `rex/listener/<key>`), `attaching` until then (it attaches again, at most a minute apart), or `down`:
 
 ```bash
 cat > ~/Library/LaunchAgents/local.herdr-event-rex.plist <<EOF

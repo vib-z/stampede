@@ -71,12 +71,12 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 - Before each change (a move, a new link or a new folder), it writes the change to the folder's `journal`. If it cannot write a change there, it does not make it.
 - When the run recorded changes in its journal, its last line is the command that undoes its link and folder changes, ready to paste: `rollback: bash <backup>/rollback.sh`.
 - If a move, link, folder or journal write fails, the run stops at once with exit 1. Once it has journaled a change, it also prints the rollback line on stderr (the error output).
-- If every link (and, on Linux, every unit file) is already right, the run makes no backup folder. New links are journaled too, so they can be undone.
+- If every link (and, on Linux, every unit file) is already right, the run makes no backup folder. New links are journaled too, so they can be undone, and so is enabling the Rex watcher's service.
 - Nothing is ever deleted. Remove a backup folder yourself once you are sure.
 
 **The rollback** undoes the run's links and folders. It reads the journal newest first, and checks each step against what is there now.
 - It removes a link the run made (`unlinked`), moves an original back when its path is free (`restored`), and removes a folder the run made when it is empty. It skips a step that never happened.
-- On success it ends `rolled back: every link and folder that run made is undone`. It keeps stampede's own unit files, and says so, and disables the Rex watcher's service if that run enabled it.
+- On success it ends `rolled back: every link and folder that run made is undone`. It keeps stampede's own unit files, and says so, and disables the Rex watcher's service if that run enabled it (stopping it unless it ran before).
 - Some things it cannot undo: a path that changed since, a folder it made that is now a file or a link, or a link or a move the file system refuses. It names each one in a `left <path>: ...` line, with where the original is. It carries on with the rest, ends `rollback incomplete: each left line says what is where`, and exits 1.
 
 **Installer flags.** Exit 0 means done, 1 a failed link or move, 2 a usage error.
@@ -377,8 +377,8 @@ A job runs on it only when you ask: with `stampede new --rex`, or with `backend 
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
    - `ok backend rex` when all three pass.
-   - The Rex watcher: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)` (on Linux, `herdr-event-rex`), then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, on Linux a service not enabled or not active, a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
-4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)), with `REX` set in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
+   - The Rex watcher: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)` (on Linux, `herdr-event-rex`), then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, on Linux a service masked, disabled or not active (a disabled one that runs is a `warn`), a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
+4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)) when its service finds the Rex CLI, with `REX` set in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
 5. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
 
 ## Uninstall

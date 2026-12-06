@@ -81,7 +81,9 @@ while [ "$i" -gt 0 ]; do
       if [ -L "$p" ]; then left "$p: a folder install.sh made is a link now"
       elif [ -d "$p" ]; then rmdir "$p" 2>/dev/null || left "$p: a folder install.sh made, not empty now"
       elif there "$p"; then left "$p: a folder install.sh made is something else now"; fi;;
-    enabled) if systemctl --user disable --now "$p" >/dev/null 2>&1; then echo "disabled $p"; else left "$p: could not disable the service that run enabled"; fi;;
+    enabled)   # the enablement that run added; stopped too, unless it ran before that run
+      if [ "$s" = active ]; then systemctl --user disable "$p" >/dev/null 2>&1; else systemctl --user disable --now "$p" >/dev/null 2>&1; fi &&
+        echo "disabled $p" || left "$p: could not disable the service that run enabled";;
     unit) if there "$p"; then units="$p${s:+ (its older copy is $s)}${units:+, }$units"; fi;;   # only one written; newest first, so in order
     *) left "$p: a step this rollback does not know (${K[$i]})";;
   esac
@@ -253,17 +255,20 @@ linux_rex_watcher() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
   login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
-  local cli shell_cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit was
-  cli=$(env -i HOME="$HOME" PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" \
-    bash -c '. "$1" && command -v "${REX:-rex}"' _ "$ROOT/skills/grokbot-herdr/scripts/herdr-platform" 2>/dev/null) || cli=""
+  local cli shell_cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit was ran
+  cli=$(env -i HOME="$HOME" ${XDG_CONFIG_HOME:+XDG_CONFIG_HOME="$XDG_CONFIG_HOME"} \
+    PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" bash -c '. "$1" && command -v "${REX:-rex}"' _ "$ROOT/skills/grokbot-herdr/scripts/herdr-platform" 2>/dev/null) || cli=""
   if [ -z "$cli" ]; then
     shell_cli=$(command -v "${REX:-rex}" 2>/dev/null) || shell_cli=""
-    if [ -n "$shell_cli" ]; then echo "skip the Rex watcher: its service would not find $shell_cli; set REX=\"$shell_cli\" in ~/.config/stampede/config, then run install.sh again"
-    else echo "skip the Rex watcher: no Rex CLI; for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; fi
+    if [ -n "$shell_cli" ]; then echo "skip the Rex watcher: its service would not find $shell_cli; set REX=\"$shell_cli\" in ${XDG_CONFIG_HOME:-~/.config}/stampede/config, then run install.sh again"
+    else echo "skip the Rex watcher: no Rex CLI; for Rex jobs set REX in ${XDG_CONFIG_HOME:-~/.config}/stampede/config, then run install.sh again"; fi
     return 0
   fi
-  if [ "$DRY" != 1 ] && [ "$(readlink "$HOME/.local/bin/herdr-event-rex" 2>/dev/null)" != "$helper" ]; then
-    echo "skip the Rex watcher: ~/.local/bin/herdr-event-rex is not this checkout's ($(readlink "$HOME/.local/bin/herdr-event-rex" 2>/dev/null || echo none)); install.sh --replace links it"; return 0
+  local h="$HOME/.local/bin/herdr-event-rex" linked
+  linked=$(readlink "$h" 2>/dev/null) || linked=""
+  if { [ "$DRY" != 1 ] && [ "$linked" != "$helper" ]; } ||   # a dry run: the link step would keep another checkout's
+     { [ "$DRY" = 1 ] && [ "$REPLACE" = 0 ] && { [ -e "$h" ] || [ -L "$h" ]; } && [ "$linked" != "$helper" ] && ! ours "$linked" "$helper"; }; then
+    echo "skip the Rex watcher: ~/.local/bin/herdr-event-rex is not this checkout's (${linked:-not a link}); install.sh --replace links it"; return 0
   fi
   if ! systemctl --user show-environment >/dev/null 2>&1; then
     echo "skip the Rex watcher: no systemd --user; run herdr-event-rex under your own supervisor (remote/watchdogs.md)"; return 0
@@ -283,9 +288,11 @@ RestartSec=15
 WantedBy=default.target' || return 0
   if [ "$DRY" = 1 ]; then echo "would enable and restart the Rex watcher (systemd user service herdr-event-rex)"; return 0; fi
   was=$(systemctl --user is-enabled herdr-event-rex.service 2>/dev/null || true)
-  if [ "$REPLACE" = 1 ] && [ "$was" != enabled ]; then open_backup; step enabled herdr-event-rex.service; fi
-  systemctl --user daemon-reload && systemctl --user enable herdr-event-rex.service && systemctl --user restart herdr-event-rex.service ||
-    stopped "could not load the Rex watcher; systemctl --user status herdr-event-rex says why"
+  ran=$(systemctl --user is-active herdr-event-rex.service 2>/dev/null || true)
+  systemctl --user daemon-reload && systemctl --user enable herdr-event-rex.service ||
+    stopped "could not enable the Rex watcher; systemctl --user status herdr-event-rex says why"
+  if [ "$REPLACE" = 1 ] && [ "$was" != enabled ]; then open_backup; step enabled herdr-event-rex.service "" "$ran"; fi   # it happened
+  systemctl --user restart herdr-event-rex.service || stopped "could not start the Rex watcher; systemctl --user status herdr-event-rex says why"
   echo "ok Rex watcher (systemd user service herdr-event-rex)"
 }
 linux_rex_watcher

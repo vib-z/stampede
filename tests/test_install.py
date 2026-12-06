@@ -657,6 +657,11 @@ class Install(unittest.TestCase):
         shell_only = self.run_install('--supervise', env=env)
         self.assertIn(f'skip the Rex watcher: its service would not find {rex}; set REX="{rex}" in ~/.config/stampede/config', shell_only.stdout)
         self.assertFalse(unit.exists())
+        xdg = self.home / 'xdg'   # the settings file the service reads, under XDG_CONFIG_HOME
+        (xdg / 'stampede').mkdir(parents=True)
+        (xdg / 'stampede/config').write_text(f'REX="{rex}"\n')
+        self.assertIn('would enable and restart the Rex watcher',
+                      self.run_install('--dry-run', '--supervise', env={**env, 'XDG_CONFIG_HOME': str(xdg)}).stdout)
         config = self.home / '.config/stampede/config'
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(f'REX="{rex}"\n')

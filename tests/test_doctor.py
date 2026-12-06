@@ -487,12 +487,17 @@ exit 0
                             'systemd herdr-event-rex is masked: systemctl --user unmask herdr-event-rex, then')
         self.assertIn('warn systemd herdr-event-rex is disabled: it runs now, but not after a restart',
                       self.doctor('--rex', TEST_ENABLED='disabled', TEST_ACTIVE='active', **rex).stdout)
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='masked-runtime', **rex),
+                            'systemd herdr-event-rex is masked-runtime: systemctl --user unmask --runtime herdr-event-rex')
         up = dict(TEST_ENABLED='enabled', TEST_ACTIVE='active', **rex)
         self.assert_problem(self.doctor('--rex', **up), 'Rex watcher herdr-event-rex running, but it wrote no heartbeat')
         beat = self.home / '.herdr-events/rex/heartbeat'
         beat.parent.mkdir(parents=True)
         beat.write_text(f'{int(time.time())}\n')
         self.assertRegex(self.doctor('--rex', **up).stdout, r'ok Rex watcher herdr-event-rex running \(heartbeat [0-9]s old\)\n')
+        manual = self.doctor('--rex', **rex).stdout   # no unit, but a watcher you run yourself
+        self.assertIn('warn Rex watcher runs, but not as its systemd user service', manual)
+        self.assertRegex(manual, r'ok Rex watcher herdr-event-rex running \(heartbeat [0-9]s old\)\n')
 
     def test_help_and_usage_do_not_run_health_checks(self):
         for flag in ('--help', '-h'):
