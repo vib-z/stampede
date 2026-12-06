@@ -1135,7 +1135,7 @@ class Watch(JobCase):
         self.assertIn(f'the watch of {session} ended (exit 3): again in {rex_.RESTART_AFTER}s', said)
         self.assertEqual(said.count(f'watching {session} for {job}'), 2)
 
-    def test_a_job_is_watched_only_once_its_current_listener_read_every_pane(self):
+    def test_a_job_is_watched_only_once_its_current_listener_read_every_pane_and_no_old_one_undoes_it(self):
         job = self.made()
         stub, calls = self.stub('exec sleep 60\n')
         session, key, tokens = rex_.load(job)['session'], rex_.key(job), Path(str(stub) + '.tokens')
@@ -1145,30 +1145,42 @@ class Watch(JobCase):
             return (home / 'rex/heartbeat').read_text().splitlines()[1].split()[1]
 
         def attach(listener, home):
-            with mock.patch.dict(os.environ, {'HERDR_EVENTS_HOME': str(home), 'REX': fake}):
+            """The handler's attach for listener, as the Lua hands it: whether the job is watched then, and what it said."""
+            with mock.patch.dict(os.environ, {'HERDR_EVENTS_HOME': str(home), 'REX': fake}), \
+                    contextlib.redirect_stdout(io.StringIO()) as said:
                 rex_.heard({'event': 'attach', 'session': session, 'block': '', 'listener': listener})
-                return rex_.watched(job)
+                return rex_.watched(job), said.getvalue()
 
         def looks(n, home):
+            current = tokens.read_text().split()[0] if tokens.is_file() else ''
             if n == 1:
                 self.assertTrue(self.until(tokens.is_file))
+                current = tokens.read_text().split()[0]
+                self.assertEqual((home / 'rex/listener' / key).read_text().strip(), current, 'the token it expects, before the child')
                 self.assertEqual(beat(home), 'attaching')
-                self.assertFalse(attach('an-old-listener', home), 'another listener says nothing of this one')
+                watched, said = attach('an-old-listener', home)
+                self.assertFalse(watched, 'another listener says nothing of this one')
+                self.assertIn('ATTACH stale', said)
             elif n == 2:
                 self.assertEqual(beat(home), 'attaching')
                 self.block(rex_.load(job)['agents']['lead-demo']['block'], fail=1)  # Rex does not answer: not every pane read
-                self.assertFalse(attach(tokens.read_text().split()[0], home))
+                watched, said = attach(current, home)
+                self.assertFalse(watched)
+                self.assertIn('ATTACH retry', said, 'the Lua tries again, later')
             elif n == 3:
                 self.assertEqual(beat(home), 'attaching')
                 self.block(rex_.load(job)['agents']['lead-demo']['block'], fail=None)
-                attach(tokens.read_text().split()[0], home)
+                self.assertIn('ATTACH ok', attach(current, home)[1])
             elif n == 4:
                 self.assertEqual(beat(home), 'watched')
-                with mock.patch.dict(os.environ, {'HERDR_EVENTS_HOME': str(home)}):
-                    self.assertTrue(rex_.watched(job))
+                watched, said = attach('an-old-listener', home)  # a late attach of an earlier watch
+                self.assertTrue(watched, 'an older token never replaces the ack')
+                self.assertIn('ATTACH stale', said)
+                self.assertEqual((home / 'rex/ack' / key).read_text().strip(), current)
                 (job_.events_dir() / 'jobs' / key).unlink()
             else:
                 self.assertFalse((home / 'rex/ack' / key).exists(), 'a finished job keeps no acknowledgement')
+                self.assertFalse((home / 'rex/listener' / key).exists())
                 raise KeyboardInterrupt
         self.watched(stub, looks)
 

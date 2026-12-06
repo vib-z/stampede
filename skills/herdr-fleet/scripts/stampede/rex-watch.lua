@@ -41,12 +41,13 @@ local NOTICE = { done = true, blocked = true, idle = true }  -- the states a bot
 local SESSION = os.getenv("STAMPEDE_REX_SESSION") or ""
 local LISTENER = os.getenv("STAMPEDE_REX_LISTENER") or ""  -- herdr-event-rex's token for this watch
 
-local function hand(event)
+local function hand(event)  -- what fleet-job said, also printed to the watcher's log
   local ok, r = pcall(rex.exec, { HANDLER, "_rex-event" }, { stdin = rex.json.encode(event), timeout = 60 })
   local said = ok and r and ((r.stdout or "") .. (r.stderr or "")):gsub("%s+$", "") or tostring(r)
   if said ~= "" then
     print(os.date("!%Y-%m-%dT%H:%M:%SZ") .. " " .. event.event .. " " .. event.block .. ": " .. said)
   end
+  return said
 end
 
 local states = {}   -- "block|record id" -> the last state that status record reported
@@ -123,5 +124,14 @@ rex.on("block_closed", function(ctx, ev)
 end)
 
 print("rex-watch: listening, debounce " .. DEBOUNCE .. "s")
--- each pane's state now: what came before is read once; with every pane read, fleet-job acknowledges LISTENER
-hand({ event = "attach", session = SESSION, block = "", listener = LISTENER, at = os.time() })
+-- each pane's state now: what came before is read once; with every pane read, fleet-job acknowledges LISTENER. When a
+-- pane could not be read (ATTACH retry), it attaches again after 5, 10, 20, 40, then every 60 seconds, until it can.
+local tries = 0
+local function attach()
+  local said = hand({ event = "attach", session = SESSION, block = "", listener = LISTENER, at = os.time() })
+  if said:find("ATTACH retry", 1, true) then
+    tries = tries + 1
+    rex.after(math.min(60, 5 * 2 ^ (tries - 1)), attach)
+  end
+end
+attach()

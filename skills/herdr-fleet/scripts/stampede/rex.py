@@ -342,8 +342,8 @@ def watch():
     failed) starts again RESTART_AFTER seconds after it ended, while the job is open. Each look writes
     <HERDR_EVENTS_HOME>/rex/heartbeat, which stampede doctor --rex reads: the time, then one line per open job, its key,
     its watch and its session. A watch is watched once its listener acknowledged it (each gets its own token,
-    STAMPEDE_REX_LISTENER; its attach, done, writes the token in ack/<key>: attach), attaching while it runs without
-    that, and down once it ended. One at a time: a second one exits 0."""
+    STAMPEDE_REX_LISTENER, kept in listener/<key> before it starts; its attach, done, writes the token in ack/<key>:
+    attach), attaching while it runs without that, and down once it ended. One at a time: a second one exits 0."""
     state = watch_dir()
     state.mkdir(parents=True, exist_ok=True)
     with (state / 'watch.lock').open('a') as lock:
@@ -364,8 +364,9 @@ def watch():
                             print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} stopped watching {session}: its job is finished', flush=True)
                             stop(child)
                         del children[name]
-                        with contextlib.suppress(OSError):
-                            (state / 'ack' / name).unlink()
+                        for gone in (state / 'ack' / name, state / 'listener' / name):
+                            with contextlib.suppress(OSError):
+                                gone.unlink()
                     elif ended is None and child.poll() is not None:
                         entry[3] = now
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} the watch of {session} ended (exit {child.returncode}): '
@@ -377,6 +378,7 @@ def watch():
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} watching {session} for {job}', flush=True)
                         cli, started = os.environ.get('REX', 'rex'), started + 1
                         token = f'{os.getpid()}.{started}.{time.time_ns()}'
+                        keep(state / 'listener' / name, token)  # the one listener whose attach can make the job watched
                         try:
                             children[name] = [session, subprocess.Popen(
                                 [cli, '--autostart=false', 'do', '-s', session, str(WATCH)],
@@ -597,18 +599,31 @@ def write_due(job):
 def attach(job, listener=''):
     """A job's watch just began, at the watcher's start or again after a gap: each pane's records as Rex shows them now
     are heard as its records (snapshot) and a notice each, so a lead already at a dialog is reported, and a pane gone
-    meanwhile as closed. A state already on record is no news, and a transition is relayed once (noticed). Once every
-    pane was read, its listener's token goes in ack/<key> (watch): the job is watched from then."""
+    meanwhile as closed. A state already on record is no news, and a transition is relayed once (noticed). The ack:
+    only the listener the watcher expects (listener/<key>) acknowledges, so an older one never replaces it. Once every
+    pane was read, its token goes in ack/<key> (watch), and the job is watched: ATTACH ok. ATTACH retry when a pane could
+    not be read (rex-watch.lua attaches again, later), ATTACH stale for another listener."""
     read = [look(job, entry['block']) for entry in load(job)['agents'].values()]
     write_due(job)
-    if all(read) and listener:
-        folder = watch_dir() / 'ack'
-        folder.mkdir(parents=True, exist_ok=True)
-        temporary = folder / f'.{key(job)}.{os.getpid()}'
-        temporary.write_text(listener + '\n')
-        os.replace(temporary, folder / key(job))
+    expected = (watch_dir() / 'listener' / key(job))
+    current = bool(listener) and expected.is_file() and expected.read_text().strip() == listener
+    if current and all(read):
+        keep(watch_dir() / 'ack' / key(job), listener)
+        print('ATTACH ok')
+    elif current:
+        print(f'ATTACH retry: {read.count(False)} pane(s) could not be read')
+    elif listener:
+        print('ATTACH stale: not the listener this job is watched by')
     deliver(job)
     return 0
+
+
+def keep(path, text):
+    """path holds text, written whole (a temporary file, then a rename)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.parent / f'.{path.name}.{os.getpid()}'
+    temporary.write_text(text + '\n')
+    os.replace(temporary, path)
 
 
 def look(job, block):
