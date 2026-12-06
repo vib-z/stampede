@@ -391,6 +391,8 @@ Here is a job with plan review:
 $ stampede new --file ask.md --pane <pane id> --name seller-copy --front-door --review
 lead-seller-copy ~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
 $ J=~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
+$ ls $J/plan.md   # the lead has written its plan; outbox 001 is not it
+~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/plan.md
 $ stampede approve $J --item 1 --by "owner in desktop chat: 'ok - lets go'"
 stampede approve: outbox 001 sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> "PLAN READY" --file plan.md), and only the owner's yes to that item is approved
 $ stampede post $J "PLAN READY: one Sonnet build, one review" --file $J/plan.md      # the lead
