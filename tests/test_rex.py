@@ -558,6 +558,26 @@ class Owner(JobCase):
             self.assertIn(f'outbox {n} changed since it reached', err)
             self.assertFalse((job / 'approved').exists())
 
+    def test_a_copy_replaced_after_its_post_and_put_back_is_never_approved(self):
+        for where in ('bot', 'front'):
+            job = self.made(*(('--front-door',) if where == 'front' else ()), name=where + '-aba',
+                            **({'HERDR_EVENTS_OWNER': 'alpha'} if where == 'bot' else {}))
+            plan = job / 'plan.md'
+            plan.write_text('# Plan A\nOne pane.\n')
+            self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 0)
+            self.assertEqual(self.cli('wait', job, '--timeout', '0')[0], 0)
+            copy = job / 'outbox/001/plan.md'
+            for text in ('# Plan B\nTwo panes.\n', '# Plan A\nOne pane.\n'):  # as sed -i does: a new file put in its place
+                fresh = copy.with_name('.sed')
+                fresh.write_text(text)
+                fresh.chmod(0o444)
+                os.replace(fresh, copy)
+            with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
+                code, out, err = self.cli('approve', job, '--item', '1', '--by', 'owner')
+            self.assertEqual(code, 2, where)
+            self.assertIn('a copy outbox 001 sent was replaced or rewritten since it was posted', err)
+            self.assertFalse((job / 'approved').exists())
+
     def test_a_plan_posted_before_receipts_were_kept_is_posted_again_and_never_fingerprinted_later(self):
         job = self.made('--front-door', name='upgraded')
         plan = job / 'plan.md'
