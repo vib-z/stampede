@@ -569,7 +569,7 @@ class Heard(JobCase):
 
     def hook(self, action, **payload):
         """The worker's own hook, through the real hook entry point."""
-        return self.cli('hook', action, self.made_job, '--agent', 'build-x', json.dumps(payload))
+        return self.cli('hook', '--agent', 'build-x', action, self.made_job, json.dumps(payload))  # as agents.py writes it
 
     def inbox(self):
         path = self.made_job / 'inbox.log'
@@ -735,7 +735,7 @@ class DeliverRex(JobCase):
 
     def wake(self, path):
         """The lead's file hook, through its real entry point: (exit, what it hands the lead)."""
-        code, out, err = self.cli('hook', 'wake', self.made_job, '--agent', 'lead-demo', json.dumps({'file_path': str(path)}))
+        code, out, err = self.cli('hook', '--agent', 'lead-demo', 'wake', self.made_job, json.dumps({'file_path': str(path)}))
         return code, err.splitlines()
 
     def test_each_file_the_hook_missed_gets_one_unread_line_and_its_hook_then_takes_every_line_once(self):

@@ -329,6 +329,7 @@ def g14():
     brief = valid_brief(job.job, 'build-claude')
     start = lambda: lead(ev, job, 'start', job.job, 'build-claude', '--kind', 'claude', '--pane', f'{job.WS}:p2', '--brief', brief)[0]
     before = start()
+    lead(ev, job, 'post', job.job, 'PLAN READY', '--file', job.job / 'plan.md')  # the bot approves only the plan it was sent
     outside(ev, job, 'approve', job.job, '--by', 'owner in grokbot chat')
     after = start()
     (job.job / 'plan.md').write_text('Size: small\n\nTwo workers now.\n')

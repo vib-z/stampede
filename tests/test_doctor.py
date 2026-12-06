@@ -450,8 +450,9 @@ echo disabled; exit 1
         beat = self.home / '.herdr-events/rex/heartbeat'
         beat.parent.mkdir(parents=True)
         beat.write_text(f'{int(time.time()) - 300}\n')
-        self.assert_problem(self.doctor('--rex', TEST_REX_WATCH='1', **rex),
-                            'Rex watcher local.herdr-event-rex running, but its heartbeat is 300s old: launchctl kickstart -k gui/')
+        stale = self.doctor('--rex', TEST_REX_WATCH='1', **rex)
+        self.assert_problem(stale, 'Rex watcher local.herdr-event-rex running, but its heartbeat is ')
+        self.assertRegex(stale.stdout, r'its heartbeat is 30\ds old: launchctl kickstart -k gui/')  # a slow runner adds a second
         jobs = self.home / '.config/herdr-events/jobs'
         jobs.mkdir(parents=True, exist_ok=True)
         for key in ('rex-00000000000a', 'rex-00000000000b', 'rex-00000000000c', 'rex-00000000000d'):
