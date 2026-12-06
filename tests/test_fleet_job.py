@@ -1282,6 +1282,10 @@ class FrontDoor(unittest.TestCase):
         (there / 'DATA.md').write_text('second\n')
         self.quiet(owner_.post, self.job, 'two', [str(self.job / 'outbox/001/data.md'), str(there / 'DATA.md')])
         self.assertEqual((self.job / 'outbox/002/data.md').read_text(), 'second\n', 'the last file given, as before')
+        last = Path(tempfile.mkdtemp())
+        (last / 'data.md').write_text('third\n')
+        self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md'), str(there / 'DATA.md'), str(last / 'data.md')])
+        self.assertEqual((self.job / 'outbox/003/data.md').read_text(), 'third\n', 'the last file given wins, though a name between differs by case')
 
     def test_post_numbers_items_copies_files_and_logs_one_line(self):
         shot = Path(tempfile.mkdtemp()) / 'after.png'

@@ -262,7 +262,8 @@ def outbox_post(job, kind, text, files=(), answer=None):
                 source = Path(f).expanduser().absolute()
                 if not source.is_file():
                     raise ValueError(f'no file {source} to post')
-                sources[source.name] = source  # one copy per name: the last given, as when each overwrote the one before
+                sources.pop(source.name, None)  # one copy per name, copied in the order last given: the last wins, as on main
+                sources[source.name] = source
             (box / n).mkdir()
             try:
                 for name, source in sources.items():
