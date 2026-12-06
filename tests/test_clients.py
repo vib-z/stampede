@@ -371,6 +371,7 @@ class Outcomes(unittest.TestCase):
                                  (job.bot, job.bot, POST, '001'))
                 self.assertNotIn('pane', event['payload'])
                 self.assertEqual([Path(f).name for f in event['payload']['files']], ['plan.md'])
+                self.assertFalse(Path(event['payload']['files'][0]).stat().st_mode & 0o222, 'the copy the bot shows is read-only')
                 self.refused(job, 'approve plan inside', f'in a job the bot {job.bot} relays, approve runs only from the bot', SAY_SO)
                 self.ok(job, 'approve plan')
                 self.assertIn('plan ', (job.job / 'approved').read_text(), 'the bot recorded the yes to the plan it was sent')
