@@ -643,7 +643,12 @@ class Install(unittest.TestCase):
 
     def test_linux_rex_watcher_is_a_systemd_user_service_when_its_service_finds_the_rex_cli(self):
         env = self._linux_env('#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$HOME/systemctl-calls"\n'
-                              'case "$1 $2" in "--user show-environment") exit 0;; "--user is-enabled") echo disabled;; esac\nexit 0\n')
+                              'case "$1 $2" in\n'
+                              '  "--user show-environment") [ -z "${FAKE_MGR_XDG:-}" ] || echo "XDG_CONFIG_HOME=$FAKE_MGR_XDG"; exit 0;;\n'
+                              '  "--user is-enabled") cat "$HOME/rex-enabled" 2>/dev/null || echo disabled;;\n'
+                              '  "--user enable") [ "$3" = herdr-event-rex.service ] && echo enabled > "$HOME/rex-enabled";;\n'
+                              '  "--user disable") echo disabled > "$HOME/rex-enabled";;\n'
+                              'esac\nexit 0\n')
         bin_dir = self.home / 'fake-bin'
         (bin_dir / 'uname').write_text('#!/bin/bash\necho Linux\n')
         (bin_dir / 'uname').chmod(0o755)
@@ -655,12 +660,14 @@ class Install(unittest.TestCase):
         rex.write_text('#!/bin/bash\nexit 0\n')
         rex.chmod(0o755)
         shell_only = self.run_install('--supervise', env=env)
-        self.assertIn(f'skip the Rex watcher: its service would not find {rex}; set REX="{rex}" in ~/.config/stampede/config', shell_only.stdout)
+        self.assertIn(f'skip the Rex watcher: its service would not find {rex}; set REX="{rex}" in {self.home}/.config/stampede/config', shell_only.stdout)
         self.assertFalse(unit.exists())
-        xdg = self.home / 'xdg'   # the settings file the service reads, under XDG_CONFIG_HOME
+        xdg = self.home / 'xdg'   # the settings file the service reads: under the user manager's XDG_CONFIG_HOME, not the shell's
         (xdg / 'stampede').mkdir(parents=True)
         (xdg / 'stampede/config').write_text(f'REX="{rex}"\n')
         self.assertIn('would enable and restart the Rex watcher',
+                      self.run_install('--dry-run', '--supervise', env={**env, 'FAKE_MGR_XDG': str(xdg)}).stdout)
+        self.assertIn('its service would not find',
                       self.run_install('--dry-run', '--supervise', env={**env, 'XDG_CONFIG_HOME': str(xdg)}).stdout)
         config = self.home / '.config/stampede/config'
         config.parent.mkdir(parents=True, exist_ok=True)
@@ -678,6 +685,7 @@ class Install(unittest.TestCase):
         self.assertIn('--user enable herdr-event-rex.service\n--user restart herdr-event-rex.service', calls)
         self.assertNotIn('Rex watcher', self.run_install('--no-supervise', env=env).stdout)
         unit.unlink()
+        (self.home / 'rex-enabled').write_text('disabled\n')   # as before an install that enables it
         replaced = self.run_install('--replace', '--supervise', env=env)
         self.assertEqual(replaced.returncode, 0, replaced.stderr)
         rollback = next((self.home / '.local/state/stampede').glob('backup-*/rollback.sh'))

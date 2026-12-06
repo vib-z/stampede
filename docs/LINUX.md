@@ -48,13 +48,13 @@ Otherwise, when `flock` is installed, it starts one `herdr-event-supervise` loop
 
 ## The Rex watcher
 
-For [Rex](REX.md) jobs, `install.sh` also writes `herdr-event-rex.service` in `${XDG_CONFIG_HOME:-~/.config}/systemd/user/` (`Type=exec`, `Restart=always`, 15 s apart), enables it and restarts it, so it runs this checkout's code. It does so only when:
+For [Rex](REX.md) jobs, `install.sh` also writes `herdr-event-rex.service` in the user manager's `$XDG_CONFIG_HOME/systemd/user/` (by default `~/.config/systemd/user/`) (`Type=exec`, `Restart=always`, 15 s apart), enables it and restarts it, so it runs this checkout's code. It does so only when:
 
 - `systemctl --user` answers, and `HOME` is the login home (or `--supervise`);
-- its service will find the Rex CLI: `REX` in `${XDG_CONFIG_HOME:-~/.config}/stampede/config`, else `rex` on the `PATH` the watcher sets (`~/.local/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`). A `rex` only on your shell's `PATH` is not enough: the installer prints the `REX=` line to add;
+- its service will find the Rex CLI: `REX` in the settings file the user manager's `XDG_CONFIG_HOME` points to (by default `~/.config/stampede/config`), else `rex` on the `PATH` the watcher sets (`~/.local/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`). A `rex` only on your shell's `PATH` is not enough: the installer prints the `REX=` line to add;
 - `~/.local/bin/herdr-event-rex` links to this checkout (`--replace` takes it over).
 
-Otherwise it says why it skipped. A failed write or `systemctl` call stops the install, with the rollback line under `--replace`, and a rollback disables the service if that run enabled it, and stops it unless it ran before that run.
+Otherwise it says why it skipped. A failed write or `systemctl` call stops the install, with the rollback line under `--replace`, and a rollback disables the service if that run enabled it (and it is enabled still), and stops it unless it ran before that run.
 
 - `stampede doctor --rex` checks it: `ok Rex watcher herdr-event-rex running (heartbeat 5s old)`, and a line per open Rex job. A masked service, or one disabled or not active, is a `PROBLEM` with its fix; a disabled one that runs is a `warn`, as is a watcher that runs but not as the service.
 - Its log: `journalctl --user -u herdr-event-rex`. To stop it: `systemctl --user disable --now herdr-event-rex`.
