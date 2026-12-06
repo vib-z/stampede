@@ -49,11 +49,11 @@ herdr-event-flush  # send what is queued, oldest first
   - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
 - **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): a plan, files, a decision or a report. Show the owner its text and files; a yes to a plan is `stampede approve <job> --item <outbox> --by "owner in <bot> chat"`.
   - A held post goes out once its route has a URL; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
-- **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` adds nothing. With `finish.auto_close` on (not on Rex) it has `auto_close` `pending`, then one `closed` (`summary` names `reopen.sh`) or `kept` (`summary` says why), with `workspace` and `owner`.
+- **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` adds nothing. With `finish.auto_close` on (TUI jobs only) it has `auto_close` `pending`, then one `closed` (`summary` names `reopen.sh`) or `kept` (`summary` says why), with `workspace` and `owner`.
 
 ## How often
 - In a workspace with no open job, one message per turn end: the same pane and state to one route inside 120 seconds is sent once, if queued.
-- Blocked and permission prompts for one pane are one message for 120 seconds (on Rex, one per episode). Every question and every gate is its own message.
+- Blocked and permission prompts for one pane are one message for 120 seconds (the Rex watcher's: one per episode). Every question and every gate is its own message.
 
 ## While a job is open
 
