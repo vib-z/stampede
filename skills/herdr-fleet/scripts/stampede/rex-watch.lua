@@ -124,12 +124,13 @@ rex.on("block_closed", function(ctx, ev)
 end)
 
 print("rex-watch: listening, debounce " .. DEBOUNCE .. "s")
--- each pane's state now: what came before is read once; with every pane read, fleet-job acknowledges LISTENER. When a
--- pane could not be read (ATTACH retry), it attaches again after 5, 10, 20, 40, then every 60 seconds, until it can.
+-- each pane's state now: what came before is read once; with every pane read, fleet-job acknowledges LISTENER. Unless
+-- it answered ATTACH ok or ATTACH stale (a pane it could not read, a handler that timed out or said nothing), it attaches
+-- again after 5, 10, 20, 40, then every 60 seconds, until it can.
 local tries = 0
 local function attach()
   local said = hand({ event = "attach", session = SESSION, block = "", listener = LISTENER, at = os.time() })
-  if said:find("ATTACH retry", 1, true) then
+  if not (said:find("ATTACH ok", 1, true) or said:find("ATTACH stale", 1, true)) then
     tries = tries + 1
     rex.after(math.min(60, 5 * 2 ^ (tries - 1)), attach)
   end

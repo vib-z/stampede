@@ -901,6 +901,12 @@ class Heard(JobCase):
         self.assertIn('ATTACH ok', self.hear(block='', event='attach', listener='after-a-restart')[1])
         self.assertEqual(rex_.acked(rex_.key(self.made_job)), 'after-a-restart', 'the job is watched again')
 
+    def test_the_lua_attaches_again_unless_the_handler_said_ok_or_stale(self):
+        """No Lua runs in the suite: rex-watch.lua's stop is checked against the two replies after which attach() is done."""
+        lua = rex_.WATCH.read_text()
+        self.assertIn('if not (said:find("ATTACH ok", 1, true) or said:find("ATTACH stale", 1, true)) then', lua)
+        self.assertNotIn('said:find("ATTACH retry"', lua, 'a handler that timed out or said nothing tries again too')
+
     def test_records_removed_together_are_one_change_so_a_blocked_pane_that_exits_is_dead(self):
         self.hear(event='status', record='', state='idle')
         self.hear(event='status', record='perm', state='blocked', kind='permission')
