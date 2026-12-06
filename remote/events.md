@@ -1,6 +1,6 @@
 # Events: how a bot hears back without polling
 
-When an agent ends a turn, gets stuck or needs an answer, one JSON message goes to the bot's webhook: the bot never polls. A lead inside Herdr does not need this: its hooks wake it. A Herdr Core job's events: [events-core.md](events-core.md).
+When an agent ends a turn, gets stuck or needs an answer, one JSON message goes to the bot's webhook: the bot never polls. A lead in Herdr does not need this: its hooks wake it. A Herdr Core job's events: [events-core.md](events-core.md).
 
 ## Do
 - Give each bot a route: a webhook URL and secret, in a file only you can read.
@@ -30,10 +30,10 @@ herdr-event-flush                                    # send what is queued, olde
 ## Routes
 - A tagged workspace's events go to the route named after its tag. An untagged workspace, or a bot with no route file, uses the `default` route for its turn events; with `HERDR_EVENTS_FALLBACK_ROUTE` naming a route, a bot with no route file uses it. With neither, an event is logged only.
 - A Codex turn with no Herdr pane or Core terminal (the Codex desktop app) is skipped. With `HERDR_EVENTS_FALLBACK_ROUTE` set, it goes to that route as source `codex-desktop`, with no workspace or owner; each thread and turn is one event.
-- A question, a gate or a post, and `stampede finish` (not on Rex), in a job a bot started, go only through that bot's own route, with `herdr-event-post --strict`.
-  - No route of its own: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
-  - A route with no URL holds it instead of dropping it. The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
-- A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag; with no bot or no valid key, none leave the machine. Besides a question, gate or post (as above), they are `--owned`, `finish` included: with no route or URL, even once queued, held in `dead/` and logged, with no line to the lead.
+- A question, a gate or a post in a job a bot started goes only through that bot's own route, with `herdr-event-post --strict`, as does `stampede finish` (not on Rex).
+  - No route of its own, or no URL: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
+  - A question, gate or post queued before its route lost its URL is held (a `done`, dropped). The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
+- A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag; with no bot or no valid key, none leave the machine. Besides a question, gate or post (as above), they are `--owned`, `finish` included: with no route or URL, even once queued, held in `dead/` and logged, no line to the lead.
 - **Delivery:** an HTTP POST of the JSON to `URL`, with `Authorization: Bearer <KEY>` when `KEY` is set. URL and KEY are never logged.
 - **A failed send** waits in the queue, `HERDR_EVENTS_HOME` (default `~/.herdr-events`). After an outage only each pane's newest event goes; after 24 h an event moves to `dead/`.
 - **Log:** `~/Library/Logs/herdr-events.log` on macOS, `${XDG_STATE_HOME:-~/.local/state}/herdr-events.log` on Linux.
@@ -48,11 +48,11 @@ herdr-event-flush                                    # send what is queued, olde
   - `deny`: `stampede tell <job> lead "<the owner's words>"`, for a no or anything else.
   - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
 - **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner its text and files; a yes to a plan is `approve --item <outbox>`.
-  - A post held for a route with no URL goes out once the route has one; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
+  - A held post goes out once its route has a URL; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
 - **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` sends nothing. With `finish.auto_close` on it also has `auto_close` `pending`, and later one `closed` (the workspace closed; `summary` names `reopen.sh`) or `kept` (`summary` says why it stayed open), with `workspace` and `owner`.
 
 ## How often
-- In a workspace with no open job, one message per turn end: the same pane and state to the same route inside 120 seconds is sent once, and only a queued one counts.
+- In a workspace with no open job, one message per turn end: the same pane and state to one route inside 120 seconds is sent once, if queued.
 - Blocked and permission prompts for one pane are one message for 120 seconds. Every question and every gate is its own message.
 
 ## While a job is open
