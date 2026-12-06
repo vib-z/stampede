@@ -1363,6 +1363,20 @@ class RexRelayScripts(Shell):
             self.assertIn('want a workspace id, hc-<12 hex> or rex-<12 hex>', result.stderr)
         self.assertEqual(self.queued(), [])
 
+    def test_an_event_that_names_itself_rex_but_binds_to_no_rex_job_is_dropped_here(self):
+        (self.events / 'routes/default').write_text('URL=http://127.0.0.1:9/default\n')
+        for event in ({'source': 'claude', 'state': 'StopFailure', 'workspace': 'rex-0123', 'pane': 'block:01a2-77'},  # the probe
+                      {'source': 'claude', 'state': 'StopFailure', 'pane': 'block:01a2-77'},  # a Rex pane, no key
+                      {'source': 'rex', 'state': 'dead', 'pane': 'block:01a2-77', 'workspace': 'w1'}):  # Rex's own, no key
+            result = self.post(**event)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.queued(), [], event)
+            self.assertIn('rex-dropped (an event of a Rex pane with no valid Rex job key', self.log())
+        result = self.post('--strict', source='stampede', state='question', pane='block:01a2-77', owner='alpha', ask='x')
+        self.assertEqual(result.returncode, 6, 'strict, it is refused')
+        self.assertIn('an event of a Rex pane with no valid Rex job key', result.stderr)
+        self.assertEqual(self.queued(), [])
+
     def test_owner_sets_a_rex_tag_only_while_its_job_is_open_and_never_asks_herdr(self):
         refused = self.run_script('herdr-events-owner', self.KEY, 'alpha')
         self.assertEqual((refused.returncode, refused.stderr.strip()), (2, f'no open job {self.KEY} (no marker in {self.events}/jobs)'))

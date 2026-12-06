@@ -46,7 +46,8 @@ ws=$(jq -r '.workspace // empty' <<<"$payload")
 # An explicit workspace names files (owner tag, job marker) only when well formed: a Core key is hc- and 12 lowercase
 # hex, a Rex job's key rex- and 12 lowercase hex; anything else holding characters outside [A-Za-z0-9_-] is no
 # workspace either. --strict refuses it (6).
-malformed=0
+malformed=0; rexish=0
+case "$ws" in rex-*) rexish=1;; esac
 case "$ws" in
   hc-*) [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]] || malformed=1;;
   rex-*) [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]] || malformed=1;;
@@ -56,6 +57,13 @@ if [ "$malformed" = 1 ]; then
   [ "$STRICT" = 1 ] && refuse 6 "malformed workspace $(printf '%q' "$ws" | cut -c1-60): want a workspace id, hc-<12 hex> or rex-<12 hex>"
   log "dropped malformed workspace $(printf '%q' "$ws" | cut -c1-60): $summary"
   ws=""; payload=$(jq -c 'del(.workspace)' <<<"$payload")
+fi
+# An event of a Rex pane (a rex- key, source rex, or a pane block:<id>) goes only to its Rex job's bot (below). One with
+# no valid rex-<12 hex> key binds to no job: it is dropped here, strict or not, and never reaches another route.
+[ "$(jq -r '(.source // "") == "rex" or ((.pane // "") | tostring | startswith("block:"))' <<<"$payload")" = true ] && rexish=1
+if [ "$rexish" = 1 ] && ! [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]]; then
+  [ "$STRICT" = 1 ] && refuse 6 "an event of a Rex pane with no valid Rex job key: want rex-<12 hex>"
+  log "rex-dropped (an event of a Rex pane with no valid Rex job key: it binds to no job, so nothing leaves this machine): $summary"; exit 0
 fi
 # The fallback route is only the name of a route in the routes folder (herdr_fallback_route); anything else
 # is ignored, and events go as they would without it.

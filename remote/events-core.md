@@ -5,7 +5,8 @@ A job started with `stampede new --core` has no Herdr workspace. The rest of the
 ## The key
 - The job's key, `hc-<12 hex>` (in `<job>/workspace`), stands in for the workspace id: in its marker (`jobs/<key>`), its owner tag (`owners/<key>`) and every event's `workspace`.
 - A Core terminal is named `hc:<key>/<address>` in `pane`.
-- An explicit `workspace` must be well formed: `hc-` and 12 lowercase hex, or only letters, digits, `_` and `-`. `herdr-event-post --strict` refuses another (exit 6), and an ordinary event drops it, so it never picks an owner tag.
+- An explicit `workspace` must be well formed: `hc-` or `rex-` and 12 lowercase hex, or only letters, digits, `_` and `-`. `herdr-event-post --strict` refuses another (exit 6), and an ordinary event drops it, so it never picks an owner tag.
+- An event of a Rex pane (a `rex-` key, source `rex`, or a pane `block:<id>`) with no valid key is dropped whole (`rex-dropped` in the log; `--strict`: exit 6), so it never reaches another route.
 - Plain turn ends (`hc` done and idle) stay on the machine while its marker is there, as for a workspace.
 
 ## A Core-native job: the sweep

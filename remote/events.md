@@ -33,7 +33,7 @@ herdr-event-flush                                    # send what is queued, olde
 - A question, a gate or a post, and `stampede finish` (not on Rex), in a job a bot started, go only through that bot's own route, with `herdr-event-post --strict`.
   - No route of its own: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
   - A route with no URL holds it instead of dropping it. The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
-- A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag; with no bot, none leave the machine. Besides a question, gate or post (as above), they are `--owned`, `finish` included: with no route or URL for that bot, even once queued, held in `dead/` and logged, with no line to the lead.
+- A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag; with no bot or no valid key, none leave the machine. Besides a question, gate or post (as above), they are `--owned`, `finish` included: with no route or URL, even once queued, held in `dead/` and logged, with no line to the lead.
 - **Delivery:** an HTTP POST of the JSON to `URL`, with `Authorization: Bearer <KEY>` when `KEY` is set. URL and KEY are never logged.
 - **A failed send** waits in the queue, `HERDR_EVENTS_HOME` (default `~/.herdr-events`). After an outage only each pane's newest event goes; after 24 h an event moves to `dead/`.
 - **Log:** `~/Library/Logs/herdr-events.log` on macOS, `${XDG_STATE_HOME:-~/.local/state}/herdr-events.log` on Linux.
