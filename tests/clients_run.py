@@ -163,8 +163,8 @@ class Job:
             env.update(HC_TERMINAL_ID='t9', HC_TERMINAL_SOCKET=str(self.root / 't9.sock'), HC_SCOPE='t9')
         elif where == 'rex':  # a chat in a Rex pane of the owner's own session
             env.update(REX_BLOCK='block:00000000-0000-7000-8000-999999999999', REX_SERVER='unix:///fake/server.sock', TERM_PROGRAM='rex')
-        if self.bot and (self.on_core or self.row['owner_from'] == 'env'):
-            env['HERDR_EVENTS_OWNER'] = self.bot  # on Core there is no workspace to tag
+        if self.bot and (self.on_core or self.on_rex or self.row['owner_from'] == 'env'):
+            env['HERDR_EVENTS_OWNER'] = self.bot  # on Core and Rex there is no workspace to tag
         return env
 
     def lead_env(self):
@@ -172,18 +172,18 @@ class Job:
         if self.backend == 'tui':
             return {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
                     'HERDR_WORKSPACE_ID': self.WS}
-        if self.on_rex:
-            return {**self.base, 'REX_BLOCK': self.block_of(self.LEAD), 'REX_SERVER': 'unix:///fake/server.sock'}
         owner = (self.job / 'owner').read_text().strip() if (self.job / 'owner').is_file() else ''
-        return {**self.base, 'STAMPEDE_JOB_KEY': self.key, 'HC_TERMINAL_ID': self.address(self.LEAD),
-                **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
+        mine = {'STAMPEDE_JOB_KEY': self.key, **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
+        if self.on_rex:
+            return {**self.base, **mine, 'REX_BLOCK': self.block_of(self.LEAD), 'REX_SERVER': 'unix:///fake/server.sock'}
+        return {**self.base, **mine, 'HC_TERMINAL_ID': self.address(self.LEAD)}
 
     # running commands
-    def run(self, step, argv, env, host=None):
+    def run(self, step, argv, env, host=None, stdin=None):
         if host:
             result = detached([str(a) for a in argv], env, host, self.root)
         else:
-            done = subprocess.run([str(a) for a in argv], env=env, capture_output=True, text=True, timeout=60)
+            done = subprocess.run([str(a) for a in argv], env=env, input=stdin, capture_output=True, text=True, timeout=60)
             result = done.returncode, done.stdout, done.stderr
         self.steps[step] = result
         return result
@@ -322,6 +322,10 @@ class Job:
             self.front('tag', BOT_SCRIPTS / 'herdr-events-owner', self.WS, self.bot)
         self.front('new', 'new', '--file', ask, '--pane', root_pane, '--name', self.NAME, *lead)
 
+    def last_item(self):
+        """The newest outbox item's number: the post whose plan the owner says yes to."""
+        return max(p.stem for p in (self.job / 'outbox').glob('[0-9]*.md'))
+
     def heard(self):
         """What reached the lead: its inbox file, or on a native job what Core typed into its terminal."""
         return '\n'.join(self.sent(self.LEAD)) if self.backend == 'native' else self.inbox()
@@ -348,8 +352,9 @@ class Job:
             self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
             wait('wait plan')
             inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
-            self.front('approve inside', 'approve', self.job, '--by', 'owner', where=inside)
-            self.front('approve', 'approve', self.job, '--by', f"owner in {self.client} chat: 'yes'")
+            item = self.last_item()
+            self.front('approve inside', 'approve', self.job, '--item', item, '--by', 'owner', where=inside)
+            self.front('approve', 'approve', self.job, '--item', item, '--by', f"owner in {self.client} chat: 'yes'")
             out = self.lead('gate', 'ask', self.job, '--gate', '--sha', SHA, '--pr', '3', GATE)[1]
             self.ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
             wait('wait gate')
@@ -387,8 +392,10 @@ class Job:
         """The lead ends: Core holds no live lead, or Herdr no longer has the agent."""
         if self.backend == 'native':
             return self.terminal(self.address(self.LEAD), state='finished', reason='killed', status=None)
-        if self.on_rex:  # the lead's CLI ended: its kept-open pane reports nothing
-            return self.rex_block(self.LEAD, records=[])
+        if self.on_rex:  # the lead's CLI ended and Rex closed its pane (a pane with no status is not gone)
+            state = self.rex_state()
+            del state['blocks'][self.block_of(self.LEAD)]
+            return self.rex_shape(state)
         state = json.loads((self.herdr / 'state.json').read_text())
         state['agent get ' + self.LEAD] = {'error': 'agent_not_found'}
         (self.herdr / 'state.json').write_text(json.dumps(state))
@@ -422,7 +429,7 @@ class Job:
     def question(self):
         """O4: the lead asks; the client's channel gets it; the client's answer reaches the lead. Then the lead posts."""
         self.lead('ask', 'ask', self.job, QUESTION, '--option', ANSWER, '--option', 'no')
-        if self.on_rex:  # finding F19: a local Rex job has no phone, so ask refuses
+        if self.on_rex and not self.bot:  # finding F19: a local Rex job has no phone, so ask refuses
             pass
         elif self.bot:
             event = next(q['payload'] for q in self.queued() if q['payload'].get('state') == 'question')
@@ -430,14 +437,22 @@ class Job:
             self.front('answer', STAMPEDE, *answer[1:-1], answer[-1].replace("<the owner's words>", ANSWER))
         else:
             self.until(lambda: ANSWER in self.inbox())
-        self.lead('post', 'post', self.job, POST)  # O4 too: a bot hears a post; the outbox stays the record
+        if not self.bot:
+            self.lead('post', 'post', self.job, POST)  # O4 too: the outbox stays the record
+            return
+        (self.job / 'plan.md').write_text('One worker writes hello.\n')  # a bot hears the post, and approves only that plan
+        self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
+        inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
+        item = self.last_item()
+        self.front('approve plan inside', 'approve', self.job, '--item', item, '--by', 'owner', where=inside)
+        self.front('approve plan', 'approve', self.job, '--item', item, '--by', f"owner in {self.bot} chat: 'yes'")
 
     def gate(self):
         """O5: the lead asks a gate. Before the owner's yes, and after each approve-gate that must be refused, gate-ok
         refuses and no yes is recorded (`closed`); then the real yes, the bot's approve-gate over ssh or the tap on the
         phone card, opens it for that commit only."""
         out = self.lead('gate', 'ask', self.job, '--gate', '--kind', 'merge', '--sha', SHA, '--pr', '3', GATE)[1]
-        if self.on_rex:  # finding F19: no phone, so no gate is asked; the merge stays the owner's
+        if self.on_rex and not self.bot:  # finding F19: no phone, so no gate is asked; the merge stays the owner's
             return
         self.ident = ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
         event = next((q['payload'] for q in self.queued() if q['payload'].get('gate') == ident), None)
@@ -455,7 +470,8 @@ class Job:
                 self.front('typed ' + text, 'tell', self.job, 'lead', text)
                 closed('typed ' + text)
         refused = [('approve other commit', OTHER_SHA, None), ('approve inside Herdr', SHA, 'inside'),
-                   ('approve in a Core terminal', SHA, 'core')] + ([] if self.bot else [('approve', SHA, None)])
+                   ('approve in a Core terminal', SHA, 'core')] + ([('approve inside Rex', SHA, 'rex')] if self.on_rex else []) \
+            + ([] if self.bot else [('approve', SHA, None)])
         for name, sha, where in refused:  # a local job's own approve-gate is refused too: its yes is the phone's
             self.front(name, *approve, sha, where=where)
             closed(name)
@@ -531,8 +547,22 @@ class Job:
 
     def no_poll(self):
         """O9: while the job is open, the lead's plain turn end stays on the machine and its block reaches the job's bot,
-        as the Herdr plugin (TUI) or the job's follower (Core) posts them. Rex has no relay: nothing to post."""
+        as the Herdr plugin (TUI), the job's follower (Core) or the Rex watcher (Rex, fleet-job _rex-event) posts them."""
         if self.on_rex:
+            if not self.bot:
+                return
+            heard = lambda step, **event: self.run(step, ('/bin/bash', '-c', 'printf %s "$1" | "$2" _rex-event', 'sh', json.dumps(
+                {'session': json.loads((self.job / 'rex.json').read_text())['session'], 'block': self.block_of(self.LEAD),
+                 'at': time.time() - 60, **event}), STAMPEDE), self.base)
+            self.queue_before = len(self.queued())
+            heard('working', event='status', state='working')
+            heard('turn end', event='status', state='done')
+            heard('turn end notice', event='notice', state='done')  # what a bot hears of it, once it held: kept here
+            hook = {**self.lead_env(), 'PATH': f'{BOT_SCRIPTS}:{self.base["PATH"]}'}  # the owner's Claude hook, in the lead's pane
+            self.run('hook turn end', (BOT_SCRIPTS / 'herdr-event-claude-hook',), hook, stdin=json.dumps({'hook_event_name': 'Stop', 'session_id': 's-lead'}))
+            self.queue_after_turn_end = len(self.queued())
+            heard('blocked', event='status', state='blocked', kind='permission')
+            heard('blocked notice', event='notice', state='blocked', kind='permission')
             return
         where = f'hc:{self.key}/{self.address(self.LEAD)}' if self.on_core else f'{self.WS}:p1'
         source, post = 'hc' if self.on_core else 'herdr', BOT_SCRIPTS / 'herdr-event-post'

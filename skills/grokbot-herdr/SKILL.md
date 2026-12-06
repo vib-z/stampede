@@ -11,11 +11,11 @@ Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An ev
 
 ## Steps
 
-1. **Connect.** Every call: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`. Not found: prefix `export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH;`. ssh fails: bring Tailscale up on the box, retry once, then tell the owner (the machine is likely asleep).
-2. **Health check:** `stampede doctor --tui` (a Core job: `--core`), read only.
+1. **Connect.** Every call: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`. Not found: prefix `export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH;`. ssh fails: bring Tailscale up on the box, retry once, then tell the owner.
+2. **Health check:** `stampede doctor --tui` (a Core job: `--core`; Rex: `--rex`), read only.
    - Exit 0: go on; report each `warn`, fix only your own (a stale tag or worktree).
    - Exit 1: stop and tell the owner the `PROBLEM` lines. A `PROBLEM herdr`: never start the server.
-   - `event relay not installed`: run `herdr-doctor --relay` with the same `--tui` or `--core`; stop on its `PROBLEM` lines.
+   - `event relay not installed`: run `herdr-doctor --relay` with the same backend flag; stop on its `PROBLEM` lines.
 3. **Size the job** by herdr-fleet's sizing rule. Small: no job, one tagged pane of your own, `herdr-send` to a [brief](../herdr-fleet/references/brief.md); never a bare agent CLI over SSH or `nohup`.
 4. **Workspace and tag** (a TUI job):
    - Make your own: `herdr workspace create --cwd <repo> --label bot-<task> --no-focus`, and keep its literal ids.
@@ -24,14 +24,14 @@ Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An ev
 5. **Start the lead.** Write the owner's words to `ask.md` and copy it over: `ssh -o BatchMode=yes <host> 'cat > /tmp/ask-<task>.md' < ask.md`. Then on the machine:
 
 ```bash
-herdr-trust <repo>                                             # a repo under the trust root
+herdr-trust <repo>   # a repo under the trust root
 stampede new --file /tmp/ask-<task>.md --pane <root pane id>   # or --workspace <id>
-HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cwd <repo>   # on Herdr Core
+HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cwd <repo>   # Herdr Core; Rex: --rex for --core
 ```
 
    - `--lead codex` when the owner asks for a Codex lead; `--review` when they asked to see the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
    - The ask names every parallel step as a pane (`research-web`), or the lead runs it as a hidden subagent.
-   - It prints `<lead> <job dir>`: tell the owner its name. Read the screen once: `herdr agent read <lead> --source visible --lines 30` (Core: `hc read <address>`); a dialog: [workspace.md](references/workspace.md).
+   - It prints `<lead> <job dir>`: tell the owner its name. Read the screen once: `herdr agent read <lead> --source visible --lines 30` (Core, Rex: [relay.md](references/relay.md)); a dialog: [workspace.md](references/workspace.md).
 6. **End your turn.** Only an event wakes you; hooks wake the lead.
 7. **On an event,** read once, act, end your turn. A TUI job: first read the new lines of `<job dir>/inbox.log` once.
 
@@ -39,10 +39,10 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cw
 |---|---|
 | `stampede question` | ask the owner in chat, then run its `answer` with their words |
 | `stampede gate` | ask the owner in chat with its action, PR and commit; on their yes to that gate run its `approve` line over plain ssh (never `hc exec`); else its `deny` with their words |
-| `stampede post` | show the owner the text and send its files; nothing to answer |
+| `stampede post` | show the owner its text and files; their yes to its plan: [relay.md](references/relay.md) |
 | `stampede done` | report its `summary`, then ask the close question (below) |
 | `herdr`, `claude`, `herdr-watchdog`: blocked, a permission prompt, `StopFailure`, `stale`, `dead` | read that pane once, tell the owner |
-| `hc`: blocked, error, stale, dead | `hc read <address>` once (`stampede tree <job dir>` lists them), never type into it; answer with `stampede tell <job dir> lead "..."` |
+| `hc` or `rex`: blocked, error, stale, dead | read it once as [relay.md](references/relay.md) says, never type into it; answer with `stampede tell <job dir> lead "..."` |
 | a turn end, no open job | read the pane once and finish |
 
 ## Hard rules

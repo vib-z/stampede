@@ -100,11 +100,24 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
     session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
     job_.record(job, agent, kind, brief, args)
+    read = rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
-    if rex_.wait_started(session, block) == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {agent}: no status from it yet: clear the startup dialog in its Rex pane (tab {tab}); its '
-                         f'brief pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    started = rex_.wait_started(session, block)
+    if not read:
+        rex_.registered(job, block, rex_.LOOKS)
+    if started == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); its brief '
+                         f'pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    if started != 'started':
+        return out_.emit('NO_STATUS', f'NO_STATUS {agent}: {no_status(started)}: look at its Rex pane (tab {tab}), and clear a '
+                         f'startup dialog if one shows. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
     out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab)
+
+
+def no_status(state):
+    """Why an agent Rex gave no ready status by START_WAIT is not said to be at a dialog."""
+    return (f'no status yet after {rex_.START_WAIT}s' if not state else f'status {state} after {rex_.START_WAIT}s') + \
+        ', which is no proof of a dialog: it may still be starting, or wait at a startup dialog that reports none (Codex at its trust screen)'
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
@@ -218,36 +231,51 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
 
 def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its Claude lead in
-    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. Local
-    only: a bot's job and a Codex lead are refused before anything is made, and so is a Rex that is not running."""
-    if os.environ.get('HERDR_EVENTS_OWNER'):
-        raise ValueError('a bot\'s job is not built for Rex (no bot relay yet): start it on the Herdr TUI or Herdr Core')
+    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. A bot's
+    job (HERDR_EVENTS_OWNER, as on Core: there is no workspace to tag) gets the owner tag rex-<key>, which routes its
+    events to that bot. A Codex lead, a bot's job with --front-door and a Rex that is not running are refused before
+    anything is made."""
+    owner = job_.starter('')
+    if owner and front:
+        raise ValueError(f'--front-door is for a chat outside Herdr and Rex, but this job is the bot {owner}\'s '
+                         '(HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door')
     if kind != 'claude':
         raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet): drop --lead codex')
     if fork is not None and not base_.SESSION.fullmatch(fork):
         raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
     rex_.rex('ls')  # a Rex that is not there, or not running, is said before anything is made
     ask = Path(ask_file).expanduser().read_text()
-    job, name = job_.new_folder(name or job_.slug(ask), '')
-    lead = job_.make_job(repo, job, ask, '', review, name, front)
+    job, name = job_.new_folder(name or job_.slug(ask), owner)
+    lead = job_.make_job(repo, job, ask, owner, review, name, front)
     (job / 'backend').write_text('rex\n')
     job_.mark_job(rex_.key(job), job)  # open until finish: the push hook stops its agents' pushes to the default branch
+    if owner:
+        job_.tag_owner(job, rex_.key(job), owner)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     label = 'stampede-' + name
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(agents_.lead_brief(job, lead, '', review, fork, front=front, kind=kind, rex=label))
+    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
     session, block = rex_.open_session(job, label, repo, lead,
                                        [agents_.cli(kind), *(['--resume', fork, '--fork-session'] if fork else []), *args, pointer])
     job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
+    read = rex_.registered(job, block)
     print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
-    if rex_.wait_started(session, block) == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {lead}: no status from it yet: clear the startup dialog in the Rex session {label}, '
-                         f'tab lead; its brief pointer is its first prompt. If it then sits idle: stampede tell {job} lead "Read {brief}"',
-                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=f'stampede tell {job} lead "Read {brief}"')
+    retry = f'stampede tell {job} lead "Read {brief}"'
+    started = rex_.wait_started(session, block)
+    if not read:
+        rex_.registered(job, block, rex_.LOOKS)
+    if started == 'blocked':
+        return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; its '
+                         f'brief pointer is its first prompt. If it then sits idle: {retry}',
+                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
+    if started != 'started':
+        return out_.emit('NO_STATUS', f'NO_STATUS {lead}: {no_status(started)}: look at the Rex session {label}, tab lead, and clear a '
+                         f'startup dialog if one shows. If it then sits idle: {retry}',
+                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
     out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session)
 
 
@@ -312,7 +340,7 @@ EXAMPLES = {
   stampede wait <job> --timeout 600     # run it in the background; it returns with each new item''',
     'next': 'example:\n  stampede next <job>',
     'tree': 'examples:\n  stampede tree <job>\n  stampede tree <job> --json',
-    'approve': 'example:\n  stampede approve <job> --by owner',
+    'approve': 'example:\n  stampede approve <job> --by owner\n  stampede approve <job> --item 2 --by "owner in chat: \'yes\'"   # a bot\'s or a front door\'s job',
     'approve-gate': '''example (run the approve line the gate event carries, as given):
   stampede approve-gate <job> 0123456789ab --sha <40 hex> --by owner --digest <digest>''',
     'gate-ok': '''example (one commit for the check and the act, so a later push cannot slip in):
@@ -475,6 +503,7 @@ def parse_and_run(argv):
     p = command('approve', 'Record the owner\'s yes to the plan as it stands (plan.md), then wake the lead. Run it after the\n'
                            'owner said yes, and again after any change to the plan.')
     p.add_argument('job', help=JOB); p.add_argument('--by', required=True, help='who said yes')
+    p.add_argument('--item', help='the outbox item whose plan the owner said yes to (required in a bot\'s or a front door\'s job)')
     p = command('approve-gate', 'A bot, outside Herdr: record the owner\'s yes, said in its chat, to one gate at one commit.')
     p.add_argument('job', help=JOB); p.add_argument('gate', help='the gate\'s id (12 hex)')
     p.add_argument('--sha', required=True, help='the full commit id the yes is for'); p.add_argument('--by', required=True, help='who said yes')
@@ -545,6 +574,8 @@ def parse_and_run(argv):
     sub.add_parser('_deliver').add_argument('job')
     sub.add_parser('_wake').add_argument('job')
     sub.add_parser('_autoclose').add_argument('job')
+    sub.add_parser('_rex-event')  # rex-watch.lua hands it one event as JSON on stdin
+    sub.add_parser('_rex-watch')  # herdr-event-rex: the watcher of every open Rex job
     p = sub.add_parser('_ask'); p.add_argument('job'); p.add_argument('--command'); p.add_argument('--option', action='append', default=[])
     p.add_argument('--gate')
     p.add_argument('--ident', help='this question\'s id: names its waiter, so cancel signals only that process')
@@ -765,7 +796,7 @@ def run(a):
     if a.cmd == 'cancel':
         return owner_.cancel(a.job, a.ident)
     if a.cmd == 'approve':
-        return owner_.approve(a.job, a.by)
+        return owner_.approve(a.job, a.by, a.item)
     if a.cmd == 'merge':
         return gates_.merge(a.job, a.pr, a.sha, a.review, a.gate) and 0
     if a.cmd == 'finish':
@@ -787,6 +818,10 @@ def run(a):
         return tui_.deliver(a.job)
     if a.cmd == '_autoclose':
         return autoclose_.run(a.job)
+    if a.cmd == '_rex-event':
+        return rex_.hear(json.loads(sys.stdin.read() or '{}'))
+    if a.cmd == '_rex-watch':
+        return rex_.watch()
     if a.cmd == '_wake':
         return tui_.wake_lead(a.job) or 0
     if a.cmd == '_ask':

@@ -15,7 +15,7 @@ You talk to Codex on your own computer from the ChatGPT phone app. The Codex ses
 Read the stampede SKILL.md and start this job: <the ask>
 What is the stampede job doing?               # Codex reads <job dir>/plan.md and the reports
 Tell the lead: <your answer or change>         # Codex runs: stampede tell <job dir> lead "..."
-Approve the plan                               # review jobs only; Codex runs: stampede approve <job dir> --by "Codex"
+Approve the plan                               # review jobs only; Codex runs: stampede approve <job dir> --item <n> --by "Codex"
 ```
 
 - **Needs:** the ChatGPT desktop app on a Mac or Windows PC, the same account on both devices, remote access approved, the machine awake and online. Setup: [Codex on mobile](https://developers.openai.com/codex/remote).

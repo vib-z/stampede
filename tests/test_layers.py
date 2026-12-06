@@ -27,6 +27,8 @@ LAZY = {
     ('owner', 'wait'): {'native'},
     ('tui', 'deliver'): {'relay'},
     ('tui', 'type_unread'): {'relay'},
+    ('rex', 'heard'): {'owner'},  # the Rex watcher's handler writes a backstop line as tell does; owner imports rex at load
+    ('rex', 'write_due'): {'owner'},  # a backstop line the watcher could not write, written later the same way
 }
 
 

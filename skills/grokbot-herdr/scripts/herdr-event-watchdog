@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run every 5 min (launchd on macOS; a systemd user timer or herdr-event-supervise on Linux). Flags agents stuck in working with no output change
 # for 30+ min (stale) and agent panes that vanished without a done/idle state (dead). A Core-native job's lead: the sweep below.
+# A Rex job's panes: herdr-event-rex hears them; only their owner tags are kept here.
 # A pane a Herdr Core job handed an agent to ($EV/handed/<pane>) is its job's follower's: never tracked here.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/bin:/bin:$PATH"
 _src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
@@ -28,6 +29,17 @@ for f in "$O"/hc-*; do
   if [ ! -f "$G/$ws" ]; then echo "$now" > "$G/$ws"
   elif [ $((now-$(cat "$G/$ws"))) -ge 86400 ]; then
     rm -f "$f" "$G/$ws"; echo "$(date '+%FT%T%z') watchdog: removed stale owner tag $ws (owner=$ow, Core job finished 24h)" >>"$LOG"
+  fi
+done
+# A Rex job's owner tag (rex-<12 hex>) stays while the job is open (its marker), and goes a day after this watchdog first
+# finds the marker gone: within a run of finish (every 5 minutes) while the watchdog runs, later when it did not.
+for f in "$O"/rex-*; do
+  [ -f "$f" ] || continue; ws=$(basename "$f"); ow=$(sed -n 's/^owner=//p' "$f" | head -1)
+  [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]] || continue   # malformed: removed below with the TUI's tags
+  if [ -f "$EV/jobs/$ws" ]; then rm -f "$G/$ws"
+  elif [ ! -f "$G/$ws" ]; then echo "$now" > "$G/$ws"
+  elif [ $((now-$(cat "$G/$ws"))) -ge 86400 ]; then
+    rm -f "$f" "$G/$ws"; echo "$(date '+%FT%T%z') watchdog: removed stale owner tag $ws (owner=$ow, Rex job finished 24h)" >>"$LOG"
   fi
 done
 # A Core-native job's lead (backend native: no follower terminal) is looked at once per run: blocked, error, dead,
@@ -70,7 +82,7 @@ mv "$S/seen.new" "$S/seen"
 if wsl=$(herdr workspace list 2>/dev/null | jq -r '.result.workspaces[].workspace_id' 2>/dev/null) && [ -n "$wsl" ]; then
   for f in "$O"/*; do
     [ -f "$f" ] || continue; ws=$(basename "$f"); ow=$(sed -n 's/^owner=//p' "$f" | head -1)
-    if [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]]; then continue   # a Core job's tag: done above
+    if [[ "$ws" =~ ^(hc|rex)-[0-9a-f]{12}$ ]]; then continue   # a Core or Rex job's tag: done above
     elif ! [[ "$ws" =~ ^w[0-9A-Za-z]+$ ]]; then rm -f "$f"; echo "$(date '+%FT%T%z') watchdog: removed malformed owner tag (owner=$ow)" >>"$LOG"
     elif grep -qx "$ws" <<<"$wsl"; then rm -f "$G/$ws"
     elif [ ! -f "$G/$ws" ]; then echo "$now" > "$G/$ws"

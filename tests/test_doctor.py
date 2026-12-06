@@ -46,6 +46,8 @@ exit 0
 ''')
         self.fake('launchctl', '''echo launchctl >> "$HOME/calls"
 [ "${TEST_LAUNCHD:-0}" = 1 ] && printf '%s\n' "- 0 ${TEST_LAUNCHD_PREFIX:-local}.herdr-event-watchdog" "- 0 ${TEST_LAUNCHD_PREFIX:-local}.herdr-events-flush"
+[ "${TEST_REX_WATCH:-0}" = 1 ] && printf '%s\n' "123 0 ${TEST_LAUNCHD_PREFIX:-local}.herdr-event-rex"
+[ "${TEST_REX_WATCH:-0}" = stopped ] && printf '%s\n' "- 78 ${TEST_LAUNCHD_PREFIX:-local}.herdr-event-rex"
 exit 0
 ''')
         self.fake('df', "printf 'Filesystem 1024-blocks Used Available Capacity Mounted\\nfixture 99999999 0 %s 0%% /\\n' \"${TEST_DISK_KB:-52428800}\"\n")
@@ -414,7 +416,7 @@ echo disabled; exit 1
         self.assertIn('ok backend tui,rex\n', result.stdout)
         alone = self.doctor('--rex', **self.rex())
         self.assertIn('ok backend rex\n', alone.stdout)
-        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0])
+        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0].replace(str(ROOT), ''), 'nothing of Herdr (the checkout path aside)')
         self.assertNotIn('rex', self.doctor().stdout.lower().replace('ok backend tui', ''), 'no Rex CLI: Rex is not checked')
 
     def test_a_rex_gap_is_a_problem_with_rex_and_a_warn_beside_a_usable_backend(self):
@@ -429,6 +431,40 @@ echo disabled; exit 1
         self.assert_problem(self.doctor('--rex', REX=str(self.home / 'no-rex')),
                             f'{self.home}/no-rex not found: set REX to the Rex CLI (in a Rex pane it is $REX_BIN_DIR/rex)')
         self.assertIn('PROBLEM no usable backend', self.doctor(TEST_SERVER_STATE='stopped', **down).stdout)
+
+    @unittest.skipUnless(platform.system() == 'Darwin', 'the Rex watcher runs under launchd, on macOS')
+    def test_the_rex_watcher_says_whether_it_runs_its_heartbeat_age_each_open_jobs_watch_and_the_fix(self):
+        rex = self.rex()
+        result = self.doctor('--rex', **rex)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("warn Rex watcher not installed: a bot's Rex job hears nothing", result.stdout)
+        plist = self.home / 'Library/LaunchAgents/local.herdr-event-rex.plist'
+        plist.parent.mkdir(parents=True)
+        plist.write_text('<plist/>\n')
+        self.assert_problem(self.doctor('--rex', **rex),
+                            f'Rex watcher not running: launchctl load ~/Library/LaunchAgents/local.herdr-event-rex.plist')
+        self.assert_problem(self.doctor('--rex', TEST_REX_WATCH='stopped', **rex),
+                            'Rex watcher local.herdr-event-rex loaded but not running (no PID; last exit 78): launchctl kickstart -k gui/')
+        self.assert_problem(self.doctor('--rex', TEST_REX_WATCH='1', **rex),
+                            'Rex watcher local.herdr-event-rex running, but it wrote no heartbeat: launchctl kickstart -k gui/')
+        beat = self.home / '.herdr-events/rex/heartbeat'
+        beat.parent.mkdir(parents=True)
+        beat.write_text(f'{int(time.time()) - 300}\n')
+        stale = self.doctor('--rex', TEST_REX_WATCH='1', **rex)
+        self.assert_problem(stale, 'Rex watcher local.herdr-event-rex running, but its heartbeat is ')
+        self.assertRegex(stale.stdout, r'its heartbeat is 30\ds old: launchctl kickstart -k gui/')  # a slow runner adds a second
+        jobs = self.home / '.config/herdr-events/jobs'
+        jobs.mkdir(parents=True, exist_ok=True)
+        for key in ('rex-00000000000a', 'rex-00000000000b', 'rex-00000000000c', 'rex-00000000000d'):
+            (jobs / key).write_text('/a/job\n')
+        beat.write_text(f'{int(time.time())}\nrex-00000000000a watched s1\nrex-00000000000b attaching s2\nrex-00000000000c down s3\n')
+        result = self.doctor('--rex', TEST_REX_WATCH='1', **rex)
+        self.assertRegex(result.stdout, r'ok Rex watcher local.herdr-event-rex running \(heartbeat [0-9]s old\)\n')
+        self.assertIn('ok Rex job rex-00000000000a watched\n', result.stdout)
+        self.assertIn('ok Rex job rex-00000000000b: its watch is attaching (watched once it has read its panes)', result.stdout)
+        self.assertIn('PROBLEM Rex job rex-00000000000c not watched: its rex do ended, and it starts again within 30 s', result.stdout)
+        self.assertIn('warn Rex job rex-00000000000d not watched yet: the watcher looks every 5 s', result.stdout)
+        self.assertNotEqual(result.returncode, 0, 'a job whose watch is down is a problem')
 
     def test_help_and_usage_do_not_run_health_checks(self):
         for flag in ('--help', '-h'):

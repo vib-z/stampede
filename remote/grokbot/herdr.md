@@ -25,5 +25,6 @@ herdr agent send-keys <agent> esc               # Codex "Update available": skip
 - **Literal ids:** keep `.result.workspace.workspace_id`, `.result.tab.tab_id` and `.result.root_pane.pane_id` from the create. Use the first tab; do not leave it empty.
 - **Never** set `HERDR_ENV` yourself, and never use `herdr --remote` from the bot.
 - **On Herdr Core:** `stampede doctor --core` for the check, no workspace, and `HERDR_EVENTS_OWNER=<bot> stampede new --core --file <ask.md> --cwd <project dir>` to start (with no workspace to tag, only that makes the job the bot's).
+- **On Rex** (macOS, only when the owner asks): `stampede doctor --rex` for the check, which also checks the Rex watcher, and `HERDR_EVENTS_OWNER=<bot> stampede new --rex --file <ask.md> --cwd <project dir>` to start. Read a pane with `rex --autostart=false capture -s <session> -b <block> --trim` (both in `<job dir>/rex.json`), never type into one ([REX.md](../../docs/REX.md#a-bots-job-on-rex)).
 - **Reading a Core job:** read the lead or a helper with `hc read <address>` (`stampede tree <job dir>` lists them), never type into one ([core.md](../../skills/herdr-fleet/references/core.md)).
 - **Commands:** [CLI reference](https://herdr.dev/docs/cli-reference/), [agent automation](https://herdr.dev/docs/agent-automation/). Where they differ, the installed `herdr <command> --help` wins.

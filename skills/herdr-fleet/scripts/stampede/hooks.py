@@ -2,7 +2,7 @@
 import fcntl, glob, hashlib, json, os, re, shlex, subprocess
 from pathlib import Path
 
-from . import base as base_, job as job_, owner as owner_, tui as tui_
+from . import base as base_, job as job_, owner as owner_, rex as rex_, tui as tui_
 
 
 def report_done(path):
@@ -37,30 +37,47 @@ def wake(job, agent, payload):
     return lines
 
 
+def ends(job, agent, word, write):
+    """The agent's TURN (word TURN) or GONE line, written with write(). On Rex, for the pane this hook runs in (REX_BLOCK,
+    from its own environment), only while that pane is still the agent's, and once per turn or end, whoever comes
+    first: this hook or Rex's watcher (rex.claim). Off Rex, or outside a Rex pane, always."""
+    block = os.environ.get('REX_BLOCK', '')
+    if job_.backend(job) != 'rex' or not block:
+        return write()
+    if rex_.load(job)['agents'].get(agent, {}).get('block') == block:  # an old pane of a reused name tells nothing
+        rex_.claim(job, block, word, 'hook', write)
+
+
 def claude_stop(job, agent, payload):
-    """Announce each report whose content changed; send a worker with no done report back once."""
+    """Announce each report whose content changed; send a worker with no done report back once. On Rex the turn's line
+    is this hook's, unless the watcher wrote it already (ends): a changed report stands for it, a turn that changed none
+    gets a TURN line, and a report is announced either way. A worker sent back is still in its turn: no line, and the
+    turn stays open."""
     job = Path(job)
     record = job / 'hooks' / (agent + '.json')
     reports = json.loads(record.read_text()).get('reports', []) if record.is_file() else []
     if not reports:
-        owner_.notify_lead(job, 'TURN ' + agent)
+        ends(job, agent, 'TURN', lambda: owner_.notify_lead(job, 'TURN ' + agent))
         return ''
     state_path = job / 'hooks' / ('reported-' + agent + '.json')
     seen = json.loads(state_path.read_text()) if state_path.is_file() else {}
-    done = [report for report in reports if report_done(job / report)]
+    done, changed = [report for report in reports if report_done(job / report)], False
     for report in done:
         digest = hashlib.sha256((job / report).read_bytes()).hexdigest()
         if seen.get(report) != digest:
-            seen[report] = digest
+            seen[report], changed = digest, True
             owner_.notify_lead(job, 'REPORT ' + report)
     state_path.write_text(json.dumps(seen) + '\n')
-    if done:
+    if done:  # its REPORT lines stand for the turn that wrote them; on Rex, where this hook claims the turn, one that
+        # changed none still gets its line
+        ends(job, agent, 'TURN', (lambda: None) if changed or job_.backend(job) != 'rex' else
+             lambda: owner_.notify_lead(job, 'TURN ' + agent + ' (its report is unchanged)'))
         return ''
     if payload.get('hook_event_name') == 'Stop' and not payload.get('stop_hook_active'):
         return json.dumps({'decision': 'block', 'reason': 'Finish your lane and write ' + ' or '.join(reports)
                            + ' with Status: DONE (a review: PASS or FINDINGS) in its first 10 lines. If you need an answer, write it to '
                            + str(job / 'questions' / (agent + '.md')) + ' and end your turn.'})
-    owner_.notify_lead(job, 'TURN ' + agent + ' ended without a report')
+    ends(job, agent, 'TURN', lambda: owner_.notify_lead(job, 'TURN ' + agent + ' ended without a report'))
     return ''
 
 
@@ -127,7 +144,7 @@ def codex_notify(job, agent, payload):
     if lead:
         return tui_.deliver_soon(job)
     if thread:
-        owner_.notify_lead(job, base_.line('TURN ' + agent + ' ' + payload.get('last-assistant-message', '')))
+        ends(job, agent, 'TURN', lambda: owner_.notify_lead(job, base_.line('TURN ' + agent + ' ' + payload.get('last-assistant-message', ''))))
 
 
 def own_thread(payload):
@@ -150,7 +167,7 @@ def session_end(job, agent, payload):
     """A worker's session ended (exit, crash, closed pane): tell the lead. Never for the lead itself, and never on Herdr
     Core, where the job's follower reports every exit, a hard kill that runs no hook included."""
     if agent != job_.roster(job)[1] and job_.backend(job) != 'core':
-        owner_.notify_lead(job, base_.line('GONE ' + agent + ' ' + payload.get('reason', '')))
+        ends(job, agent, 'GONE', lambda: owner_.notify_lead(job, base_.line('GONE ' + agent + ' ' + payload.get('reason', ''))))
     return ''
 
 

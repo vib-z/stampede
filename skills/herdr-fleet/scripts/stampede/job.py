@@ -237,7 +237,8 @@ def core_repo(cwd):
 
 
 def tag_owner(job, key, owner):
-    """A Core job's owner tag: its bot, and the core it runs on (when not the default), which the watchdog asks."""
+    """A Core or Rex job's owner tag: its bot, and on Core the core it runs on (when not the default), which the
+    watchdog asks."""
     point = endpoint(job)
     (events_dir() / 'owners').mkdir(parents=True, exist_ok=True)
     (events_dir() / 'owners' / key).write_text(f'owner={owner}\n' + ''.join(f'{k}={point[k]}\n' for k in ('session', 'socket') if point.get(k)))

@@ -5,7 +5,8 @@ A job started with `stampede new --core` has no Herdr workspace. The rest of the
 ## The key
 - The job's key, `hc-<12 hex>` (in `<job>/workspace`), stands in for the workspace id: in its marker (`jobs/<key>`), its owner tag (`owners/<key>`) and every event's `workspace`.
 - A Core terminal is named `hc:<key>/<address>` in `pane`.
-- An explicit `workspace` must be well formed: `hc-` and 12 lowercase hex, or only letters, digits, `_` and `-`. `herdr-event-post --strict` refuses another (exit 6), and an ordinary event drops it, so it never picks an owner tag.
+- An explicit `workspace` must be well formed: `hc-` or `rex-` and 12 lowercase hex, or only letters, digits, `_` and `-`. `herdr-event-post --strict` refuses another (exit 6), and an ordinary event drops it, so it never picks an owner tag.
+- An event of a Rex pane (a `rex-` key, source `rex`, or a pane `block:<id>`) with no valid key is dropped whole (`rex-dropped` in the log; `--strict`: exit 6), so it never reaches another route.
 - Plain turn ends (`hc` done and idle) stay on the machine while its marker is there, as for a workspace.
 
 ## A Core-native job: the sweep
@@ -34,7 +35,7 @@ A `stampede new --core` job (`<job>/backend` holds `native`) has no follower. It
 
 It skips its own terminal and the job's wait terminals. Each event carries an `event_id`, `<key>/<address>|<state>|<episode>`, which `herdr-event-post` adds to its de-dupe key: two episodes on one terminal are two messages, the same one sent twice is one. A permission prompt the agent's own Claude hook also reports is one message, whichever arrives first.
 
-`herdr-event-post` records an event for a Core pane (`hc:`), the agents' own hooks' included, as sent only once it is queued, so a failed queue write suppresses no later copy; a follower event exits 5 when it cannot be queued. An event it did not take is kept in `<job>/relay-state.json` and sent again every 30 s, after a reconnect or a restart too, until it is queued.
+`herdr-event-post` records an event as sent only once it is queued, per route, so a failed queue write suppresses no later copy; a follower event exits 5 when it cannot be queued. An event it did not take is kept in `<job>/relay-state.json` and sent again every 30 s, after a reconnect or a restart too, until it is queued.
 
 ## Handed panes (`--core --relay`)
 

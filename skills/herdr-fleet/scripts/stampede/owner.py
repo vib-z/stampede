@@ -1,5 +1,5 @@
 """Reaching the owner and the lead: questions, gates, plan approval, posts, tell, wait and finish."""
-import contextlib, fcntl, hashlib, json, os, shlex, shutil, signal, stat, subprocess, sys, time, uuid
+import contextlib, fcntl, hashlib, io, json, os, shlex, shutil, signal, stat, subprocess, sys, time, uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -257,15 +257,28 @@ def outbox_post(job, kind, text, files=(), answer=None):
         n = f'{len(list(box.glob("[0-9]*.md"))) + 1:03d}'
         body = [f'# {n} {kind}', '', str(text).strip()]
         if files:
-            (box / n).mkdir()
+            sources = {}
             for f in files:
                 source = Path(f).expanduser().absolute()
                 if not source.is_file():
                     raise ValueError(f'no file {source} to post')
-                shutil.copy2(source, box / n / source.name)
+                sources.pop(source.name, None)  # one copy per name, copied in the order last given: the last wins, as on main
+                sources[source.name] = source
+            (box / n).mkdir()
+            try:
+                for name, source in sources.items():
+                    (box / n / name).unlink(missing_ok=True)  # DATA.md after a read-only data.md, on a disk that ignores case
+                    shutil.copy2(source, box / n / name)
+            except OSError:
+                shutil.rmtree(box / n, ignore_errors=True)  # no half-made item: the next post takes this number
+                raise
+            for copy in (box / n).iterdir():  # what the owner is shown: an ordinary edit after the post fails
+                copy.chmod(stat.S_IMODE(copy.stat().st_mode) & ~0o222)
             body += ['', 'Files:'] + [f'- {box / n / Path(f).name}' for f in files]
         if answer:
             body += ['', 'Answer with: ' + answer]
+        # the plan as posted, before anyone can see the item: what a receipt says reached the owner (receipt)
+        base_.append(box / '.staged', f'{n} {plan_digest(job, box / n) or "-"}')
         (box / (n + '.md')).write_text('\n'.join(body) + '\n')
         base_.append(job / 'outbox.log', f'{n} {kind} {base_.line(text)[:200]}')
     return n
@@ -287,6 +300,7 @@ def post(job, text, files=()):
     post_event(job, owner, {'state': 'post', 'text': str(text).strip(), 'outbox': n, 'item': str(item), 'files': copies},
                refused=lambda why: f'outbox {n} is written but {owner} never heard it: the relay refused it ({why}). '
                                    'Fix the route (herdr-doctor --relay), then post again')
+    receipt(job, n)  # queued for the bot: only now can the owner's yes be to this item, and to the plan it carried
     out_.emit('POSTED', f'POSTED {n} to {owner} (and {item})', outbox=n, path=str(item), to=owner)
 
 
@@ -339,6 +353,8 @@ def wait(job, timeout=None, every=5):
                 item = job / 'outbox' / (row[:3] + '.md')
                 out_.emit('ITEM', item.read_text().rstrip() + '\n', outbox=row[:3], path=str(item), kind=row[4:].split(' ')[0],
                           text=item.read_text().rstrip())
+            for row in rows:
+                receipt(job, row[:3])  # handed on: only now can the owner's yes be to this item, and to the plan it carried
             seen_path.write_text(rows[-1][:3] + '\n')
             return 0
         if checks % 6 == 0:
@@ -397,28 +413,41 @@ def finish(job, summary):
         raise ValueError('finish needs one line on where the job ended')
     stamp = job / 'finished'
     closing = ''
-    if not stamp.is_file():
-        closing = autoclose_.enabled(job)  # the setting finish.auto_close: only on the first finish, so one closer runs
-        fields = {'state': 'done', 'summary': summary, **({'gates_off': gone} if gone else {}),
-                  **({'auto_close': 'pending'} if closing else {})}
-        workspace = (job / 'workspace').read_text().strip() if (job / 'workspace').is_file() else ''
-        if workspace:
-            fields['workspace'] = workspace
-        owner = job_.job_owner(job)
-        if owner:
-            post_event(job, owner, fields)
-        elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
-            outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
-        elif job_.backend(job) != 'rex':  # no relay on Rex yet
-            post_local(job, fields)
-        stamp.write_text(summary + '\n')
-    for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
-        try:
-            cancel(job, waiter.stem, waiting_only=True)
-        except (ValueError, OSError) as error:  # one bad record never keeps the next waiter alive
-            out_.emit('NOT CANCELLED', 'NOT CANCELLED ' + waiter.stem + ': ' + base_.line(error), id=waiter.stem, reason=base_.line(error))
-    if (job / 'workspace').is_file():
-        job_.clear_job_marker((job / 'workspace').read_text().strip(), job)
+    # a Rex job's watcher hands over no event while finish runs, and one already handed over is heard first (rex.finishing)
+    with rex_.finishing(job, alone=True) if job_.backend(job) == 'rex' else contextlib.nullcontext():
+        if not stamp.is_file():
+            closing = autoclose_.enabled(job)  # the setting finish.auto_close: only on the first finish, so one closer runs
+            fields = {'state': 'done', 'summary': summary, **({'gates_off': gone} if gone else {}),
+                      **({'auto_close': 'pending'} if closing else {})}
+            workspace = (job / 'workspace').read_text().strip() if (job / 'workspace').is_file() else ''
+            if workspace:
+                fields['workspace'] = workspace
+            owner = job_.job_owner(job)
+            if owner and job_.backend(job) == 'rex':  # its panes' alerts first, then the summary, both held here if need be
+                with contextlib.redirect_stdout(io.StringIO()):
+                    left = rex_.deliver(job, flush=False)
+                if left:
+                    raise ValueError(f'{left} alert{"s" if left > 1 else ""} of its panes {"are" if left > 1 else "is"} not queued '
+                                     f'for {owner} yet (herdr-event-post failed): fix the queue (herdr-doctor --relay), then finish '
+                                     'again; the summary goes after them')
+                post_event(job, owner, {**fields, 'event_id': 'finish:' + rex_.key(job)}, owned=True, flush=False)
+            elif owner:
+                post_event(job, owner, fields)
+            elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
+                outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
+            elif job_.backend(job) != 'rex':  # a local Rex job's end stays on this machine: no bot or front door hears it
+                post_local(job, fields)
+            stamp.write_text(summary + '\n')
+        for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
+            try:
+                cancel(job, waiter.stem, waiting_only=True)
+            except (ValueError, OSError) as error:  # one bad record never keeps the next waiter alive
+                out_.emit('NOT CANCELLED', 'NOT CANCELLED ' + waiter.stem + ': ' + base_.line(error), id=waiter.stem, reason=base_.line(error))
+        if (job / 'workspace').is_file():
+            job_.clear_job_marker((job / 'workspace').read_text().strip(), job)
+    flusher = Path.home() / '.local/bin/herdr-event-flush'  # as herdr-event-post's own fast path
+    if job_.backend(job) == 'rex' and job_.job_owner(job) and flusher.is_file():  # queued in order under the lock; sent now
+        subprocess.run([str(flusher)], stdin=subprocess.DEVNULL, capture_output=True)
     handed_.unmark_handed(job)
     if gone:
         print('gates off: ' + ', '.join(gone))
@@ -433,14 +462,17 @@ def finish(job, summary):
             native_.refresh(job)
 
 
-def post_event(job, owner, fields, refused=None):
+def post_event(job, owner, fields, refused=None, owned=False, flush=True):
     """One event to the bot that started the job, queued by the relay in strict mode: only the bot's own route with a
     URL (never the default route, perhaps another bot's), or a refusal. No `pane`: the flusher keeps only a pane's
     newest event after an outage, and a question, a gate or a post must never be dropped for a later turn end.
-    refused: the error for a refusal, given the relay's reason; by default the one for a question, a gate or finish."""
+    refused: the error for a refusal, given the relay's reason; by default the one for a question, a gate or finish.
+    owned (a Rex job's finish, with an event_id): never refused for the route; with no route or URL for the bot, now or
+    once queued, it is held here as a dead letter; only a queue write that fails is an error. flush False: queued only."""
     event = {'source': 'stampede', 'owner': owner, 'job': str(Path(job).absolute()), 'agent': job_.roster(job)[1], **fields,
              **caller_ids(job)}
-    result = subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'), '--strict', json.dumps(event)],
+    result = subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'),
+                             '--owned' if owned else '--strict', *([] if flush else ['--queue-only']), json.dumps(event)],
                             capture_output=True, text=True)
     if result.returncode and refused:
         raise ValueError(refused(base_.line(result.stderr) or 'exit ' + str(result.returncode)))
@@ -616,42 +648,78 @@ def gate_ok(job, ident, sha):
               by=record['by'], at=record['at'], action=gate['action'], kind=gate.get('kind'))
 
 
-def plan_digest(job):
-    """One fingerprint over the plan the owner saw: plan.md, or fleet-plan.md for a detailed plan, or both."""
+def plan_digest(job, folder=None):
+    """One fingerprint over the plan the owner saw: plan.md, or fleet-plan.md for a detailed plan, or both; in the job,
+    or in an outbox item's folder (the copies that item sent)."""
     digest = hashlib.sha256()
     found = False
     for name in ('plan.md', 'fleet-plan.md'):
-        path = Path(job) / name
+        path = Path(folder or job) / name
         if path.is_file():
             digest.update(name.encode() + b'\0' + path.read_bytes())
             found = True
     return digest.hexdigest() if found else ''
 
 
-def approve(job, by):
-    """Record the owner's yes for this exact plan, then wake the lead."""
-    digest = plan_digest(job)
-    if not digest:
+def receipt(job, n):
+    """Outbox item n just reached the owner's side (the bot's post event was queued, or the front door's wait handed it
+    on): a line in outbox/.delivered with the digest of the plan its copies carried when it was posted (outbox/.staged),
+    '-' for none. Never read again here: a copy edited once it was handed on is not what was sent."""
+    base_.append(Path(job) / 'outbox' / '.delivered', f'{n} {delivered(job, n, ".staged") or "-"}')
+
+
+def delivered(job, n, name='.delivered'):
+    """The digest of the plan outbox item n carried when it reached the owner's side ('-' for none), or None when it never
+    did: a post the relay refused leaves its local copy, which counts for nothing. name '.staged': as it was posted."""
+    path = Path(job) / 'outbox' / name
+    rows = [row.split() for row in (path.read_text().splitlines() if path.is_file() else [])]
+    return next((row[1] for row in rows if len(row) == 2 and row[0] == n), None)
+
+
+def approve(job, by, item=None):
+    """Record the owner's yes to one plan, then wake the lead. In a job a bot or a front door relays: only from outside
+    Herdr and Rex, and only for the outbox item the owner said yes to (item), delivered to them, whose plan as delivered
+    (its receipt) is still its copy and the plan now; the record stamps that plan. Otherwise the lead could approve its
+    own, a yes to one plan could approve another, or a plan edited after delivery could pass for the one shown."""
+    current = plan_digest(job)
+    if not current:
         raise ValueError('no plan.md or fleet-plan.md to approve')
-    if job_.front_door(job):
-        if herdrapi_.inside_herdr():  # the lead could otherwise post its own plan and approve it
-            raise PermissionError('in a front-door job approve runs only from the chat outside Herdr and Rex, after the owner said yes '
-                                  'to the plan: an agent\'s own say-so never counts')
-        box = Path(job) / 'outbox'
-        seen = int((box / '.seen').read_text() or 0) if (box / '.seen').is_file() else 0
-        for name in ('plan.md', 'fleet-plan.md'):
-            plan = Path(job) / name
-            if not plan.is_file():
-                continue
-            posted = [int(copy.parent.name) for copy in box.glob('*/' + name) if copy.read_bytes() == plan.read_bytes()]
-            if not posted:
-                raise PermissionError(f'the owner has not been shown this {name}: the lead posts it (fleet-job post <job> "PLAN READY" '
-                                      f'--file {name}), the front door sends it to the owner, and only their yes to it is approved')
-            if min(posted) > seen:  # posted, but the front door has not had it: a yes now cannot be a yes to this plan
-                raise PermissionError(f'the front door has not received this {name} yet: run fleet-job wait <job>, send the owner '
-                                      'the file it names, and approve only their yes to that file')
+    front, owner = job_.front_door(job), job_.job_owner(job)
+    relay = 'the front door' if front else 'the bot ' + owner
+    if front or owner:
+        if herdrapi_.inside_herdr():
+            raise PermissionError(f'in a job {"a front door" if front else "the bot " + owner} relays, approve runs only from '
+                                  f'{"the chat" if front else "the bot"} outside Herdr and Rex (a plain terminal, or over ssh), after '
+                                  'the owner said yes to the plan: an agent\'s own say-so never counts')
+        if item is None:
+            raise PermissionError(f'in a job {relay} relays, approve names the outbox item whose plan the owner said yes to: '
+                                  'add --item <its number>, the outbox of the post that sent the plan')
+    digest, n = current, None
+    if item is not None:
+        if not str(item).isdigit():
+            raise ValueError(f'--item {base_.line(item)}: an outbox number, such as 2 or 002')
+        n = f'{int(item):03d}'
+        shown = plan_digest(job, Path(job) / 'outbox' / n)
+        if not shown:
+            raise PermissionError(f'outbox {n} sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> '
+                                  '"PLAN READY" --file plan.md), and only the owner\'s yes to that item is approved')
+        sent = delivered(job, n) if front or owner else shown
+        if sent is None:
+            raise PermissionError(f'outbox {n} never reached {relay}: ' + (
+                'run fleet-job wait <job>, send the owner the file it names, and approve only their yes to that item'
+                if front else 'its post was not queued, so the owner never saw it. Fix the route, and the lead posts it again'))
+        if sent == '-' and delivered(job, n, '.staged') is None and (front or owner):
+            raise PermissionError(f'outbox {n} was posted by an older stampede, which kept no fingerprint of the plan it sent: '
+                                  'the lead posts it again, and only a yes to the new item is approved')
+        if sent != shown:
+            raise PermissionError(f'outbox {n} changed since it reached {relay}: the owner saw the plan it carried then, not '
+                                  'this. The lead posts it again, and only a yes to the new item is approved')
+        if shown != current:
+            raise PermissionError(f'the plan changed since outbox {n}: the owner said yes to that one, not this. The lead posts '
+                                  'it again, and only a yes to the new item is approved')
+        digest = sent
     when = datetime.now().strftime('%Y-%m-%d %H:%M')
-    publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}, plan {digest}\n')
+    publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}' + (f', outbox {n}' if n else '') + f', plan {digest}\n')
     started = 'helpers' if job_.backend(job) == 'native' else 'panes'
     tell(job, 'lead', f'Approved by {base_.line(by)} at {when}. Start the {started} the plan names.')
 
@@ -669,10 +737,16 @@ def require_approval(job):
 
 def caller_ids(job):
     """Where a job's event comes from: on the TUI, the caller's Herdr workspace and pane; on Core, the job's key and its
-    lead's terminal, never the caller's environment (a TUI pane may run a Core job's command)."""
+    lead's terminal; on Rex, the job's key, its session and its lead's pane. Never the caller's environment on Core or
+    Rex (a TUI pane may run such a job's command)."""
     from . import native as native_
     if job_.backend(job) == 'native':
         return native_.caller_ids(job)
+    if job_.backend(job) == 'rex':
+        data = rex_.load(job)
+        lead = data['agents'].get(job_.roster(job)[1], {}).get('block')
+        return {'workspace': rex_.key(job), **({'session': data['session']} if data['session'] else {}),
+                **({'lead_pane': lead} if lead else {})}
     if job_.backend(job) != 'core':
         return {key: os.environ[name] for key, name in (('workspace', 'HERDR_WORKSPACE_ID'), ('lead_pane', 'HERDR_PANE_ID'))
                 if os.environ.get(name)}

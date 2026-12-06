@@ -646,7 +646,8 @@ class StampedeReview1(unittest.TestCase):
         ask.write_text('Fix the login bug\n')
         herdr, log = fake_herdr(ask.parent)
         no_core = str(ask.parent / 'no-core.sock')   # this machine's own Herdr Core is not asked
-        result = self.cli('new', '--file', str(ask), '--set', 'backend=tui', drop=('HERDR_WORKSPACE_ID',), path_herdr=herdr, HC_SOCKET=no_core)
+        result = self.cli('new', '--file', str(ask), '--set', 'backend=tui', drop=('HERDR_WORKSPACE_ID', 'REX_BLOCK'), path_herdr=herdr,
+                          HC_SOCKET=no_core)  # REX_BLOCK: a run from a Rex pane would add the Rex hint
         self.assertEqual((result.returncode, result.stderr.strip()),
                          (2, 'stampede new: new runs the job on the Herdr TUI and needs a Herdr pane: run it inside Herdr, or pass --workspace or --pane; to run the job on Herdr Core instead, add --core, or for every job: stampede config set backend core'))
         self.assertFalse(log.exists())
@@ -1255,6 +1256,37 @@ class FrontDoor(unittest.TestCase):
             result = fn(*args)
         return result, out.getvalue()
 
+    def test_a_posts_copies_are_one_per_name_read_only_and_never_more_readable_than_their_files(self):
+        here, there = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (here / 'data.md').write_text('first\n')
+        self.quiet(owner_.post, self.job, 'one', [str(here / 'data.md')])
+        (there / 'data.md').write_text('second\n')
+        (there / 'data.md').chmod(0o600)  # a private file
+        copy = self.job / 'outbox/001/data.md'   # its first copy, read-only, and then a newer file of the same name
+        self.quiet(owner_.post, self.job, 'two', [str(copy), str(there / 'data.md')])
+        self.assertEqual((self.job / 'outbox/002/data.md').read_text(), 'second\n', 'one copy per name: the last given')
+        self.assertEqual(oct((self.job / 'outbox/002/data.md').stat().st_mode & 0o777), oct(0o400), 'read-only, no wider')
+        self.assertEqual(oct(copy.stat().st_mode & 0o777), oct(0o444))
+        with self.assertRaises(ValueError):
+            self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md'), str(here / 'missing.md')])
+        self.assertFalse((self.job / 'outbox/003').exists(), 'no half-made item')
+        self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md')])
+        self.assertTrue((self.job / 'outbox/003.md').is_file(), 'the next post takes the number')
+
+    def test_a_post_whose_files_differ_only_by_case_works_on_a_disk_that_ignores_case(self):
+        here, there = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (here / 'data.md').write_text('first\n')
+        if not (here / 'DATA.md').exists():
+            self.skipTest('this disk tells data.md from DATA.md')
+        self.quiet(owner_.post, self.job, 'one', [str(here / 'data.md')])
+        (there / 'DATA.md').write_text('second\n')
+        self.quiet(owner_.post, self.job, 'two', [str(self.job / 'outbox/001/data.md'), str(there / 'DATA.md')])
+        self.assertEqual((self.job / 'outbox/002/data.md').read_text(), 'second\n', 'the last file given, as before')
+        last = Path(tempfile.mkdtemp())
+        (last / 'data.md').write_text('third\n')
+        self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md'), str(there / 'DATA.md'), str(last / 'data.md')])
+        self.assertEqual((self.job / 'outbox/003/data.md').read_text(), 'third\n', 'the last file given wins, though a name between differs by case')
+
     def test_post_numbers_items_copies_files_and_logs_one_line(self):
         shot = Path(tempfile.mkdtemp()) / 'after.png'
         shot.write_bytes(b'png')
@@ -1334,38 +1366,56 @@ class FrontDoor(unittest.TestCase):
         self.assertEqual(hooks_.ask_lead(self.job, 'lead-demo', card), '{}')   # a job without a front door: the card goes ahead
         self.assertEqual(hooks_.send_file(self.job, 'lead-demo', {'tool_input': {'files': [str(shot)]}}), '{}')
 
-    def test_a_plan_is_approved_only_once_it_was_posted_as_it_stands(self):
+    def test_a_plan_is_approved_only_for_the_item_the_owner_said_yes_to_and_only_as_it_stands(self):
         from unittest import mock
         patch = mock.patch.object(herdrapi_, 'inside_herdr', return_value=False)
         patch.start()
         self.addCleanup(patch.stop)
         plan = self.job / 'plan.md'
-        plan.write_text('Size: big\n# Plan v1\n')
-        with self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, "owner in desktop chat: 'ok - lets go'")
-        self.assertIn('has not been shown this plan', str(refused.exception))
-        self.quiet(owner_.post, self.job, 'PLAN READY', [str(plan)])
-        with self.assertRaises(PermissionError) as refused:   # posted, but the front door has not received it yet
-            owner_.approve(self.job, "owner in desktop chat: 'ok - lets go'")
-        self.assertIn('has not received this plan.md yet', str(refused.exception))
+
+        def refused(item, why, by='owner'):
+            with self.assertRaises(PermissionError) as raised:
+                owner_.approve(self.job, by, item)
+            self.assertIn(why, str(raised.exception))
+
+        def posted():
+            self.quiet(owner_.post, self.job, 'PLAN READY', [str(plan)])
+            return max(p.stem for p in (self.job / 'outbox').glob('[0-9]*.md'))
+        plan.write_text('Size: big\n# Plan A\n')
+        refused(None, 'add --item <its number>')
+        refused('1', 'outbox 001 sent no plan.md')
+        a = posted()
+        refused(a, f'outbox {a} never reached the front door')   # posted, but the front door has not received it yet
         self.quiet(owner_.wait, self.job, 5, 0)
-        self.quiet(owner_.approve, self.job, "owner in desktop chat: 'approve as written'")
-        self.assertIn('approve as written', (self.job / 'approved').read_text())
-        plan.write_text('Size: big\n# Plan v2\n')   # changed after the owner saw it
-        with self.assertRaises(PermissionError):
-            owner_.approve(self.job, 'owner')
-        plan.write_text('Size: big\n# Plan v1\n')
+        plan.write_text('Size: big\n# Plan B\n')
+        b = posted()
+        self.quiet(owner_.wait, self.job, 5, 0)
+        refused(a, f'the plan changed since outbox {a}', "owner in desktop chat: 'yes to A'")   # a yes to A never stamps B
+        self.assertFalse((self.job / 'approved').exists())
+        self.quiet(owner_.approve, self.job, "owner in desktop chat: 'approve as written'", b)
+        record = (self.job / 'approved').read_text()
+        self.assertIn('approve as written', record)
+        self.assertTrue(record.rstrip().endswith(f'outbox {b}, plan {owner_.plan_digest(self.job)}'), record)
         (self.job / 'fleet-plan.md').write_text('layout, never posted')   # the detailed plan counts too
-        with self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, 'owner')
-        self.assertIn('fleet-plan.md', str(refused.exception))
+        refused(b, f'the plan changed since outbox {b}')
+        with self.assertRaises(ValueError):
+            owner_.approve(self.job, 'owner', 'x')
+        (self.job / 'fleet-plan.md').unlink()
+        plan.write_text('Size: big\n# Plan D\n')
+        d = posted()
+        self.quiet(owner_.wait, self.job, 5, 0)   # D reaches the front door
+        for path in (plan, self.job / 'outbox' / d / 'plan.md'):   # then the plan and its outbox copy both become E
+            path.chmod(0o644)   # the copy is read-only: only an edit made on purpose changes it
+            path.write_text('Size: big\n# Plan E\n')
+        refused(d, f'outbox {d} changed since it reached the front door', "owner in desktop chat: 'yes to D'")
+        self.assertIn(f'outbox {b}, plan', (self.job / 'approved').read_text(), 'a yes to D never stamps E')
 
     def test_the_lead_cannot_approve_its_own_plan_in_a_front_door_job(self):
         from unittest import mock
         (self.job / 'plan.md').write_text('Size: big\n')
         self.quiet(owner_.post, self.job, 'PLAN READY', [str(self.job / 'plan.md')])
         with mock.patch.object(herdrapi_, 'inside_herdr', return_value=True), self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, 'the lead itself')
+            owner_.approve(self.job, 'the lead itself', '1')
         self.assertIn('outside Herdr', str(refused.exception))
         self.assertFalse((self.job / 'approved').exists())
 

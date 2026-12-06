@@ -20,7 +20,7 @@ claude --remote-control "stampede"           # in a Herdr pane on the machine; o
 Read the stampede SKILL.md and start this job: <the ask>
 What is the stampede job doing?               # the session reads <job dir>/plan.md and the reports
 Tell the lead: <your answer or change>         # the session runs: stampede tell <job dir> lead "..."
-Approve the plan                               # review jobs only; the session runs: stampede approve <job dir> --by "Claude app"
+Approve the plan                               # review jobs only; the session runs: stampede approve <job dir> --item <n> --by "Claude app"
 ```
 
 - **Needs:** a Claude plan that includes Remote Control, signed in on the machine. Setup and limits: [Remote Control](https://code.claude.com/docs/en/remote-control).

@@ -515,6 +515,8 @@ class Review(Wired):
         with self.env(HC_SESSION='other-core'):
             self.assertEqual(st.current().environment['HC_SESSION'], 'other-core', 'a changed variable is seen')
         with self.env(HC_SESSION='default', HERDR_EVENTS_DIR='/scratch/events', HERDR_EVENTS_HOME='/scratch/queue'):
+            for derived in ('HERDR_EVENTS_ROUTES_DIR', 'HERDR_EVENTS_FLUSH_LOG'):  # a run's own setting is no default
+                os.environ.pop(derived, None)
             text = st.show(st.current())
         self.assertIn('HC_SESSION = "default"  (env)', text, 'set, even to its default')
         self.assertIn('HERDR_EVENTS_ROUTES_DIR = "/scratch/events/routes"  (default)', text)

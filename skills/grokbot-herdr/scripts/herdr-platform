@@ -9,7 +9,7 @@
 # it is [export ]NAME=value, the value bare, '...' or "...", with $HOME, ${HOME} and a leading ~/ the only expansions,
 # then an optional " # comment"; only a space and a tab separate, and a final CR is dropped. Any other line, or one
 # holding another control byte, is skipped; herdr_settings_skipped lists its number for herdr-doctor. A setting
-# (FLEET_*, HERDR, HERDR_*, HC, HC_*, STAMPEDE_*) is exported unless the environment holds it, even empty; the names
+# (FLEET_*, HERDR, HERDR_*, HC, HC_*, STAMPEDE_*, REX) is exported unless the environment holds it, even empty; the names
 # Herdr, Herdr Core and stampede set per pane, terminal or job never are. A file that is not regular, over 4 KB or
 # over 100 lines, or holding a NUL byte, is skipped whole, and herdr_settings_unread says why. Nothing here prints.
 herdr_settings_skipped=""; herdr_settings_unread=""
@@ -70,7 +70,7 @@ else
     case $_hp_k in
       '') herdr_settings_skipped="$herdr_settings_skipped $_hp_n";;
       HERDR_ENV|HERDR_PANE_ID|HERDR_TAB_ID|HERDR_WORKSPACE_ID|HERDR_PLUGIN_EVENT_JSON|HERDR_EVENTS_OWNER) ;;
-      HC_TERMINAL_*|HC_SCOPE|STAMPEDE_JOB_KEY|FLEET_JOB_DIR) ;;
+      HC_TERMINAL_*|HC_SCOPE|STAMPEDE_JOB_KEY|STAMPEDE_JOB_DIR|FLEET_JOB_DIR) ;;
       FLEET_*|HERDR|HERDR_*|HC|HC_*|STAMPEDE_*|REX)   # never over the environment; a later line for a name wins, as in a shell
         case $_hp_seen in
           *" $_hp_k "*) export "$_hp_k=$_hp_out";;

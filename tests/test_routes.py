@@ -140,13 +140,15 @@ class Routes(unittest.TestCase):
         self.assertIn('queue-write-failed', self.log())
         self.assertEqual(self.sent_to(event, HERDR_EVENTS_FALLBACK_ROUTE='bot-fallback')[0], 'https://fallback.invalid/hook')
 
-    def test_any_other_event_whose_queue_write_failed_is_still_taken_as_sent(self):   # as before the desktop source
+    def test_any_event_whose_queue_write_failed_goes_when_posted_again(self):   # only an accepted enqueue counts as sent
         self.route('default', 'https://default.invalid/hook')
         not_a_folder = self.home / 'not-a-folder'
         not_a_folder.write_text('x')
         event = {'source': 'test', 'pane': 'w2:p1', 'state': 'blocked'}
         self.assertIsNone(self.sent_to(event, HERDR_EVENTS_HOME=str(not_a_folder)))
-        self.assertIsNone(self.sent_to(event))
+        self.assertIn('queue-write-failed', self.log())
+        self.assertEqual(self.sent_to(event)[0], 'https://default.invalid/hook')
+        self.assertIsNone(self.sent_to(event), 'and a repeat of the one that went is one wake')
         self.assertIn('dedupe-skip', self.log())
 
     def test_strict_never_uses_the_fallback_route(self):
@@ -325,7 +327,7 @@ class Routes(unittest.TestCase):
         text = (ROOT / 'config.example').read_text().split('\n# Environment only')[1]
         names = sorted(set(re.findall(r'(?m)^# ([A-Z][A-Z0-9_]*)=', text))) + ['HERDR', 'HERDR_BIN_PATH', 'HERDR_PLUGIN_STATE_DIR']
         identity = ['HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID', 'HERDR_PLUGIN_EVENT_JSON',
-                    'HERDR_EVENTS_OWNER', 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'STAMPEDE_JOB_KEY', 'FLEET_JOB_DIR',
+                    'HERDR_EVENTS_OWNER', 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'STAMPEDE_JOB_KEY', 'STAMPEDE_JOB_DIR', 'FLEET_JOB_DIR',
                     'REX_BLOCK', 'REX_SERVER', 'REX_BIN_DIR']
         for name in ('HERDR_EVENTS_ROUTES_DIR', 'HERDR_EVENTS_FALLBACK_ROUTE', 'HERDR_EVENTS_LAUNCHD', 'HERDR_DOCTOR_EXTRA'):
             self.assertIn(name, names)

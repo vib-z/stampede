@@ -2,8 +2,9 @@
 # herdr-events-owner <workspace-id> <bot-slug>   tag a workspace's owner (also shown as $owner in Herdr's sidebar)
 # herdr-events-owner <workspace-id> --clear      remove the tag
 # herdr-events-owner <workspace-id>              show owner
-# The id is the literal workspace_id (e.g. w1K), never the JSON of .result.workspace, or a Herdr Core job's key
-# (hc-<12 hex>, in <job>/workspace): that tag is set only while the job is open (its marker in jobs/), never via herdr.
+# The id is the literal workspace_id (e.g. w1K), never the JSON of .result.workspace, or a Herdr Core or Rex job's key
+# (hc-<12 hex> or rex-<12 hex>, in <job>/workspace): that tag is set only while the job is open (its marker in jobs/),
+# never via herdr.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/bin:/bin:$PATH"
 _src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
 case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "$_src")";; esac
@@ -11,17 +12,17 @@ case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(ba
 case "${1:-}" in -h|--help) echo 'usage: herdr-events-owner <workspace-id> [bot-slug|--clear]'; sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 0;; esac
 set -e; EV="${HERDR_EVENTS_DIR:-$HOME/.config/herdr-events}"; D="$EV/owners"; mkdir -p "$D"
 ws="$1"; [ -n "$ws" ] || { echo "usage: herdr-events-owner <workspace-id> [bot-slug|--clear]" >&2; exit 2; }
-core=0; [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]] && core=1
-[ "$core" = 1 ] || [[ "$ws" =~ ^w[0-9A-Za-z]+$ ]] || { echo "bad workspace id (want e.g. w1K, the .workspace_id field, or a Core key hc-<12 hex>)" >&2; exit 2; }
+core=0; [[ "$ws" =~ ^(hc|rex)-[0-9a-f]{12}$ ]] && core=1   # a Core or Rex job's key: no Herdr workspace
+[ "$core" = 1 ] || [[ "$ws" =~ ^w[0-9A-Za-z]+$ ]] || { echo "bad workspace id (want e.g. w1K, the .workspace_id field, or a job key hc-<12 hex> or rex-<12 hex>)" >&2; exit 2; }
 case "${2:-}" in
   "") cat "$D/$ws" 2>/dev/null || echo "owner=(none, default route)";;
   --clear) rm -f "$D/$ws"; [ "$core" = 1 ] || herdr workspace report-metadata "$ws" --source bots --clear-token owner >/dev/null 2>&1 || true
      echo "cleared $ws";;
   *) [[ "$2" =~ ^[a-z0-9][a-z0-9_-]{0,40}$ ]] || { echo "bad slug" >&2; exit 2; }
-     if [ "$core" = 1 ]; then [ -f "$EV/jobs/$ws" ] || { echo "no open Core job $ws (no marker in $EV/jobs)" >&2; exit 2; }
+     if [ "$core" = 1 ]; then [ -f "$EV/jobs/$ws" ] || { echo "no open job $ws (no marker in $EV/jobs)" >&2; exit 2; }
      else herdr workspace get "$ws" >/dev/null 2>&1 || { echo "no live workspace $ws" >&2; exit 2; }; fi
      printf 'owner=%s\n' "$2" > "$D/$ws"; echo "$ws owner=$2"
-     if [ "$core" = 1 ]; then   # the core the job runs on, for the watchdog
+     if [ "${ws%%-*}" = hc ]; then   # the core the job runs on, for the watchdog
        point="$(head -1 "$EV/jobs/$ws")/endpoint"
        for k in session socket; do
          v=$(jq -r ".$k // empty" "$point" 2>/dev/null || true)

@@ -27,7 +27,7 @@ stampede new --file <ask.md> --pane <id> --lead codex # a Codex lead; the settin
 stampede new --core --file <ask.md> --cwd <repo>      # the whole job on Herdr Core, inside or outside Herdr, only when the owner asks
 stampede new --core --relay --file <ask.md> --cwd <repo>      # only when the owner asks to hand Cursor, Hermes or Kimi to a TUI pane
 stampede tell <job dir> lead "<the owner's words>"    # a change or an answer, word for word
-stampede approve <job dir> --by "<front door>"        # only in a review job, after the owner's yes to the plan
+stampede approve <job dir> --item <n> --by "<front door>"   # only in a review job, after the owner's yes to outbox <n>'s plan
 stampede approve-gate <job dir> <gate> --sha <commit> --digest <d> --by "owner in <bot> chat"   # a bot, outside Herdr: the gate event's approve line, after the owner's yes
 ```
 

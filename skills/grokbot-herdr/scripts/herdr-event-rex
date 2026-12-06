@@ -1,0 +1,15 @@
+#!/bin/bash
+# herdr-event-rex: hears every open Rex job's status from Rex (docs/REX.md). launchd keeps it running on macOS
+# ($HERDR_EVENTS_LAUNCHD.herdr-event-rex, remote/watchdogs.md); run it in a terminal to try it, Ctrl-C to stop.
+# For each open Rex job (its marker in $HERDR_EVENTS_DIR/jobs/rex-*) it runs one
+#   rex --autostart=false do -s <the job's session> rex-watch.lua
+# which hands each status change, exit and closed pane to fleet-job: the lead's TURN and GONE lines a hook missed, an
+# UNREAD line in each file the lead's file hook missed, and in a bot's job its alerts, to that bot only. It never types
+# into any pane, and never acts on a session that is not an open job's. A watch that ends starts again 30 s later.
+# Writes ${HERDR_EVENTS_HOME:-~/.herdr-events}/rex/heartbeat every 5 s, a line per open job; stampede doctor --rex reads it.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+_src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
+case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "$_src")";; esac
+. "$(dirname "$_src")/herdr-platform"
+case "${1:-}" in -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0;; esac
+exec "$(dirname "$_src")/../../herdr-fleet/scripts/fleet-job" _rex-watch

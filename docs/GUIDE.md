@@ -98,7 +98,7 @@ Gate questions then reach your phone through Moshi, if you use it. Otherwise you
 **On Herdr Core instead of the Herdr TUI.** Set up and check [Herdr Core](CORE.md) first. Then ask *"With stampede, on Herdr Core: ..."*.
 The front door then runs `stampede new` with `--core`. A job runs on Herdr Core only when you ask for it.
 
-**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, and no phone or bot yet.
+**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, a bot's job, and no phone yet.
 
 **Limits.**
 
@@ -243,8 +243,8 @@ lead          the lead's name
 plan.md       the lead's plan
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
-inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core)
-inbox/        messages to each agent, one file per agent (not on Core)
+inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core); UNREAD on Rex
+inbox/        messages to each agent, one file per agent (not on Core); on Rex an UNREAD line when a hook missed one
 questions/    a worker's questions, as files for the lead
 asks/         questions out to your phone, while they wait; on Core, a phone answer the lead could not take
 owner         the bot that started the job, when one did: its gates go back to it
@@ -252,6 +252,7 @@ workspace     the Herdr workspace id, a Herdr Core job's key hc-<12 hex>, or a R
               ~/.config/herdr-events/jobs/<id> names this job
 backend       native for a Herdr Core job, core for one on --relay, rex for a Rex job (no file: the Herdr TUI)
 rex.json      a Rex job's session, its tabs and each agent's pane
+rex-events.json one record per Rex pane of its turns and its end, which the watcher and the agents' hooks share
 endpoint      the Herdr Core a Core job was made on (HC_SESSION, HC_SOCKET);
               every later command uses it
 space         a Core job's space name (the lead's stampede.space label)
@@ -390,8 +391,10 @@ Here is a job with plan review:
 $ stampede new --file ask.md --pane <pane id> --name seller-copy --front-door --review
 lead-seller-copy ~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
 $ J=~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
-$ stampede approve $J --by "owner in desktop chat: 'ok - lets go'"
-stampede approve: the owner has not been shown this plan.md: the lead posts it (fleet-job post <job> "PLAN READY" --file plan.md), the front door sends it to the owner, and only their yes to it is approved
+$ ls $J/plan.md   # the lead has written its plan; outbox 001 is not it
+~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/plan.md
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'ok - lets go'"
+stampede approve: outbox 001 sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> "PLAN READY" --file plan.md), and only the owner's yes to that item is approved
 $ stampede post $J "PLAN READY: one Sonnet build, one review" --file $J/plan.md      # the lead
 POSTED 001 for the front door to relay (~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/outbox/001.md)
 $ stampede wait $J                                                                   # the front door, in the background
@@ -401,7 +404,7 @@ PLAN READY: one Sonnet build, one review
 
 Files:
 - ~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/outbox/001/plan.md
-$ stampede approve $J --by "owner in desktop chat: 'approve as written'"
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'approve as written'"    # the item the owner said yes to
 DELIVERED lead-seller-copy (inbox file)
 $ stampede ask $J --gate --sha <commit> --pr 12 "mark PR #12 ready for review"        # the lead
 GATE 83307febaa1a posted to the front door as outbox 002; act after stampede gate-ok ... prints APPROVED, or on the owner's yes typed in your pane
@@ -411,6 +414,7 @@ APPROVED 83307febaa1a at <commit>
 ```
 
 - The front door shows you the plan file itself. A yes to its own summary is never an approval.
+- `approve` names the item you said yes to (`--item 1`). It refuses an item `stampede wait` has not handed on, and one whose plan is no longer `plan.md` as it stands, so a yes to one plan never approves a later one.
 - A gate's item carries the exact `approve-gate` line, and the front door runs it with your words quoted.
 - If the lead is held at a card anyway, `stampede wait` and `stampede tell` say `BLOCKED_ON_CARD`.
 - The lead's `finish` posts a `done` item, and `stampede wait` says `LEAD_GONE` when Herdr no longer has the lead.
@@ -431,7 +435,7 @@ POSTED 001 for the front door to relay (~/code/herdr-jobs/jobs/2026-11-14-local-
 $ stampede wait $J                                                                # the chat, in the background
 # 001 post
 ...
-$ stampede approve $J --by "owner in desktop chat: 'go'"
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'go'"
 SUBMITTED lead-login (t1)
 $ stampede ask $J --gate --kind merge --sha <commit> --pr 12 "merge PR #12"       # the lead
 GATE daf2e0132e56 posted to the front door as outbox 002; act after stampede gate-ok ~/code/herdr-jobs/jobs/2026-11-14-local-login daf2e0132e56 --sha <the commit you act on> prints APPROVED

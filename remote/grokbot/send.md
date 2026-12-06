@@ -30,4 +30,6 @@ herdr-send <agent> "/exit"                               # Claude and Hermes; Co
 
 On Herdr Core there is no `herdr-send`: pass the owner's words with `stampede tell <job dir> lead "..."` (it runs `hc send` to the lead), and read the lead or a helper with `hc read <address>`; never type into a helper ([core.md](../../skills/herdr-fleet/references/core.md)).
 
+On Rex there is no `herdr-send` for a bot either: pass the owner's words with `stampede tell <job dir> lead "..."` (the lead's inbox file). A tell to a Codex worker keeps `herdr-send`'s rules ([REX.md](../../docs/REX.md#telling-an-agent)).
+
 `SUBMITTED` means the agent admitted the message, not that it has acted on it; wait for its report. Usage errors exit 2. How each CLI behaves: [clis.md](../../skills/herdr-fleet/references/clis.md).

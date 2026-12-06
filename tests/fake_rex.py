@@ -7,7 +7,7 @@ block elsewhere is exit 3, `Error: block target not found`; with no server and -
   server      false: no Rex server is running (exit 4)
   version     [rex_version, api_revision] (default 0.1.0-preview.25, 24)
   sessions    {sid: {label, active_window, windows: {wid: {label, focused}}}}
-  blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground}}
+  blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground, fail: a status read's exit}}
   on_start    {label: records}   the records a new block labelled so starts with (default: one idle record)
   on_send     {bid: change}      applied to the block after its next `send` (records, screen)
   on_enter    {bid: [change]}    each `send-key enter` applies the next change (an empty one: an Enter the CLI dropped;
@@ -119,6 +119,8 @@ def command(state, argv):
     if verb == 'do':
         _, block = block_in(state, opts)
         if pos[0] == 'com.superlogical.terminal.program_status':
+            if block.get('fail'):
+                fail(block['fail'], 'the server did not answer in time')
             return print(json.dumps({'records': block['records']}))
         if pos[0] == 'com.superlogical.terminal.process':
             return print(json.dumps({'foreground': block.get('foreground', {'name': 'zsh', 'cwd': block['cwd']})}))

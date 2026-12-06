@@ -377,7 +377,9 @@ A job runs on it only when you ask: with `stampede new --rex`, or with `backend 
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
    - `ok backend rex` when all three pass.
-4. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
+   - The Rex watcher, on macOS: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)`, then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
+4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)), with `REX` set in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
+5. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
 
 ## Uninstall
 
@@ -409,7 +411,7 @@ Already uninstalled? Then `herdr plugin list` no longer names the checkout.
 Never match links by a pattern such as `stampede-*`: another plugin or a backup can share it. Never remove a real folder or another checkout's links. Herdr deletes the old checkout (about 31 MB) the next time its server starts.
 
 If you set up the relay, remove it too.
-- Its timers: on macOS, unload its two launchd jobs; on Linux, disable the systemd user timers or stop the flock loop.
+- Its timers: on macOS, unload its two launchd jobs, and the Rex watcher's if you loaded it; on Linux, disable the systemd user timers or stop the flock loop.
 - Remove only its hook and notify entries, and do that before you remove its helper links. Their labels and commands: [watchdogs](../remote/watchdogs.md) and [hooks](../remote/events.md#hooks).
 - Uninstalling the plugin alone does not remove timers, hooks or route files.
 

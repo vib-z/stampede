@@ -54,7 +54,7 @@ class Shell(unittest.TestCase):
         self.events = self.home / 'events'
         for folder in ('owners', 'jobs', 'routes'):
             (self.events / folder).mkdir(parents=True)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'HC_', 'STAMPEDE_', 'FLEET_'))}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'HC_', 'STAMPEDE_', 'FLEET_', 'REX_'))}
         self.env.update(HOME=str(self.home), HERDR_EVENTS_DIR=str(self.events), HC=str(FAKE_HC),
                         FAKE_HC=str(self.home / 'core'), PATH=f'{self.bin}:/opt/homebrew/bin:/usr/bin:/bin',
                         HERDR_EVENTS_HOME=str(self.home / 'queue'))
@@ -157,7 +157,7 @@ class CoreOwnerTags(Shell):
         self.assertIn('owner=(none', self.run_script('herdr-events-owner', KEY).stdout)
         refused = self.run_script('herdr-events-owner', KEY, 'alpha')
         self.assertEqual(refused.returncode, 2)
-        self.assertIn('no open Core job', refused.stderr)
+        self.assertIn('no open job', refused.stderr)
         (self.events / 'jobs' / KEY).write_text('/repo/.herdr-demo\n')
         self.assertEqual(self.run_script('herdr-events-owner', KEY, 'alpha').returncode, 0)
         self.assertEqual((self.events / 'owners' / KEY).read_text(), 'owner=alpha\n')
