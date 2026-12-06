@@ -457,11 +457,11 @@ echo disabled; exit 1
         jobs.mkdir(parents=True, exist_ok=True)
         for key in ('rex-00000000000a', 'rex-00000000000b', 'rex-00000000000c', 'rex-00000000000d'):
             (jobs / key).write_text('/a/job\n')
-        beat.write_text(f'{int(time.time())}\nrex-00000000000a live s1\nrex-00000000000b starting s2\nrex-00000000000c down s3\n')
+        beat.write_text(f'{int(time.time())}\nrex-00000000000a watched s1\nrex-00000000000b attaching s2\nrex-00000000000c down s3\n')
         result = self.doctor('--rex', TEST_REX_WATCH='1', **rex)
         self.assertRegex(result.stdout, r'ok Rex watcher local.herdr-event-rex running \(heartbeat [0-9]s old\)\n')
         self.assertIn('ok Rex job rex-00000000000a watched\n', result.stdout)
-        self.assertIn('ok Rex job rex-00000000000b: its watch is starting\n', result.stdout)
+        self.assertIn('ok Rex job rex-00000000000b: its watch is attaching (watched once it has read its panes)', result.stdout)
         self.assertIn('PROBLEM Rex job rex-00000000000c not watched: its rex do ended, and it starts again within 30 s', result.stdout)
         self.assertIn('warn Rex job rex-00000000000d not watched yet: the watcher looks every 5 s', result.stdout)
         self.assertNotEqual(result.returncode, 0, 'a job whose watch is down is a problem')

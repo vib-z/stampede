@@ -578,9 +578,9 @@ class Heard(JobCase):
         self.watching()
 
     def watching(self, live=True):
-        """The watcher's heartbeat, now: the job's watch live (it numbers each pane's turns), or not there."""
+        """The watcher's heartbeat, now: the job watched (Rex numbers each pane's turns), or not there."""
         rex_.watch_dir().mkdir(parents=True, exist_ok=True)
-        rows = [f'{rex_.key(self.made_job)} live {self.session}'] if live else []
+        rows = [f'{rex_.key(self.made_job)} watched {self.session}'] if live else []
         (rex_.watch_dir() / 'heartbeat').write_text('\n'.join([str(int(time.time()))] + rows) + '\n')
 
     def started(self, agent, job=None):
@@ -927,7 +927,8 @@ class DeliverRex(JobCase):
 class Watch(JobCase):
     def stub(self, body):
         stub = self.root / 'stub-rex'
-        stub.write_text('#!/bin/bash\nprintf "%s|%s|%s\\n" "$*" "$STAMPEDE_REX_HANDLER" "$STAMPEDE_REX_SESSION" >> "$0.calls"\n' + body)
+        stub.write_text('#!/bin/bash\nprintf "%s\\n" "$STAMPEDE_REX_LISTENER" >> "$0.tokens"\n'
+                        'printf "%s|%s|%s\\n" "$*" "$STAMPEDE_REX_HANDLER" "$STAMPEDE_REX_SESSION" >> "$0.calls"\n' + body)
         stub.chmod(0o755)
         return stub, Path(str(stub) + '.calls')
 
@@ -970,7 +971,7 @@ class Watch(JobCase):
         def looks(n, home):
             if n == 1:
                 self.until(calls.is_file)
-                self.assertEqual((home / 'rex/heartbeat').read_text().splitlines()[1:], [f'{key} starting {session}'])
+                self.assertEqual((home / 'rex/heartbeat').read_text().splitlines()[1:], [f'{key} attaching {session}'])
                 (job_.events_dir() / 'jobs' / key).unlink()
             else:
                 raise KeyboardInterrupt
@@ -1014,7 +1015,7 @@ class Watch(JobCase):
                 self.assertTrue(self.until(lambda: len(calls.read_text().splitlines()) == 2))
                 clock[0] += rex_.WATCH_EVERY
             else:
-                self.assertEqual(beat(home), 'live')
+                self.assertEqual(beat(home), 'attaching', 'running is not watched: only its attach says so')
                 Path(str(stub) + '.hold').unlink()
                 raise KeyboardInterrupt
         with mock.patch.object(rex_.time, 'monotonic', lambda: clock[0]):
@@ -1022,6 +1023,43 @@ class Watch(JobCase):
         session = rex_.load(job)['session']
         self.assertIn(f'the watch of {session} ended (exit 3): again in {rex_.RESTART_AFTER}s', said)
         self.assertEqual(said.count(f'watching {session} for {job}'), 2)
+
+    def test_a_job_is_watched_only_once_its_current_listener_read_every_pane(self):
+        job = self.made()
+        stub, calls = self.stub('exec sleep 60\n')
+        session, key, tokens = rex_.load(job)['session'], rex_.key(job), Path(str(stub) + '.tokens')
+        fake = os.environ['REX']  # the handler reads the fake Rex; the watch runs the stub
+
+        def beat(home):
+            return (home / 'rex/heartbeat').read_text().splitlines()[1].split()[1]
+
+        def attach(listener, home):
+            with mock.patch.dict(os.environ, {'HERDR_EVENTS_HOME': str(home), 'REX': fake}):
+                rex_.heard({'event': 'attach', 'session': session, 'block': '', 'listener': listener})
+                return rex_.watched(job)
+
+        def looks(n, home):
+            if n == 1:
+                self.assertTrue(self.until(tokens.is_file))
+                self.assertEqual(beat(home), 'attaching')
+                self.assertFalse(attach('an-old-listener', home), 'another listener says nothing of this one')
+            elif n == 2:
+                self.assertEqual(beat(home), 'attaching')
+                self.block(rex_.load(job)['agents']['lead-demo']['block'], fail=1)  # Rex does not answer: not every pane read
+                self.assertFalse(attach(tokens.read_text().split()[0], home))
+            elif n == 3:
+                self.assertEqual(beat(home), 'attaching')
+                self.block(rex_.load(job)['agents']['lead-demo']['block'], fail=None)
+                attach(tokens.read_text().split()[0], home)
+            elif n == 4:
+                self.assertEqual(beat(home), 'watched')
+                with mock.patch.dict(os.environ, {'HERDR_EVENTS_HOME': str(home)}):
+                    self.assertTrue(rex_.watched(job))
+                (job_.events_dir() / 'jobs' / key).unlink()
+            else:
+                self.assertFalse((home / 'rex/ack' / key).exists(), 'a finished job keeps no acknowledgement')
+                raise KeyboardInterrupt
+        self.watched(stub, looks)
 
     def test_a_watch_that_will_not_stop_is_killed_and_the_others_go_on(self):
         job = self.made()

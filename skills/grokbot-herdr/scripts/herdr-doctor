@@ -293,7 +293,8 @@ else
 fi
 
 # the Rex watcher (macOS): launchd keeps herdr-event-rex running; each 5 s it writes its heartbeat, the time and one
-# line per open Rex job: its key, its watch (live, starting or down) and its session
+# line per open Rex job: its key, its watch (watched once its listener read every pane, attaching before, or down) and
+# its session
 if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
   j="$LD.herdr-event-rex"; beat="${HERDR_EVENTS_HOME:-$HOME/.herdr-events}/rex/heartbeat"
   t=""; [ -r "$beat" ] && read -r t <"$beat"; [[ "$t" =~ ^[0-9]+$ ]] || t=""
@@ -312,8 +313,8 @@ if [ "$rex" = 1 ] && [ "$(uname -s)" = Darwin ]; then
     for m in "$EV/jobs"/rex-*; do
       [ -f "$m" ] || continue; k=$(basename "$m"); w=$(awk -v k="$k" '$1==k {print $2}' "$beat")
       case "$w" in
-        live) ok "Rex job $k watched";;
-        starting) ok "Rex job $k: its watch is starting";;
+        watched) ok "Rex job $k watched";;
+        attaching) ok "Rex job $k: its watch is attaching (watched once it has read its panes); if this stays, read ~/Library/Logs/herdr-event-rex.log";;
         down) problem "Rex job $k not watched: its rex do ended, and it starts again within 30 s; if this stays, read ~/Library/Logs/herdr-event-rex.log";;
         *) warn "Rex job $k not watched yet: the watcher looks every 5 s; if this stays, $kick";;
       esac

@@ -2,7 +2,8 @@
 --
 -- herdr-event-rex runs one per open Rex job, always naming that job's session:
 --   rex --autostart=false do -s <the job's session> rex-watch.lua
--- with STAMPEDE_REX_HANDLER set to fleet-job and STAMPEDE_REX_SESSION to the session. It hands each event to
+-- with STAMPEDE_REX_HANDLER set to fleet-job, STAMPEDE_REX_SESSION to the session and STAMPEDE_REX_LISTENER to its
+-- token. It hands each event to
 -- `fleet-job _rex-event` as JSON on stdin: attach once its handlers are in place; every change of a status record at
 -- once (status: the inbox lines need each one), and its removal (removed), each naming its record, since fleet-job
 -- makes a pane's state from all its records; a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
@@ -38,6 +39,7 @@ end
 local DEBOUNCE = 3
 local NOTICE = { done = true, blocked = true, idle = true }  -- the states a bot can hear of
 local SESSION = os.getenv("STAMPEDE_REX_SESSION") or ""
+local LISTENER = os.getenv("STAMPEDE_REX_LISTENER") or ""  -- herdr-event-rex's token for this watch
 
 local function hand(event)
   local ok, r = pcall(rex.exec, { HANDLER, "_rex-event" }, { stdin = rex.json.encode(event), timeout = 60 })
@@ -119,4 +121,5 @@ rex.on("block_closed", function(ctx, ev)
 end)
 
 print("rex-watch: listening, debounce " .. DEBOUNCE .. "s")
-hand({ event = "attach", session = SESSION, block = "", at = os.time() })  -- each pane's state now: what came before is read once
+-- each pane's state now: what came before is read once; with every pane read, fleet-job acknowledges LISTENER
+hand({ event = "attach", session = SESSION, block = "", listener = LISTENER, at = os.time() })

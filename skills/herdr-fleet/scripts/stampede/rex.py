@@ -340,7 +340,9 @@ def watch():
     WATCH_EVERY seconds of the job's start and stopped once it is finished. One that ends (its session closed, or rex do
     failed) starts again RESTART_AFTER seconds after it ended, while the job is open. Each look writes
     <HERDR_EVENTS_HOME>/rex/heartbeat, which stampede doctor --rex reads: the time, then one line per open job, its key,
-    its watch (live, starting: up for less than a look, or down) and its session. One at a time: a second one exits 0."""
+    its watch and its session. A watch is watched once its listener acknowledged it (each gets its own token,
+    STAMPEDE_REX_LISTENER; its attach, done, writes the token in ack/<key>: attach), attaching while it runs without
+    that, and down once it ended. One at a time: a second one exits 0."""
     state = watch_dir()
     state.mkdir(parents=True, exist_ok=True)
     with (state / 'watch.lock').open('a') as lock:
@@ -350,7 +352,7 @@ def watch():
             print('herdr-event-rex is already running')
             return 0
         env = {**os.environ, 'STAMPEDE_REX_HANDLER': str(base_.SCRIPTS / 'fleet-job')}
-        children = {}  # key -> [session, process, when it started, when it was seen ended]
+        children, started = {}, 0  # key -> [session, process, its token, when it was seen ended]
         try:
             while True:
                 jobs, now = open_jobs(), time.monotonic()
@@ -361,6 +363,8 @@ def watch():
                             print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} stopped watching {session}: its job is finished', flush=True)
                             stop(child)
                         del children[name]
+                        with contextlib.suppress(OSError):
+                            (state / 'ack' / name).unlink()
                     elif ended is None and child.poll() is not None:
                         entry[3] = now
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} the watch of {session} ended (exit {child.returncode}): '
@@ -370,18 +374,20 @@ def watch():
                 for name, (job, session) in jobs.items():
                     if name not in children:
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} watching {session} for {job}', flush=True)
-                        cli = os.environ.get('REX', 'rex')
+                        cli, started = os.environ.get('REX', 'rex'), started + 1
+                        token = f'{os.getpid()}.{started}.{time.time_ns()}'
                         try:
                             children[name] = [session, subprocess.Popen(
-                                [cli, '--autostart=false', 'do', '-s', session, str(WATCH)], env={**env, 'STAMPEDE_REX_SESSION': session},
-                                stdin=subprocess.DEVNULL), now, None]
+                                [cli, '--autostart=false', 'do', '-s', session, str(WATCH)],
+                                env={**env, 'STAMPEDE_REX_SESSION': session, 'STAMPEDE_REX_LISTENER': token}, stdin=subprocess.DEVNULL),
+                                token, None]
                         except OSError as error:
                             print(f'herdr-event-rex: cannot run {cli} ({error.strerror}): set REX in ~/.config/stampede/config '
                                   'to the Rex CLI', file=sys.stderr, flush=True)
                             return 1
                 rows = [str(int(time.time()))] + [
-                    f'{name} {"down" if child.poll() is not None else "live" if now - began >= WATCH_EVERY else "starting"} {session}'
-                    for name, (session, child, began, _) in sorted(children.items())]
+                    f'{name} {"down" if child.poll() is not None else "watched" if acked(name) == token else "attaching"} {session}'
+                    for name, (session, child, token, _) in sorted(children.items())]
                 beat = state / f'.heartbeat.{os.getpid()}'
                 beat.write_text('\n'.join(rows) + '\n')
                 os.replace(beat, state / 'heartbeat')
@@ -393,20 +399,27 @@ def watch():
 
 
 def watch_dir():
-    """<HERDR_EVENTS_HOME>/rex: the watcher's lock and heartbeat."""
+    """<HERDR_EVENTS_HOME>/rex: the watcher's lock, heartbeat and acknowledgements."""
     return Path(os.environ.get('HERDR_EVENTS_HOME') or Path.home() / '.herdr-events').expanduser() / 'rex'
 
 
+def acked(name):
+    """The token of the listener whose attach last read every pane of the job keyed name, '' when none did."""
+    with contextlib.suppress(OSError):
+        return (watch_dir() / 'ack' / name).read_text().strip()
+    return ''
+
+
 def watched(job):
-    """True while the watcher's heartbeat, under BEAT_FRESH seconds old, shows the job's watch live: Rex then numbers
-    each of its panes' turns (heard)."""
+    """True while the watcher's heartbeat, under BEAT_FRESH seconds old, shows the job watched: Rex then numbers each of
+    its panes' turns (heard)."""
     try:
         rows = (watch_dir() / 'heartbeat').read_text().splitlines()
         if time.time() - int(rows[0]) > BEAT_FRESH:
             return False
     except (OSError, ValueError, IndexError):
         return False
-    return any(row.split()[:2] == [key(job), 'live'] for row in rows[1:])
+    return any(row.split()[:2] == [key(job), 'watched'] for row in rows[1:])
 
 
 @contextlib.contextmanager
@@ -483,7 +496,7 @@ def heard(event):
     session = str(event.get('session', ''))
     job = next((j for j, s in open_jobs().values() if s == session), None)
     if job and event.get('event') == 'attach':
-        return attach(job)
+        return attach(job, str(event.get('listener', '')))
     block, what, state = str(event.get('block', '')), event.get('event'), str(event.get('state', ''))
     name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
     if name is None:
@@ -545,32 +558,38 @@ def heard(event):
     return deliver(job)
 
 
-def attach(job):
+def attach(job, listener=''):
     """A job's watch just began, at the watcher's start or again after a gap: each pane's records as Rex shows them now
     are heard as its records (snapshot) and a notice each, so a lead already at a dialog is reported, and a pane gone
-    meanwhile as closed.
-    A state already on record is no news, and a transition is relayed once (noticed)."""
+    meanwhile as closed. A state already on record is no news, and a transition is relayed once (noticed). Once every
+    pane was read, its listener's token goes in ack/<key> (watch): the job is watched from then."""
     data = load(job)
-    for entry in data['agents'].values():
-        look(data['session'], entry['block'])
+    read = [look(data['session'], entry['block']) for entry in data['agents'].values()]
+    if all(read) and listener:
+        folder = watch_dir() / 'ack'
+        folder.mkdir(parents=True, exist_ok=True)
+        temporary = folder / f'.{key(job)}.{os.getpid()}'
+        temporary.write_text(listener + '\n')
+        os.replace(temporary, folder / key(job))
     return deliver(job)
 
 
 def look(session, block):
     """One pane's records as Rex shows them now, heard as its records (snapshot) and a notice each; a pane gone, as
-    closed: at an attach, and once a pane is on record (registered)."""
+    closed: at an attach, and once a pane is on record (registered). False when Rex did not answer."""
     event = {'session': session, 'block': block, 'at': time.time(), 'attach': True}
     try:
         found = records(session, block)
     except RexError as error:
         if error.code == 3:  # its pane is gone
             heard({**event, 'event': 'closed'})
-        return
+        return error.code == 3
     heard({**event, 'event': 'snapshot', 'records': found})
     for n, record in enumerate(found):
         if record.get('state'):
             heard({**event, 'event': 'notice', 'record': record_id(record, n), 'state': record['state'],
                    'kind': record.get('kind'), 'app': record.get('effective_app') or record.get('app')})
+    return True
 
 
 def registered(job, block):
