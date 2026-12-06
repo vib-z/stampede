@@ -21,17 +21,17 @@ When an agent ends a turn, gets stuck or needs an answer, one JSON message goes 
 ```bash
 mkdir -p ~/.config/herdr-events/routes
 printf 'URL=%s\nKEY=%s\n' '<webhook url>' '<secret>' > ~/.config/herdr-events/routes/<bot>
-chmod 600 ~/.config/herdr-events/routes/<bot>        # and the same for a route named default
-herdr-events-owner <workspace id> <bot>              # tag; --clear removes it; no second argument shows it
-herdr-event-post source=test state=done pane=<pane id>   # a test event
-herdr-event-flush                                    # send what is queued, oldest first
+chmod 600 ~/.config/herdr-events/routes/<bot>  # and the same for a route named default
+herdr-events-owner <workspace id> <bot>  # tag; --clear removes it; no second argument shows it
+herdr-event-post source=test state=done pane=<pane id>  # a test event
+herdr-event-flush  # send what is queued, oldest first
 ```
 
 ## Routes
 - A tagged workspace's events go to the route named after its tag. An untagged workspace, or a bot with no route file, uses the `default` route for its turn events; with `HERDR_EVENTS_FALLBACK_ROUTE` naming a route, a bot with no route file uses it. With neither, an event is logged only.
 - A Codex turn with no Herdr pane or Core terminal (the Codex desktop app) is skipped. With `HERDR_EVENTS_FALLBACK_ROUTE` set, it goes to that route as source `codex-desktop`, with no workspace or owner; each thread and turn is one event.
 - A question, a gate or a post in a job a bot started goes only through that bot's own route, with `herdr-event-post --strict`, as does `stampede finish` (not on Rex).
-  - No route of its own, or no URL: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
+  - No route of its own, or no URL: the relay exits 3; not queued: 4. `stampede` exits 2: the lead sees it.
   - A question, gate or post queued before its route lost its URL is held (a `done`, dropped). The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
 - A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag; with no bot or no valid key, none leave the machine. Besides a question, gate or post (as above), they are `--owned`, `finish` included: with no route or URL, even once queued, held in `dead/` and logged, no line to the lead.
 - **Delivery:** an HTTP POST of the JSON to `URL`, with `Authorization: Bearer <KEY>` when `KEY` is set. URL and KEY are never logged.
@@ -47,7 +47,7 @@ herdr-event-flush                                    # send what is queued, olde
   - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
   - `deny`: `stampede tell <job> lead "<the owner's words>"`, for a no or anything else.
   - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
-- **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner its text and files; a yes to a plan is `approve --item <outbox>`.
+- **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner its text and files; a yes to a plan is `stampede approve <job> --item <outbox> --by "owner in <bot> chat"`.
   - A held post goes out once its route has a URL; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
 - **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` sends nothing. With `finish.auto_close` on it also has `auto_close` `pending`, and later one `closed` (the workspace closed; `summary` names `reopen.sh`) or `kept` (`summary` says why it stayed open), with `workspace` and `owner`.
 
