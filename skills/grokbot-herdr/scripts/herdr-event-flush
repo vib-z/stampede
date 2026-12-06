@@ -2,6 +2,7 @@
 # herdr-event-flush: POST queued herdr events oldest-first; 2xx -> delete, failure -> keep & stop.
 # Queue: $HERDR_EVENTS_HOME/queue/*.json ({"route":..,"payload":{..}}), dead letters >24h -> dead/, older states of a pane -> dead/*.superseded.
 # A stampede question, gate or post held for a route with no URL, or dead after 24 h, is told once to its job's lead (held/ marks it).
+# An owned event (herdr-event-post --owned: a Rex job's) whose route has no URL is held in dead/ and logged, never dropped.
 # Never logs URL or KEY. Empty queue = no network call.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/bin:/bin:$PATH"
 _src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
@@ -67,6 +68,7 @@ while :; do
         else why="held: route $route has no URL; it goes out once the route has one (herdr-doctor --relay), for 24 h, or (a Claude lead) ask the owner in your pane"; fi
         [ -e "$HELD/$name" ] || { tell_lead "$f" "$why"; : >"$HELD/$name"; }
         log "held (route $route has no URL): $name"; continue; fi
+      if jq -e '.owned == true' "$f" >/dev/null 2>&1; then mv "$f" "$DEAD/"; log "held (owned; route $route has no URL): dead letter $name"; continue; fi
       rm -f "$f"; log "dropped (route $route has no URL): $name"; continue; fi
     hdr=(); [ -n "$KEY" ] && hdr=(-H "Authorization: Bearer $KEY")
     code=$(jq -c .payload "$f" | curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 10 \

@@ -699,6 +699,41 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual([(e['agent'], e['state']) for e in queued(self.root)], [('build-x', 'blocked')])
 
+    def queue_fails(self):
+        """Every queue write fails from now, as on a full disk, until the file it returns is removed."""
+        blocker = self.root / 'queue/queue'
+        blocker.parent.mkdir(parents=True, exist_ok=True)
+        if blocker.is_dir():
+            for left in blocker.iterdir():
+                left.unlink()
+            blocker.rmdir()
+        blocker.write_text('not a folder\n')
+        return blocker
+
+    def test_a_dead_alert_the_queue_did_not_take_is_kept_and_sent_once_after_its_pane_closed(self):
+        self.hear(event='status', state='working')
+        blocker = self.queue_fails()
+        code, out, err = self.hear(event='exited', exit_code=1)
+        self.assertIn('RELAY dead build-x: queue-write-failed: rex pane=', out)
+        self.assertIn('GONE build-x (heard from Rex: exited exit 1)', self.inbox())
+        blocker.unlink()
+        self.hear(event='closed')  # an ended pane's later event counts for nothing, but its alert still waiting goes
+        self.assertEqual([(e['agent'], e['state'], e['event_id']) for e in queued(self.root)], [('build-x', 'dead', self.worker + ':gone')])
+        self.hear(block='', event='attach')
+        self.hear(block='', event='attach')
+        self.assertEqual(len(queued(self.root)), 1, 'sent once')
+        self.assertEqual(self.inbox().count('GONE build-x (heard from Rex: exited exit 1)'), 1)
+
+    def test_a_notice_the_queue_did_not_take_goes_at_the_jobs_next_event_after_its_state_changed(self):
+        blocker = self.queue_fails()
+        self.assertIn('queue-write-failed', self.held('blocked', kind='permission')[1])
+        self.hear(event='status', state='working')  # still failing: still kept
+        blocker.unlink()
+        self.hear(block=self.lead, event='status', state='working')  # any event of the job
+        self.assertEqual([(e['agent'], e['state'], e.get('kind')) for e in queued(self.root)], [('build-x', 'blocked', 'permission')])
+        self.hear(block='', event='attach')
+        self.assertEqual(len(queued(self.root)), 1, 'sent once')
+
     def test_a_local_and_a_front_door_jobs_rex_events_stay_on_the_machine(self):
         (Path(os.environ['HERDR_EVENTS_ROUTES_DIR']) / 'default').write_text('URL=http://127.0.0.1:9/default\n')
         for flags in ((), ('--front-door',)):
@@ -1067,6 +1102,21 @@ class RexRelayScripts(Shell):
         self.assertEqual(self.run_script('herdr-event-watchdog', HC_SOCKET=str(self.home / 'no.sock')).returncode, 0)
         self.assertEqual([p.name for p in (self.events / 'owners').iterdir()], [live])
         self.assertIn(f'removed stale owner tag {done} (owner=alpha, Rex job finished 24h)', self.log())
+
+    def test_an_owned_alert_queued_for_a_route_that_then_lost_its_url_is_held_here_by_the_flusher(self):
+        job = self.job('alpha')
+        result = self.post('--owned', source='rex', state='dead', pane='block:01a2-77', workspace=self.KEY, job=str(job),
+                           agent='build-x', event_id='block:01a2-77:gone')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([(q['route'], q.get('owned')) for q in self.queued()], [('alpha', True)])
+        (self.events / 'routes/alpha').unlink()
+        flushed = self.run_script('herdr-event-flush', HERDR_EVENTS_ROUTES_DIR=str(self.events / 'routes'))
+        self.assertEqual(flushed.returncode, 0, flushed.stderr)
+        self.assertEqual(self.queued(), [])
+        self.assertEqual([(d['route'], d['payload']['state'], d['payload']['agent']) for d in self.dead()], [('alpha', 'dead', 'build-x')])
+        log = (self.home / 'queue/flush.log').read_text()
+        self.assertIn('held (owned; route alpha has no URL): dead letter', log)
+        self.assertNotIn('dropped', log)
 
 
 if __name__ == '__main__':

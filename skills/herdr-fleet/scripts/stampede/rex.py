@@ -376,7 +376,8 @@ def panes(job):
     pane's turns and end, which the watcher and the agents' own hooks share (claim). state and before: its last status
     and the one before it; seq: transitions heard, each its own episode; turn: turns begun; line: [turn, by, at], the
     last turn whose TURN line is written, by its hook or by Rex's watcher, and when; gone: who wrote its GONE line;
-    ended: Rex heard it exit or close, so nothing later of it counts; noticed: the transition last relayed."""
+    ended: Rex heard it exit or close, so nothing later of it counts; noticed: the transition last made an alert;
+    pending: {episode: alert} for a bot's job, each kept until the relay takes it (deliver)."""
     job = Path(job)
     with (job / 'rex-events.json.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -427,8 +428,9 @@ def heard(event):
       its TURN or GONE line, when its own hook wrote none within HOOK_WAIT seconds (claim).
     - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes that hook fire again.
     - In a bot's job, as Herdr's plugin and watchdog post them on the TUI: the notice of a done, a blocked or an idle
-      right after a turn, and dead (it ended while busy, unless it exited 0 by itself), to that bot only (relay). A job
-      started locally or by a front door keeps them on this machine."""
+      right after a turn, and dead (it ended while busy, unless it exited 0 by itself), to that bot only: kept in the
+      pane's record by episode until the relay takes it, and sent then, and at each later event of the job or attach
+      (deliver), even once the pane is gone. A job started locally or by a front door keeps them on this machine."""
     from . import owner as owner_
     session = str(event.get('session', ''))
     job = next((j for j, s in open_jobs().values() if s == session), None)
@@ -437,13 +439,13 @@ def heard(event):
     block, what, state = str(event.get('block', '')), event.get('event'), str(event.get('state', ''))
     name = next((n for n, e in load(job)['agents'].items() if e['block'] == block), None) if job else None
     if name is None:
-        return 0
+        return deliver(job) if job else 0
     lead, at = name == job_.roster(job)[1], float(event.get('at') or time.time())
     check = post = None
     with panes(job) as seen:
         pane = seen.setdefault(block, {'turn': 0, 'seq': 0})
         if pane.get('ended'):
-            return 0
+            what = None  # nothing later of an ended pane counts: only its alerts still waiting go
         now, before = pane.get('state', ''), pane.get('before', '')
         if what == 'status' and state and state != now:  # the same state again is no news
             pane.update(state=state, before=now, seq=pane['seq'] + 1)
@@ -455,16 +457,18 @@ def heard(event):
                     pane['turn'] += 1  # a turn whose start Rex never reported, and that no hook has just ended
                 check = 'TURN'
         elif what == 'notice' and state == now and pane.get('noticed') != pane['seq']:
+            pane['noticed'] = pane['seq']
             if state in ('done', 'blocked') or (state == 'idle' and before in BUSY):
-                post = state  # noticed once herdr-event-post took it, so a notice it failed is tried again at the next attach
-            else:
-                pane['noticed'] = pane['seq']
+                post = state
         elif what in ('exited', 'closed'):
             pane['ended'], check, before = True, 'GONE', now
             if now in BUSY and not (what == 'exited' and event.get('exit_code') == 0):
                 post = 'dead'
         turn, seq = pane['turn'], pane['seq']
-        episode = f'{block}:{"gone" if check == "GONE" else seq}'
+        if post and job_.job_owner(job):
+            pane.setdefault('pending', {})[f'{block}:{"gone" if check == "GONE" else seq}'] = {
+                'state': post, 'before': before, 'agent': name, 'tab': load(job)['agents'][name]['tab'], 'event': what, 'at': at,
+                **{k: str(event[k]) for k in ('kind', 'app') if event.get(k)}}
     if check and not lead:
         while time.time() < at + HOOK_WAIT and not written(job, block, check, turn):
             time.sleep(0.5)
@@ -477,11 +481,7 @@ def heard(event):
     if check == 'TURN' and lead and tui_.unread(job, name):
         tui_.deliver_soon(job)
         print('DELIVER ' + name)
-    if post and relay(job, name, block, post, before, event, episode) and what == 'notice':
-        with panes(job) as seen:
-            if seen.get(block, {}).get('seq') == seq:
-                seen[block]['noticed'] = seq
-    return 0
+    return deliver(job)
 
 
 def attach(job):
@@ -501,24 +501,35 @@ def attach(job):
             for what in ('status', 'notice'):
                 heard({**event, 'event': what, 'state': record['state'], 'kind': record.get('kind'),
                        'app': record.get('effective_app') or record.get('app')})
+    return deliver(job)
+
+
+def deliver(job):
+    """The job's alerts the relay has not taken yet, oldest first, each dropped from its pane's record once it takes it;
+    stops at the first it does not take, which waits for the job's next event or attach. Two at once are one event:
+    herdr-event-post keeps one per episode (event_id)."""
+    with panes(job) as seen:
+        waiting = sorted(((alert.get('at', 0), block, episode, alert) for block, pane in seen.items()
+                          for episode, alert in (pane.get('pending') or {}).items()), key=lambda w: w[0])
+    for _, block, episode, alert in waiting:
+        if not relay(job, block, episode, alert):
+            break
+        with panes(job) as seen:
+            (seen.get(block, {}).get('pending') or {}).pop(episode, None)
     return 0
 
 
-def relay(job, name, block, state, before, event, episode):
-    """The bot's event for one pane of its job, with the fields Herdr's plugin sends that Rex can give (agent is the
-    agent's name), for the owner recorded at new and no other route (--owned: held here when it has none); episode
-    names the transition, so a repeat is one event and the next is new. Nothing for a job started locally or by a front
-    door. Prints what herdr-event-post did with it: queued, kept on this machine, held or failed; True once it took it
-    (exit 0), False when it failed to."""
-    owner = job_.job_owner(job)
-    if not owner:
-        return False
-    data = load(job)
-    payload = {'source': 'rex', 'state': state, 'previous_state': before, 'pane': block, 'session': data['session'],
-               'workspace': key(job), 'workspace_label': data.get('label', ''), 'tab': data['agents'][name]['tab'],
+def relay(job, block, episode, alert):
+    """The bot's event for one alert of a pane of its job (deliver), with the fields Herdr's plugin sends that Rex can
+    give (agent is the agent's name), for the owner recorded at new and no other route (--owned: held here when it has
+    none); episode names the transition, so a repeat is one event and the next is new. Prints what herdr-event-post did
+    with it: queued, kept on this machine, held or failed; True once it took it (exit 0), False when it did not."""
+    owner, data, state, name = job_.job_owner(job), load(job), alert['state'], alert['agent']
+    payload = {'source': 'rex', 'state': state, 'previous_state': alert.get('before', ''), 'pane': block,
+               'session': data['session'], 'workspace': key(job), 'workspace_label': data.get('label', ''), 'tab': alert.get('tab', ''),
                'agent': name, 'job': str(Path(job).absolute()), 'owner': owner, 'event_id': episode,
-               **{k: str(event[k]) for k in ('kind', 'app') if event.get(k)}}
-    if event.get('event') != 'closed':
+               **{k: alert[k] for k in ('kind', 'app') if alert.get(k)}}
+    if alert.get('event') != 'closed':
         with contextlib.suppress(RexError):
             payload['output_tail'] = '\n'.join(rex('capture', '-s', data['session'], '-b', block, '--trim').splitlines()[-40:])
     try:
