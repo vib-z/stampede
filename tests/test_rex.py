@@ -568,6 +568,13 @@ class Heard(JobCase):
         self.made_job = self.made(HERDR_EVENTS_OWNER='alpha')
         self.worker = self.started('build-x')
         self.session, self.lead = rex_.load(self.made_job)['session'], self.agent_block(self.made_job, 'lead-demo')
+        self.watching()
+
+    def watching(self, live=True):
+        """The watcher's heartbeat, now: the job's watch live (it numbers each pane's turns), or not there."""
+        rex_.watch_dir().mkdir(parents=True, exist_ok=True)
+        rows = [f'{rex_.key(self.made_job)} live {self.session}'] if live else []
+        (rex_.watch_dir() / 'heartbeat').write_text('\n'.join([str(int(time.time()))] + rows) + '\n')
 
     def started(self, agent, job=None):
         job = job or self.made_job
@@ -588,9 +595,10 @@ class Heard(JobCase):
         self.hear(event='status', state=state, **event)
         return self.hear(event='notice', state=state, **event)
 
-    def hook(self, action, **payload):
-        """The worker's own hook, through the real hook entry point."""
-        return self.cli('hook', '--agent', 'build-x', action, self.made_job, json.dumps(payload))  # as agents.py writes it
+    def hook(self, action, block=None, **payload):
+        """The worker's own hook, through the real hook entry point, in its pane (REX_BLOCK, as Rex sets it)."""
+        return self.cli('hook', '--agent', 'build-x', action, self.made_job, json.dumps(payload),  # as agents.py writes it
+                        REX_BLOCK=block or self.worker)
 
     def inbox(self):
         path = self.made_job / 'inbox.log'
@@ -609,17 +617,62 @@ class Heard(JobCase):
         self.assertTrue(self.inbox()[1].startswith('TURN build-x'), self.inbox())
         self.hear(event='status', state='working')
         later = threading.Timer(0.1, hooks_.claude_stop, (self.made_job, 'build-x', {'hook_event_name': 'StopFailure'}))
-        later.start()
-        self.hear(event='status', state='done')  # the hook comes while the watcher waits for it
-        later.join()
+        with mock.patch.dict(os.environ, {'REX_BLOCK': self.worker}):
+            later.start()
+            self.hear(event='status', state='done')  # the hook comes while the watcher waits for it
+            later.join()
         self.assertEqual(len(self.inbox()), 3)
         self.hear(event='status', state='idle')  # idle after done: no turn end
-        time.sleep(0.5)
-        self.hear(event='status', state='done')  # a short turn whose working Rex never reported: the old line does not count
+        self.hear(event='status', state='done')  # a short turn whose working Rex never reported: a turn of its own
         self.assertEqual(self.inbox()[3:], [fallback])
         self.hear(event='status', state='working')
         self.hear(event='status', state='idle')  # a fast working to idle is a turn end too
         self.assertEqual(self.inbox()[4:], ['TURN build-x (heard from Rex: idle)'])
+
+    def test_a_hook_twice_for_one_turn_writes_one_line_and_a_fast_turn_whose_start_rex_missed_writes_its_own(self):
+        self.hear(event='status', state='working')
+        self.hook('claude-stop', hook_event_name='StopFailure')
+        self.hook('claude-stop', hook_event_name='StopFailure')  # one turn, its hook twice
+        self.hear(event='status', state='done')
+        self.assertEqual(len(self.inbox()), 1, self.inbox())
+        self.hear(event='status', state='idle')
+        self.hear(event='status', state='done')  # at once, no working between: Rex's own turn, not the hook's
+        self.assertEqual(self.inbox()[1:], ['TURN build-x (heard from Rex: done)'])
+        self.hear(event='status', state='idle')
+        self.hear(event='status', state='done')
+        self.hook('claude-stop', hook_event_name='Stop', stop_hook_active=True)  # its hook after the watcher's line: no second
+        self.assertEqual(len(self.inbox()), 3, self.inbox())
+
+    def test_with_no_watch_live_each_hook_is_its_own_turn(self):
+        self.watching(live=False)
+        for _ in range(3):
+            self.hook('claude-stop', hook_event_name='Stop', stop_hook_active=True)
+        self.assertEqual(len(self.inbox()), 3, self.inbox())
+        self.watching()
+        self.hear(block='', event='attach')  # Rex's state now is no turn of its own: the hooks told each one
+        self.assertEqual(len(self.inbox()), 3, self.inbox())
+
+    def test_a_line_whose_append_failed_leaves_no_claim(self):
+        self.hear(event='status', state='working')
+        with mock.patch.object(rex_.job_.base_, 'append', side_effect=OSError('disk full')):
+            self.hook('claude-stop', hook_event_name='StopFailure')
+            self.assertEqual(self.hook('session-end', reason='other')[0] != 0, True)
+        self.assertEqual(self.inbox(), [])
+        self.hear(event='status', state='done')
+        self.hear(event='exited', exit_code=1)
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: done)', 'GONE build-x (heard from Rex: exited exit 1)'])
+
+    def test_an_old_panes_late_hook_says_nothing_of_the_new_pane_of_its_name(self):
+        old = self.worker
+        state = self.rex_state()
+        del state['blocks'][old]  # its pane closed while the watch was down: no closed heard
+        self.rex_shape(**state)
+        self.worker = self.started('build-x')
+        self.hook('session-end', block=old, reason='other')
+        self.hook('claude-stop', block=old, hook_event_name='Stop', stop_hook_active=True)
+        self.assertEqual(self.inbox(), [], 'the old pane is no longer build-x')
+        self.hear(event='exited', exit_code=1)
+        self.assertEqual(self.inbox(), ['GONE build-x (heard from Rex: exited exit 1)'], "the new pane's own end")
 
     def test_each_end_gets_one_gone_line_and_a_reused_name_is_a_new_pane(self):
         self.hook('session-end', reason='other')

@@ -286,6 +286,7 @@ def card(job, name):
 WATCH = Path(__file__).with_name('rex-watch.lua')
 POST = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'
 HOOK_WAIT = 10  # seconds after Rex heard a turn end or an exit that an agent's own hook has to write its line
+BEAT_FRESH = 60  # seconds a heartbeat counts for, as stampede doctor --rex reads it
 WATCH_EVERY, RESTART_AFTER, STOP_WAIT = 5, 30, 5  # seconds between the watcher's looks at the open jobs; from a job's
 # watch ending to its next start; that a watch being stopped has to exit before it is killed
 BUSY = ('working', 'blocked')  # a turn under way: blocked is a dialog within it
@@ -319,7 +320,7 @@ def watch():
     failed) starts again RESTART_AFTER seconds after it ended, while the job is open. Each look writes
     <HERDR_EVENTS_HOME>/rex/heartbeat, which stampede doctor --rex reads: the time, then one line per open job, its key,
     its watch (live, starting: up for less than a look, or down) and its session. One at a time: a second one exits 0."""
-    state = Path(os.environ.get('HERDR_EVENTS_HOME') or Path.home() / '.herdr-events').expanduser() / 'rex'
+    state = watch_dir()
     state.mkdir(parents=True, exist_ok=True)
     with (state / 'watch.lock').open('a') as lock:
         try:
@@ -370,6 +371,23 @@ def watch():
                     stop(child)
 
 
+def watch_dir():
+    """<HERDR_EVENTS_HOME>/rex: the watcher's lock and heartbeat."""
+    return Path(os.environ.get('HERDR_EVENTS_HOME') or Path.home() / '.herdr-events').expanduser() / 'rex'
+
+
+def watched(job):
+    """True while the watcher's heartbeat, under BEAT_FRESH seconds old, shows the job's watch live: Rex then numbers
+    each of its panes' turns (heard)."""
+    try:
+        rows = (watch_dir() / 'heartbeat').read_text().splitlines()
+        if time.time() - int(rows[0]) > BEAT_FRESH:
+            return False
+    except (OSError, ValueError, IndexError):
+        return False
+    return any(row.split()[:2] == [key(job), 'live'] for row in rows[1:])
+
+
 @contextlib.contextmanager
 def panes(job):
     """<job>/rex-events.json under its lock, written back whole: {block: its pane's record}, the one record of each
@@ -389,27 +407,32 @@ def panes(job):
         os.replace(temporary, path)
 
 
-def claim(job, block, word, by, turn=None, at=None):
-    """Whether this side writes a pane's TURN (word TURN) or GONE line, so each turn and each end gets one line whoever
-    comes first: the agent's own hook (by hook), or the watcher (by rex) once no hook wrote it within HOOK_WAIT. A hook
-    ends the pane's current turn unless the watcher wrote that turn's line already; the watcher ends turn, the one it
-    heard end, unless its line, or a later one, is written. A pane ends once."""
+def claim(job, block, word, by, write, turn=None, at=None):
+    """Writes a pane's TURN (word TURN) or GONE line with write(), and True, unless it is written already, so each turn
+    and each end gets one line whoever comes first: the agent's own hook (by hook), or the watcher (by rex) once no hook
+    wrote it within HOOK_WAIT. The record of it is kept only once write() returned, under the lock, so a failed write
+    stops no later one. A turn is the pane's turn as Rex numbers it (heard): a hook ends the current one, and the
+    watcher turn, the one it heard end; a second claim of a turn, of either kind, writes nothing. With no watch live
+    (watched), Rex numbers no turn, so a hook's end of a turn already written is the next turn. A pane ends once."""
     with panes(job) as seen:
         pane = seen.setdefault(block, {'turn': 0, 'seq': 0})
         if word == 'GONE':
             if pane.get('gone'):
                 return False
+            write()
             pane['gone'] = by
             return True
         line = pane.get('line') or [-1, '', 0]
         if by == 'hook':
-            if line[0] == pane['turn'] and line[1] == 'rex':
-                return False
-            pane['line'] = [pane['turn'], 'hook', time.time()]
-            return True
-        if line[0] >= turn:
+            if line[0] >= pane['turn']:
+                if watched(job):
+                    return False
+                pane['turn'] += 1  # ponytail: with no watch, two hooks for one turn are two lines; the watch tells them apart
+            turn = pane['turn']
+        elif line[0] >= turn:
             return False
-        pane['line'] = [turn, 'rex', at]
+        write()
+        pane['line'] = [turn, by, at or time.time()]
         return True
 
 
@@ -449,12 +472,12 @@ def heard(event):
         now, before = pane.get('state', ''), pane.get('before', '')
         if what == 'status' and state and state != now:  # the same state again is no news
             pane.update(state=state, before=now, seq=pane['seq'] + 1)
-            line = pane.get('line') or [-1, '', 0]
             if state == 'working' and now not in BUSY:
                 pane['turn'] += 1
             elif state == 'done' or (state == 'idle' and now in BUSY):
-                if now not in BUSY and not (line[0] == pane['turn'] and line[2] >= at - HOOK_WAIT):
-                    pane['turn'] += 1  # a turn whose start Rex never reported, and that no hook has just ended
+                if now not in BUSY and not event.get('attach'):
+                    pane['turn'] += 1  # a turn whose start Rex never reported is a turn of its own; at an attach, the
+                    # state on record is old, and a turn the watch missed was its hook's to tell
                 check = 'TURN'
         elif what == 'notice' and state == now and pane.get('noticed') != pane['seq']:
             pane['noticed'] = pane['seq']
@@ -472,11 +495,10 @@ def heard(event):
     if check and not lead:
         while time.time() < at + HOOK_WAIT and not written(job, block, check, turn):
             time.sleep(0.5)
-        if claim(job, block, check, 'rex', turn, at):
-            code = event.get('exit_code')
-            why = 'pane closed' if what == 'closed' else f'exited exit {code if code not in (None, -1) else "-"}'
-            line = f'TURN {name} (heard from Rex: {state})' if check == 'TURN' else f'GONE {name} (heard from Rex: {why})'
-            owner_.notify_lead(job, line)
+        code = event.get('exit_code')
+        why = 'pane closed' if what == 'closed' else f'exited exit {code if code not in (None, -1) else "-"}'
+        line = f'TURN {name} (heard from Rex: {state})' if check == 'TURN' else f'GONE {name} (heard from Rex: {why})'
+        if claim(job, block, check, 'rex', lambda: owner_.notify_lead(job, line), turn, at):
             print(line)
     if check == 'TURN' and lead and tui_.unread(job, name):
         tui_.deliver_soon(job)
@@ -490,7 +512,7 @@ def attach(job):
     A state already on record is no news, and a transition is relayed once (noticed)."""
     data = load(job)
     for entry in data['agents'].values():
-        event = {'session': data['session'], 'block': entry['block'], 'at': time.time()}
+        event = {'session': data['session'], 'block': entry['block'], 'at': time.time(), 'attach': True}
         try:
             record = status(data['session'], entry['block'])
         except RexError as error:
