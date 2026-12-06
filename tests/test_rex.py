@@ -971,6 +971,20 @@ class Heard(JobCase):
         self.assertEqual(rex_.pane_record(self.made_job, self.agent_block(self.made_job, 'build-y')).get('state'), 'blocked')
         self.assertEqual([(e['agent'], e['state']) for e in queued(self.root)], [('build-y', 'blocked')], 'its dialog reaches the bot')
 
+    def test_after_the_start_a_new_pane_is_read_again_until_rex_answers(self):
+        self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
+        real, reads = rex_.records, []
+
+        def flaky(session, block):  # registration's read, start's own, then the first read after: two misses around a reply
+            reads.append(block)
+            if len(reads) in (1, 3):
+                raise rex_.RexError('rex block call did not answer (timed out)')
+            return real(session, block)
+        with mock.patch.object(rex_, 'records', side_effect=flaky):
+            code, out, err = self.cli('start', self.made_job, 'build-y', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-y'))
+        self.assertTrue(out.startswith('BLOCKED build-y'), out + err)
+        self.assertEqual([(e['agent'], e['state']) for e in queued(self.root)], [('build-y', 'blocked')], 'its dialog reaches the bot')
+
     def test_a_worker_whose_program_ended_in_a_pane_rex_keeps_open_is_read_at_an_attach(self):
         self.hear(event='status', state='working')
         self.hear(event='exited', exit_code=0)

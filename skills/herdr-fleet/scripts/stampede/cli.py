@@ -104,7 +104,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     retry = f'stampede tell {job} {agent} "Read {brief}"'
     started = rex_.wait_started(session, block)
     if not read:
-        rex_.registered(job, block)
+        rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
         return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); its brief '
                          f'pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
@@ -267,7 +267,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     retry = f'stampede tell {job} lead "Read {brief}"'
     started = rex_.wait_started(session, block)
     if not read:
-        rex_.registered(job, block)
+        rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
         return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; its '
                          f'brief pointer is its first prompt. If it then sits idle: {retry}',

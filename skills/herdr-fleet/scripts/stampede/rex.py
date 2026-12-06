@@ -678,14 +678,19 @@ def look(job, block):
     return True
 
 
-def registered(job, block):
+def registered(job, block, tries=1):
     """A pane just put on record in an open job: what it reported before, which the watcher heard of a pane it did not
     know yet and so let go, is heard now as at an attach. Quiet: its lines are the watcher's own. False when that read
-    failed: new and start read it again once Rex answered for the pane (wait_started), or a dialog it showed before it
-    was on record, which never changes, would never be heard. Under the job's finish lock, shared, as the watcher's own
+    failed (tries reads, a second apart): new and start read it again, up to LOOKS times, once Rex answered for the pane
+    (wait_started), or a dialog it showed before it was on record, which never changes, would never be heard. Under the job's finish lock, shared, as the watcher's own
     events: a pane registered as finish runs is heard before its done, and not at all once the job is finished."""
     with finishing(job), contextlib.redirect_stdout(io.StringIO()):
-        return (Path(job) / 'finished').is_file() or look(job, block)
+        for n in range(tries):
+            if (Path(job) / 'finished').is_file() or look(job, block):
+                return True
+            if n + 1 < tries:
+                time.sleep(1)
+        return False
 
 
 def pane_record(job, block):
