@@ -4,7 +4,8 @@
 --   rex --autostart=false do -s <the job's session> rex-watch.lua
 -- with STAMPEDE_REX_HANDLER set to fleet-job and STAMPEDE_REX_SESSION to the session. It hands each event to
 -- `fleet-job _rex-event` as JSON on stdin: attach once its handlers are in place; every change of a status record at
--- once (status: the inbox lines need each one); a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
+-- once (status: the inbox lines need each one), and its removal (removed), each naming its record, since fleet-job
+-- makes a pane's state from all its records; a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
 -- bot hears, so a flicker counts once); and a program's exit or a pane's close at once, after any notice still held
 -- back. fleet-job acts only on a pane stampede opened in an open job's session. It never types into a pane. It ends
 -- when its session closes.
@@ -95,6 +96,7 @@ rex.on("terminal.program_status_removed", function(ctx, ev)
   for _, id in ipairs(ev.ids or { ev.id or "" }) do
     cancel(block .. "|" .. id)  -- before any flush: a removed record's notice is never sent
     states[block .. "|" .. id] = nil
+    hand({ event = "removed", session = ctx.session_id, block = block, record = id, at = os.time() })
   end
 end)
 

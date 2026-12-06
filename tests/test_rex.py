@@ -752,6 +752,39 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual([(e['agent'], e['state']) for e in queued(self.root)], [('build-x', 'blocked')])
 
+    def test_a_separate_blocked_record_keeps_the_pane_blocked_and_its_notice_goes(self):
+        self.hear(event='status', state='working', record='')
+        self.hear(event='status', state='blocked', record='perm', kind='permission')
+        self.hear(event='notice', state='blocked', record='perm', kind='permission')
+        self.hear(event='status', state='idle', record='')  # the program's own record: blocked still wins
+        self.hear(event='notice', state='idle', record='')
+        self.assertEqual(self.inbox(), [], 'no turn end while a record is blocked')
+        self.assertEqual([(e['state'], e.get('kind')) for e in queued(self.root)], [('blocked', 'permission')])
+        self.hear(event='removed', record='perm')  # its dialog is gone: the pane is what its other record says
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: idle)'])
+        self.hear(event='removed', record='')  # no record left: the last state stands
+        self.hear(event='exited', exit_code=1)
+        self.assertEqual(len(queued(self.root)), 1, 'idle at its end: not dead')
+
+    def test_a_program_that_exits_while_blocked_is_dead_though_its_record_goes_first(self):
+        for event in ({'event': 'status', 'state': 'working', 'record': ''}, {'event': 'status', 'state': 'blocked', 'record': ''},
+                      {'event': 'notice', 'state': 'blocked', 'record': ''}, {'event': 'removed', 'record': ''},
+                      {'event': 'exited', 'exit_code': 1}, {'event': 'closed'}):  # the order Rex 1.0.2 sent on 6 Dec 2026
+            self.hear(**event)
+        self.assertEqual([e['state'] for e in queued(self.root)], ['blocked', 'dead'])
+
+    def test_an_attach_reads_every_record_of_a_pane(self):
+        self.block(self.worker, records=[{'state': 'idle', 'app': 'codex'}, {'state': 'blocked', 'kind': 'permission', 'app': 'codex'}])
+        self.hear(block='', event='attach')
+        self.hear(block='', event='attach')
+        self.assertEqual([(e['state'], e.get('kind')) for e in queued(self.root)], [('blocked', 'permission')])
+        self.block(self.worker, records=[{'state': 'idle', 'app': 'codex'}])
+        self.hear(block='', event='attach')  # its dialog ended while the watch was down, and no hook told that turn's end
+        self.assertEqual(self.inbox(), ['TURN build-x (heard from Rex: idle)'])
+        self.hear(event='status', state='working', record='')
+        self.hear(event='status', state='done', record='')
+        self.assertEqual(self.inbox()[1:], ['TURN build-x (heard from Rex: done)'])
+
     def queue_fails(self):
         """Every queue write fails from now, as on a full disk, until the file it returns is removed."""
         blocker = self.root / 'queue/queue'

@@ -71,10 +71,30 @@ def where(job, name):
 
 
 # what Rex shows
+RANK = ('blocked', 'working')  # a pane's state from its status records: blocked wins, then working, then the newest
+
+
+def records(session, block):
+    """Every status record in the block ([] when nothing there reports one); RexError code 3 when it is gone."""
+    return [r for r in rex('do', STATUS, '-s', session, '-b', block, as_json=True).get('records') or [] if isinstance(r, dict)]
+
+
+def record_id(record, n):
+    """A record's id as the watcher hears it: a program's own record has none (''); its others, their own or #n."""
+    return str(record.get('id', '' if n == 0 else f'#{n}'))
+
+
 def status(session, block):
-    """The agent's status record in the block ({} when nothing there reports one); RexError code 3 when it is gone."""
-    records = rex('do', STATUS, '-s', session, '-b', block, as_json=True).get('records') or []
-    return records[0] if records and isinstance(records[0], dict) else {}
+    """The block's status record that speaks for it (RANK; {} when none); RexError code 3 when it is gone."""
+    found = records(session, block)
+    return next((r for state in RANK for r in found if r.get('state') == state), found[0] if found else {})
+
+
+def pane_state(held):
+    """A pane's one state from all its live status records ({id: [state, order]}): blocked if any is, else working if
+    any is, else the one that changed last; '' with none."""
+    states = [r[0] for r in held.values()]
+    return next((state for state in RANK if state in states), max(held.values(), key=lambda r: r[1])[0] if held else '')
 
 
 def focused(session, block):
@@ -392,7 +412,8 @@ def watched(job):
 def panes(job):
     """<job>/rex-events.json under its lock, written back whole: {block: its pane's record}, the one record of each
     pane's turns and end, which the watcher and the agents' own hooks share (claim). state and before: its last status
-    and the one before it; seq: transitions heard, each its own episode; turn: turns begun; line: [turn, by, at], the
+    and the one before it, made from all its live status records (records: {id: [state, order]}, pane_state); seq:
+    transitions heard, each its own episode; turn: turns begun; line: [turn, by, at], the
     last turn whose TURN line is written, by its hook or by Rex's watcher, and when; gone: who wrote its GONE line;
     ended: Rex heard it exit or close, so nothing later of it counts; noticed: the transition last made an alert;
     pending: {episode: alert} for a bot's job, each kept until the relay takes it (deliver)."""
@@ -444,9 +465,12 @@ def written(job, block, word, turn):
 
 
 def heard(event):
-    """One event rex-watch.lua heard in a job's session: status (state, kind, app; every transition, at once), notice
-    (a done, blocked or idle that held for its debounce), exited (exit_code), closed, or attach (its watch just began).
-    Only a pane stampede opened in an open job's own session counts; prints what it did.
+    """One event rex-watch.lua heard in a job's session: status (one status record's state, kind and app, every change at
+    once), removed (a record gone), notice (a record's done, blocked or idle that held for its debounce), exited
+    (exit_code), closed, or attach (its watch just began); and from attach, snapshot (every record Rex shows now). Each
+    names its record (record). The pane's state is made from all its live records (pane_state), so a separate
+    permission record that is blocked keeps the pane blocked. Only a pane stampede opened in an open job's own session
+    counts; prints what it did.
     - A worker's turn end (done, or idle right after working or blocked) or end (its CLI exited, or its pane closed):
       its TURN or GONE line, when its own hook wrote none within HOOK_WAIT seconds (claim).
     - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes that hook fire again.
@@ -470,7 +494,21 @@ def heard(event):
         if pane.get('ended'):
             what = None  # nothing later of an ended pane counts: only its alerts still waiting go
         now, before = pane.get('state', ''), pane.get('before', '')
-        if what == 'status' and state and state != now:  # the same state again is no news
+        held = pane.setdefault('records', {})
+        if what == 'status' and state:
+            pane['order'] = pane.get('order', 0) + 1
+            held[str(event.get('record', ''))] = [state, pane['order']]
+        elif what == 'removed':
+            held.pop(str(event.get('record', '')), None)
+        elif what == 'snapshot':  # at attach, the records Rex shows now are every live one
+            held.clear()
+            for n, record in enumerate(event.get('records') or []):
+                if record.get('state'):
+                    pane['order'] = pane.get('order', 0) + 1
+                    held[record_id(record, n)] = [str(record['state']), pane['order']]
+        if what in ('status', 'removed', 'snapshot'):
+            state = pane_state(held) or now  # no record left: the last state stands until it ends
+        if what in ('status', 'removed', 'snapshot') and state != now:  # the same state again is no news
             pane.update(state=state, before=now, seq=pane['seq'] + 1)
             if state == 'working' and now not in BUSY:
                 pane['turn'] += 1
@@ -507,22 +545,24 @@ def heard(event):
 
 
 def attach(job):
-    """A job's watch just began, at the watcher's start or again after a gap: each pane's state as Rex shows it now is
-    heard as a transition and a notice, so a lead already at a dialog is reported, and a pane gone meanwhile as closed.
+    """A job's watch just began, at the watcher's start or again after a gap: each pane's records as Rex shows them now
+    are heard as its records (snapshot) and a notice each, so a lead already at a dialog is reported, and a pane gone
+    meanwhile as closed.
     A state already on record is no news, and a transition is relayed once (noticed)."""
     data = load(job)
     for entry in data['agents'].values():
         event = {'session': data['session'], 'block': entry['block'], 'at': time.time(), 'attach': True}
         try:
-            record = status(data['session'], entry['block'])
+            found = records(data['session'], entry['block'])
         except RexError as error:
             if error.code == 3:  # its pane is gone
                 heard({**event, 'event': 'closed'})
             continue
-        if record.get('state'):
-            for what in ('status', 'notice'):
-                heard({**event, 'event': what, 'state': record['state'], 'kind': record.get('kind'),
-                       'app': record.get('effective_app') or record.get('app')})
+        heard({**event, 'event': 'snapshot', 'records': found})
+        for n, record in enumerate(found):
+            if record.get('state'):
+                heard({**event, 'event': 'notice', 'record': record_id(record, n), 'state': record['state'],
+                       'kind': record.get('kind'), 'app': record.get('effective_app') or record.get('app')})
     return deliver(job)
 
 

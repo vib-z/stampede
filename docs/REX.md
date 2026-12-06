@@ -141,9 +141,9 @@ It prints `SUBMITTED <name>` or `FAILED <name> (<why>)`, and exits 2 on a `FAILE
 `herdr-event-rex` listens to Rex instead of asking it. launchd keeps it running ([watchdogs](../remote/watchdogs.md#the-rex-watcher)), and it keeps one `rex do -s <session> rex-watch.lua` for each open Rex job: it hears only that job's session, and stops once the job is finished. A watch that ends starts again 30 seconds after it ended; one that will not stop is killed after 5 seconds. Its Lua comes from [rex-grokbot-bridge](https://github.com/smarzban/rex-grokbot-bridge) (MIT, by Saeed Marzban).
 It hands each event to `fleet-job _rex-event`, which finds the agent by its pane in `rex.json`:
 
-- **Each status change, at once**, and a **notice** when a `done`, `blocked` or `idle` held for 3 seconds, so a flicker reaches a bot once. A fast `working` then `idle` is still a turn end.
+- **Each status change, at once**, and a **notice** when a `done`, `blocked` or `idle` held for 3 seconds, so a flicker reaches a bot once. A fast `working` then `idle` is still a turn end. A program can report more than one status record, such as a permission dialog's own: each change and each removal names its record, and the pane's state is made from all its live records, `blocked` first, then `working`, then the one that changed last. Rex removes a program's record before it reports its exit, so with no record left the last state stands.
 - **A program exiting**, and **a pane closing**.
-- **Attach**: each time a watch starts, it reads every pane's status once, so a lead already waiting at a dialog, or a pane closed while nothing watched, is heard. A state already on record is no news.
+- **Attach**: each time a watch starts, it reads every status record of every pane once, so a lead already waiting at a dialog, or a pane closed while nothing watched, is heard. A state already on record is no news.
 
 With them it does three things:
 
