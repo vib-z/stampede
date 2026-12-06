@@ -447,8 +447,8 @@ def claim(job, block, word, by, write, turn=None, at=None):
     and each end gets one line whoever comes first: the agent's own hook (by hook), or the watcher (by rex) once no hook
     wrote it within HOOK_WAIT. The record of it is kept only once write() returned, under the lock, so a failed write
     stops no later one. A turn is the pane's turn as Rex numbers it (heard): a hook ends the current one, and the
-    watcher turn, the one it heard end; a second claim of a turn, of either kind, writes nothing. With no watch live
-    (watched), Rex numbers no turn, so a hook's end of a turn already written is the next turn. A pane ends once."""
+    watcher turn, the one it heard end; a second claim of a turn, of either kind, writes nothing. While the job is not
+    watched, Rex numbers no turn, so a hook's end of a turn already written is the next turn. A pane ends once."""
     with panes(job) as seen:
         pane = seen.setdefault(block, {'turn': 0, 'seq': 0})
         if word == 'GONE':

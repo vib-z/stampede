@@ -33,22 +33,22 @@ herdr-event-flush                                    # send what is queued, olde
 - A question, a gate or a post, and `stampede finish` in a job a bot started, go only through that bot's own route, with `herdr-event-post --strict`.
   - No route of its own: exit 3. Not queued: exit 4. Either is a refusal the lead sees.
   - A route with no URL holds it instead of dropping it. The lead hears one `UNDELIVERED` line when it is held, and another if it is still undelivered after 24 h (in `inbox.log`; in a Core job, through `stampede tell <job> lead`).
-- A Rex job's events, from any source, open or finished, go only to the bot in its `<job>/owner` (`--owned`), never by tag; with no route or URL for it, queued or not, held in `dead/` and logged. A Rex job with no bot sends none.
+- A Rex job's events, open or finished, go only to the bot in its `<job>/owner`, never by tag, and with no bot none leave the machine. Besides a question, gate, post or `finish` (as above), they are `--owned`: with no route or URL for that bot, even once queued, held in `dead/` and logged, with no line to the lead.
 - **Delivery:** an HTTP POST of the JSON to `URL`, with `Authorization: Bearer <KEY>` when `KEY` is set. URL and KEY are never logged.
-- **A failed send** waits in the queue, `HERDR_EVENTS_HOME` (default `~/.herdr-events`). After an outage only each pane's newest event goes; after 24 h undelivered an event moves to `dead/`.
+- **A failed send** waits in the queue, `HERDR_EVENTS_HOME` (default `~/.herdr-events`). After an outage only each pane's newest event goes; after 24 h an event moves to `dead/`.
 - **Log:** `~/Library/Logs/herdr-events.log` on macOS, `${XDG_STATE_HOME:-~/.local/state}/herdr-events.log` on Linux.
 
 ## What a message holds
 - **Every event:** `source`, `state`, `pane`, `workspace`, `owner`, `route`, `machine` (`HERDR_EVENTS_MACHINE`), `timestamp`; a `codex-desktop` event (a Codex turn outside Herdr) has no `pane` and no `workspace`.
 - **From Herdr** also `workspace_label`, `tab`, `agent`, `previous_state` and `output_tail` (the pane's last 40 lines). **From Claude and Codex** `cwd`, `session_id` or `thread_id`, and `last_assistant_message` (its first 2000 characters).
-- **From Rex** as from Herdr, with `session`, `job` and `event_id` (one per episode); `pane` is the block, `workspace` the key `rex-<12 hex>`.
+- **From Rex** as from Herdr, with `session`, `job` and `event_id` (per episode); `pane` is the block, `workspace` the key `rex-<12 hex>`.
 - **A question:** `job`, `agent` (the lead), `lead_pane`, `ask`, `question`, `options`, and `answer` (`stampede tell <job> lead "<the owner's words>"`). Ask the owner in chat, then run `answer` with their words.
 - **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action` (the exact action), `pr`, `sha`, `options` (`yes`, `no`), and two commands:
   - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
   - `deny`: `stampede tell <job> lead "<the owner's words>"`, for a no or anything else.
   - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
 - **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner its text and files; a yes to a plan is `approve --item <outbox>`.
-  - A post held for a route with no URL goes out by itself once the route has one: the lead's `UNDELIVERED ... held` line says not to post it again. After 24 h in `dead/`, the second line says to post again.
+  - A post held for a route with no URL goes out once the route has one; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
 - **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` sends nothing. With `finish.auto_close` on it also has `auto_close` `pending`, and later one `closed` (the workspace closed; `summary` names `reopen.sh`) or `kept` (`summary` says why it stayed open), with `workspace` and `owner`.
 
 ## How often
@@ -57,7 +57,7 @@ herdr-event-flush                                    # send what is queued, olde
 
 ## While a job is open
 
-`stampede new` writes `~/.config/herdr-events/jobs/<workspace>`, holding the job folder's path. The lead runs `stampede finish <job> "<one line on where it ended>"` once, when the job is done or stopped for good, and that removes it. Until then these stay on the machine (logged, not sent):
+`stampede new` writes `~/.config/herdr-events/jobs/<workspace>`, holding the job folder's path. The lead's `stampede finish <job> "<one line>"`, run once when the job is done or stopped for good, removes it. Until then these stay on the machine (logged, not sent):
 
 - Herdr `done` and `idle`, Rex `done` and `idle`, Claude `Stop` and its `idle_prompt` notification, Codex `agent-turn-complete`. In a Core terminal or Rex pane of a job, the hooks name the job by `STAMPEDE_JOB_KEY`, so the same holds.
 
