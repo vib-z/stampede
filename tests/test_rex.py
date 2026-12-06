@@ -893,6 +893,32 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual(len(queued(self.root)), 1, 'no status is no proof of a dialog: no alert')
 
+    def test_finish_waits_for_an_event_being_heard_so_its_alert_goes_before_the_summary_and_a_later_one_counts_for_nothing(self):
+        self.hear(event='status', state='working')
+        real, in_flight, go = rex_.heard, threading.Event(), threading.Event()
+
+        def slow(event):  # the watcher handed the exit over just before finish: it is heard while finish starts
+            in_flight.set()
+            go.wait(10)
+            return real(event)
+        exited = {'session': self.session, 'block': self.worker, 'event': 'exited', 'exit_code': 1, 'at': time.time()}
+        with mock.patch.object(rex_, 'heard', side_effect=slow), mock.patch.object(sys, 'stdin', io.StringIO(json.dumps(exited))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            watcher = threading.Thread(target=cli_.main, args=(['_rex-event'],))
+            watcher.start()
+            self.assertTrue(in_flight.wait(10))
+            finisher = threading.Thread(target=cli_.main, args=(['finish', str(self.made_job), 'End of job'],))
+            finisher.start()
+            time.sleep(1)
+            self.assertEqual(queued(self.root), [], 'finish waits for the event already handed over')
+            go.set()
+            watcher.join(10)
+            finisher.join(10)
+        self.assertTrue((self.made_job / 'finished').is_file())
+        self.assertEqual([e['state'] for e in queued(self.root)], ['dead', 'done'])
+        self.assertEqual(self.hear(event='closed')[:2], (0, ''), 'after finish, an event of the job counts for nothing')
+        self.assertEqual(len(queued(self.root)), 2)
+
     def test_a_dialog_a_new_pane_showed_before_it_was_on_record_is_heard_though_the_first_read_failed(self):
         self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
         real, reads = rex_.records, []

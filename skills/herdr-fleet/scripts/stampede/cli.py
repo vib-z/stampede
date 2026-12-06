@@ -819,7 +819,7 @@ def run(a):
     if a.cmd == '_autoclose':
         return autoclose_.run(a.job)
     if a.cmd == '_rex-event':
-        return rex_.heard(json.loads(sys.stdin.read() or '{}'))
+        return rex_.hear(json.loads(sys.stdin.read() or '{}'))
     if a.cmd == '_rex-watch':
         return rex_.watch()
     if a.cmd == '_wake':

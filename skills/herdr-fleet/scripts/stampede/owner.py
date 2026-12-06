@@ -402,36 +402,38 @@ def finish(job, summary):
         raise ValueError('finish needs one line on where the job ended')
     stamp = job / 'finished'
     closing = ''
-    if not stamp.is_file():
-        closing = autoclose_.enabled(job)  # the setting finish.auto_close: only on the first finish, so one closer runs
-        fields = {'state': 'done', 'summary': summary, **({'gates_off': gone} if gone else {}),
-                  **({'auto_close': 'pending'} if closing else {})}
-        workspace = (job / 'workspace').read_text().strip() if (job / 'workspace').is_file() else ''
-        if workspace:
-            fields['workspace'] = workspace
-        owner = job_.job_owner(job)
-        if owner and job_.backend(job) == 'rex':  # its panes' alerts first, then the summary, both held here if need be
-            with contextlib.redirect_stdout(io.StringIO()):
-                left = rex_.deliver(job)
-            if left:
-                raise ValueError(f'{left} alert{"s" if left > 1 else ""} of its panes {"are" if left > 1 else "is"} not queued '
-                                 f'for {owner} yet (herdr-event-post failed): fix the queue (herdr-doctor --relay), then finish '
-                                 'again; the summary goes after them')
-            post_event(job, owner, {**fields, 'event_id': 'finish:' + rex_.key(job)}, owned=True)
-        elif owner:
-            post_event(job, owner, fields)
-        elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
-            outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
-        elif job_.backend(job) != 'rex':  # a local Rex job's end stays on this machine: no bot or front door hears it
-            post_local(job, fields)
-        stamp.write_text(summary + '\n')
-    for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
-        try:
-            cancel(job, waiter.stem, waiting_only=True)
-        except (ValueError, OSError) as error:  # one bad record never keeps the next waiter alive
-            out_.emit('NOT CANCELLED', 'NOT CANCELLED ' + waiter.stem + ': ' + base_.line(error), id=waiter.stem, reason=base_.line(error))
-    if (job / 'workspace').is_file():
-        job_.clear_job_marker((job / 'workspace').read_text().strip(), job)
+    # a Rex job's watcher hands over no event while finish runs, and one already handed over is heard first (rex.finishing)
+    with rex_.finishing(job, alone=True) if job_.backend(job) == 'rex' else contextlib.nullcontext():
+        if not stamp.is_file():
+            closing = autoclose_.enabled(job)  # the setting finish.auto_close: only on the first finish, so one closer runs
+            fields = {'state': 'done', 'summary': summary, **({'gates_off': gone} if gone else {}),
+                      **({'auto_close': 'pending'} if closing else {})}
+            workspace = (job / 'workspace').read_text().strip() if (job / 'workspace').is_file() else ''
+            if workspace:
+                fields['workspace'] = workspace
+            owner = job_.job_owner(job)
+            if owner and job_.backend(job) == 'rex':  # its panes' alerts first, then the summary, both held here if need be
+                with contextlib.redirect_stdout(io.StringIO()):
+                    left = rex_.deliver(job)
+                if left:
+                    raise ValueError(f'{left} alert{"s" if left > 1 else ""} of its panes {"are" if left > 1 else "is"} not queued '
+                                     f'for {owner} yet (herdr-event-post failed): fix the queue (herdr-doctor --relay), then finish '
+                                     'again; the summary goes after them')
+                post_event(job, owner, {**fields, 'event_id': 'finish:' + rex_.key(job)}, owned=True)
+            elif owner:
+                post_event(job, owner, fields)
+            elif job_.front_door(job):  # no bot hears a front-door job's end: the front door's wait does, from the outbox
+                outbox_post(job, 'done', summary + (f'\ngates off: {", ".join(gone)}' if gone else ''))
+            elif job_.backend(job) != 'rex':  # a local Rex job's end stays on this machine: no bot or front door hears it
+                post_local(job, fields)
+            stamp.write_text(summary + '\n')
+        for waiter in sorted((job / 'asks').glob('*.pid')) if (job / 'asks').is_dir() else []:
+            try:
+                cancel(job, waiter.stem, waiting_only=True)
+            except (ValueError, OSError) as error:  # one bad record never keeps the next waiter alive
+                out_.emit('NOT CANCELLED', 'NOT CANCELLED ' + waiter.stem + ': ' + base_.line(error), id=waiter.stem, reason=base_.line(error))
+        if (job / 'workspace').is_file():
+            job_.clear_job_marker((job / 'workspace').read_text().strip(), job)
     handed_.unmark_handed(job)
     if gone:
         print('gates off: ' + ', '.join(gone))

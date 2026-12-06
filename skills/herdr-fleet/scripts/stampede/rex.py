@@ -481,6 +481,25 @@ def written(job, block, word, turn):
     return bool(pane.get('gone')) if word == 'GONE' else (pane.get('line') or [-1])[0] >= turn
 
 
+@contextlib.contextmanager
+def finishing(job, alone=False):
+    """<job>/rex-finish.lock: each event the watcher hands over holds it shared (hear), a job's finish holds it alone, so
+    an alert heard before finish goes before its done, and an event that waited for finish counts for nothing."""
+    with (Path(job) / 'rex-finish.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX if alone else fcntl.LOCK_SH)
+        yield
+
+
+def hear(event):
+    """fleet-job _rex-event: one event of an open job's session heard (heard) under that job's finish lock, shared."""
+    session = str(event.get('session', ''))
+    job = next((j for j, s in open_jobs().values() if s == session), None)
+    if not job:
+        return 0
+    with finishing(job):
+        return 0 if (Path(job) / 'finished').is_file() else heard(event)
+
+
 def heard(event):
     """One event rex-watch.lua heard in a job's session: status (one status record's state, kind and app, every change at
     once), removed (the records one callback removed, records: one change, so a blocked pane emptied as it exits stays
