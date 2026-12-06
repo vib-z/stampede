@@ -35,7 +35,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 | `wait` returns | do |
 |---|---|
 | `# NNN post` | send its files (SendUserFile) and a short summary |
-| a post `PLAN READY` | send `plan.md` itself; on the owner's yes to it: `stampede approve <job dir> --by "owner in <chat>: '<their words>'"` (it refuses a plan not posted as it stands, or not yet handed on by `wait`) |
+| a post `PLAN READY` | send `plan.md` itself; on the owner's yes: `stampede approve <job dir> --item <n> --by "owner in <chat>: '<their words>'"` (`<n>` its item; refused if `wait` never passed it on or the plan changed) |
 | `# NNN question` | ask the owner, then run its `Answer with:` line with their words, verbatim |
 | `# NNN gate` | show the action as written (for a send, the text); on their yes run its `Answer with:` line, `--by` quoting them; on a no, its no line |
 | `# NNN done` | send the owner its one line; stop waiting |

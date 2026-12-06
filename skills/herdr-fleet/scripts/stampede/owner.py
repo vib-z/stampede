@@ -287,6 +287,7 @@ def post(job, text, files=()):
     post_event(job, owner, {'state': 'post', 'text': str(text).strip(), 'outbox': n, 'item': str(item), 'files': copies},
                refused=lambda why: f'outbox {n} is written but {owner} never heard it: the relay refused it ({why}). '
                                    'Fix the route (herdr-doctor --relay), then post again')
+    base_.append(Path(job) / 'outbox' / '.delivered', n)  # queued for the bot: only now can the owner's yes be to this item
     out_.emit('POSTED', f'POSTED {n} to {owner} (and {item})', outbox=n, path=str(item), to=owner)
 
 
@@ -616,46 +617,65 @@ def gate_ok(job, ident, sha):
               by=record['by'], at=record['at'], action=gate['action'], kind=gate.get('kind'))
 
 
-def plan_digest(job):
-    """One fingerprint over the plan the owner saw: plan.md, or fleet-plan.md for a detailed plan, or both."""
+def plan_digest(job, folder=None):
+    """One fingerprint over the plan the owner saw: plan.md, or fleet-plan.md for a detailed plan, or both; in the job,
+    or in an outbox item's folder (the copies that item sent)."""
     digest = hashlib.sha256()
     found = False
     for name in ('plan.md', 'fleet-plan.md'):
-        path = Path(job) / name
+        path = Path(folder or job) / name
         if path.is_file():
             digest.update(name.encode() + b'\0' + path.read_bytes())
             found = True
     return digest.hexdigest() if found else ''
 
 
-def approve(job, by):
-    """Record the owner's yes for this exact plan, then wake the lead. In a job a bot or a front door relays, only from
-    outside Herdr and Rex, and only for a plan as it was posted to them: the lead could otherwise approve its own."""
-    digest = plan_digest(job)
-    if not digest:
+def delivered(job, n):
+    """True once outbox item n reached the owner's side: the front door's wait handed it on (.seen), or the bot's post
+    event was queued (.delivered). A post the relay refused leaves its local copy, which counts for nothing."""
+    box = Path(job) / 'outbox'
+    if job_.front_door(job):
+        seen = (box / '.seen').read_text().strip() if (box / '.seen').is_file() else ''
+        return seen.isdigit() and int(n) <= int(seen)
+    return (box / '.delivered').is_file() and n in (box / '.delivered').read_text().split()
+
+
+def approve(job, by, item=None):
+    """Record the owner's yes to one plan, then wake the lead. In a job a bot or a front door relays: only from outside
+    Herdr and Rex, and only for the outbox item the owner said yes to (item), delivered to them, whose plan is the plan
+    now; the record stamps that item's plan. Otherwise the lead could approve its own, or a yes to one plan another."""
+    current = plan_digest(job)
+    if not current:
         raise ValueError('no plan.md or fleet-plan.md to approve')
     front, owner = job_.front_door(job), job_.job_owner(job)
+    relay = 'the front door' if front else 'the bot ' + owner
     if front or owner:
         if herdrapi_.inside_herdr():
             raise PermissionError(f'in a job {"a front door" if front else "the bot " + owner} relays, approve runs only from '
                                   f'{"the chat" if front else "the bot"} outside Herdr and Rex (a plain terminal, or over ssh), after '
                                   'the owner said yes to the plan: an agent\'s own say-so never counts')
-        box = Path(job) / 'outbox'
-        seen = int((box / '.seen').read_text() or 0) if (box / '.seen').is_file() else 0
-        for name in ('plan.md', 'fleet-plan.md'):
-            plan = Path(job) / name
-            if not plan.is_file():
-                continue
-            posted = [int(copy.parent.name) for copy in box.glob('*/' + name) if copy.read_bytes() == plan.read_bytes()]
-            if not posted:
-                raise PermissionError(f'the owner has not been shown this {name}: the lead posts it (fleet-job post <job> "PLAN READY" '
-                                      f'--file {name}), the {"front door" if front else "bot"} sends it to the owner, and only their '
-                                      'yes to it is approved')
-            if front and min(posted) > seen:  # posted, but the front door has not had it: a yes now cannot be a yes to this plan
-                raise PermissionError(f'the front door has not received this {name} yet: run fleet-job wait <job>, send the owner '
-                                      'the file it names, and approve only their yes to that file')
+        if item is None:
+            raise PermissionError(f'in a job {relay} relays, approve names the outbox item whose plan the owner said yes to: '
+                                  'add --item <its number>, the outbox of the post that sent the plan')
+    digest, n = current, None
+    if item is not None:
+        if not str(item).isdigit():
+            raise ValueError(f'--item {base_.line(item)}: an outbox number, such as 2 or 002')
+        n = f'{int(item):03d}'
+        shown = plan_digest(job, Path(job) / 'outbox' / n)
+        if not shown:
+            raise PermissionError(f'outbox {n} sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> '
+                                  '"PLAN READY" --file plan.md), and only the owner\'s yes to that item is approved')
+        if shown != current:
+            raise PermissionError(f'the plan changed since outbox {n}: the owner said yes to that one, not this. The lead posts '
+                                  'it again, and only a yes to the new item is approved')
+        if (front or owner) and not delivered(job, n):
+            raise PermissionError(f'outbox {n} never reached {relay}: ' + (
+                'run fleet-job wait <job>, send the owner the file it names, and approve only their yes to that item'
+                if front else 'its post was not queued, so the owner never saw it. Fix the route, and the lead posts it again'))
+        digest = shown
     when = datetime.now().strftime('%Y-%m-%d %H:%M')
-    publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}, plan {digest}\n')
+    publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}' + (f', outbox {n}' if n else '') + f', plan {digest}\n')
     started = 'helpers' if job_.backend(job) == 'native' else 'panes'
     tell(job, 'lead', f'Approved by {base_.line(by)} at {when}. Start the {started} the plan names.')
 

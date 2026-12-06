@@ -322,6 +322,10 @@ class Job:
             self.front('tag', BOT_SCRIPTS / 'herdr-events-owner', self.WS, self.bot)
         self.front('new', 'new', '--file', ask, '--pane', root_pane, '--name', self.NAME, *lead)
 
+    def last_item(self):
+        """The newest outbox item's number: the post whose plan the owner says yes to."""
+        return max(p.stem for p in (self.job / 'outbox').glob('[0-9]*.md'))
+
     def heard(self):
         """What reached the lead: its inbox file, or on a native job what Core typed into its terminal."""
         return '\n'.join(self.sent(self.LEAD)) if self.backend == 'native' else self.inbox()
@@ -348,8 +352,9 @@ class Job:
             self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
             wait('wait plan')
             inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
-            self.front('approve inside', 'approve', self.job, '--by', 'owner', where=inside)
-            self.front('approve', 'approve', self.job, '--by', f"owner in {self.client} chat: 'yes'")
+            item = self.last_item()
+            self.front('approve inside', 'approve', self.job, '--item', item, '--by', 'owner', where=inside)
+            self.front('approve', 'approve', self.job, '--item', item, '--by', f"owner in {self.client} chat: 'yes'")
             out = self.lead('gate', 'ask', self.job, '--gate', '--sha', SHA, '--pr', '3', GATE)[1]
             self.ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
             wait('wait gate')
@@ -436,8 +441,9 @@ class Job:
         (self.job / 'plan.md').write_text('One worker writes hello.\n')  # a bot hears the post, and approves only that plan
         self.lead('post', 'post', self.job, POST, '--file', self.job / 'plan.md')
         inside = 'core' if self.on_core else 'rex' if self.on_rex else 'inside'
-        self.front('approve plan inside', 'approve', self.job, '--by', 'owner', where=inside)
-        self.front('approve plan', 'approve', self.job, '--by', f"owner in {self.bot} chat: 'yes'")
+        item = self.last_item()
+        self.front('approve plan inside', 'approve', self.job, '--item', item, '--by', 'owner', where=inside)
+        self.front('approve plan', 'approve', self.job, '--item', item, '--by', f"owner in {self.bot} chat: 'yes'")
 
     def gate(self):
         """O5: the lead asks a gate. Before the owner's yes, and after each approve-gate that must be refused, gate-ok

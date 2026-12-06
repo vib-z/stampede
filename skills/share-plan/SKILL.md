@@ -14,13 +14,13 @@ Use only on that ask; otherwise the lead plans and goes.
 2. **Show the plan** once the lead has written `<job>/plan.md` (the layout, then the tasks with their pane or helper, then the questions), where the owner asked: pasted in the chat, or as the file. A front door gets it as a `PLAN READY` post and sends the file itself; a bot reads `plan.md` and posts it in its chat.
 3. **Ask one question:** Approve, or say what to change. Inside Herdr, the lead's own question card (it reaches the phone), or `stampede ask` for a Codex lead, which has no card; a bot or a front door asks in its chat.
 4. **A change:** pass it with `stampede tell <job> lead "<their words>"`; the lead puts it into `plan.md` in the owner's words. Show the new version and ask again.
-5. **Approve:** `stampede approve <job> --by "<who carried the yes, and their words>"`. It records the plan's fingerprint and wakes the lead. Any later change to `plan.md` needs a new approve.
+5. **Approve:** `stampede approve <job> --by "<who carried the yes, and their words>"`, with `--item <n>` in a front door's or a bot's job (the post that sent the plan). It records the plan's fingerprint and wakes the lead. Any later change to `plan.md` needs a new post and a new approve.
 6. **Cancel, or no answer:** nothing starts. Ask once more when the owner next writes.
 
 ## Hard rules
 
 - Only the owner's yes to the plan they saw approves it: never "ok", "go", or a yes to a summary.
-- In a front-door job, `approve` refuses a plan the lead did not post as it stands, or one `stampede wait` has not handed on, and refuses to run inside Herdr.
+- In a front-door or a bot's job, `approve` refuses an item whose plan is not `plan.md` as it stands, or that never reached the owner's side (`stampede wait` has not handed it on; the bot's post was not queued), and refuses to run inside Herdr or Rex.
 - Approval covers the helpers, agents and models in the plan. Every gate is still asked when reached: [gates.md](../herdr-fleet/references/gates.md).
 
 ## Read when

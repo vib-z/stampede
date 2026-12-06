@@ -11,7 +11,7 @@ Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An ev
 
 ## Steps
 
-1. **Connect.** Every call: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`. Not found: prefix `export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH;`. ssh fails: bring Tailscale up on the box, retry once, then tell the owner (the machine is likely asleep).
+1. **Connect.** Every call: `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> '<command>'`. Not found: prefix `export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH;`. ssh fails: bring Tailscale up on the box, retry once, then tell the owner.
 2. **Health check:** `stampede doctor --tui` (a Core job: `--core`; Rex: `--rex`), read only.
    - Exit 0: go on; report each `warn`, fix only your own (a stale tag or worktree).
    - Exit 1: stop and tell the owner the `PROBLEM` lines. A `PROBLEM herdr`: never start the server.
@@ -39,7 +39,7 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cw
 |---|---|
 | `stampede question` | ask the owner in chat, then run its `answer` with their words |
 | `stampede gate` | ask the owner in chat with its action, PR and commit; on their yes to that gate run its `approve` line over plain ssh (never `hc exec`); else its `deny` with their words |
-| `stampede post` | show the owner the text and send its files; nothing to answer |
+| `stampede post` | show the owner its text and files; their yes to its plan: [relay.md](references/relay.md) |
 | `stampede done` | report its `summary`, then ask the close question (below) |
 | `herdr`, `claude`, `herdr-watchdog`: blocked, a permission prompt, `StopFailure`, `stale`, `dead` | read that pane once, tell the owner |
 | `hc` or `rex`: blocked, error, stale, dead | read it once as [relay.md](references/relay.md) says, never type into it; answer with `stampede tell <job dir> lead "..."` |

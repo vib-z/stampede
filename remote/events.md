@@ -47,7 +47,7 @@ herdr-event-flush                                    # send what is queued, olde
   - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
   - `deny`: `stampede tell <job> lead "<the owner's words>"`, for a no or anything else.
   - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
-- **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (the copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner the text and send the files; there is nothing to answer.
+- **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): the lead's plan, files to look at, a decision or its report. Show the owner its text and files; a yes to a plan is `approve --item <outbox>`.
   - A post held for a route with no URL goes out by itself once the route has one: the lead's `UNDELIVERED ... held` line says not to post it again. After 24 h in `dead/`, the second line says to post again.
 - **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` sends nothing. With `finish.auto_close` on it also has `auto_close` `pending`, and later one `closed` (the workspace closed; `summary` names `reopen.sh`) or `kept` (`summary` says why it stayed open), with `workspace` and `owner`.
 

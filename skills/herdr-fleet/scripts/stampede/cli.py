@@ -318,7 +318,7 @@ EXAMPLES = {
   stampede wait <job> --timeout 600     # run it in the background; it returns with each new item''',
     'next': 'example:\n  stampede next <job>',
     'tree': 'examples:\n  stampede tree <job>\n  stampede tree <job> --json',
-    'approve': 'example:\n  stampede approve <job> --by owner',
+    'approve': 'example:\n  stampede approve <job> --by owner\n  stampede approve <job> --item 2 --by "owner in chat: \'yes\'"   # a bot\'s or a front door\'s job',
     'approve-gate': '''example (run the approve line the gate event carries, as given):
   stampede approve-gate <job> 0123456789ab --sha <40 hex> --by owner --digest <digest>''',
     'gate-ok': '''example (one commit for the check and the act, so a later push cannot slip in):
@@ -481,6 +481,7 @@ def parse_and_run(argv):
     p = command('approve', 'Record the owner\'s yes to the plan as it stands (plan.md), then wake the lead. Run it after the\n'
                            'owner said yes, and again after any change to the plan.')
     p.add_argument('job', help=JOB); p.add_argument('--by', required=True, help='who said yes')
+    p.add_argument('--item', help='the outbox item whose plan the owner said yes to (required in a bot\'s or a front door\'s job)')
     p = command('approve-gate', 'A bot, outside Herdr: record the owner\'s yes, said in its chat, to one gate at one commit.')
     p.add_argument('job', help=JOB); p.add_argument('gate', help='the gate\'s id (12 hex)')
     p.add_argument('--sha', required=True, help='the full commit id the yes is for'); p.add_argument('--by', required=True, help='who said yes')
@@ -773,7 +774,7 @@ def run(a):
     if a.cmd == 'cancel':
         return owner_.cancel(a.job, a.ident)
     if a.cmd == 'approve':
-        return owner_.approve(a.job, a.by)
+        return owner_.approve(a.job, a.by, a.item)
     if a.cmd == 'merge':
         return gates_.merge(a.job, a.pr, a.sha, a.review, a.gate) and 0
     if a.cmd == 'finish':

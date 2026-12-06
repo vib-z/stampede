@@ -684,10 +684,11 @@ class FrontDoor(NativeCase):
             owner_.approve(self.job, 'owner')  # not posted yet
         self.quiet(owner_.post, self.job, 'PLAN READY', [str(self.job / 'plan.md')])
         self.quiet(owner_.wait, self.job, 5, 0)
+        item = max(p.stem for p in (self.job / 'outbox').glob('[0-9]*.md'))
         with mock.patch.object(herdrapi_, 'inside_herdr', return_value=True), self.assertRaises(PermissionError):
-            owner_.approve(self.job, 'owner')  # the lead's own approve
+            owner_.approve(self.job, 'owner', item)  # the lead's own approve
         with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
-            self.quiet(owner_.approve, self.job, "owner in desktop chat: 'go'")
+            self.quiet(owner_.approve, self.job, "owner in desktop chat: 'go'", item)
         self.assertIn('Start the helpers the plan names', self.heard()[-1])
         self.assertEqual(self.quiet(owner_.require_approval, self.job)[0], None)
 

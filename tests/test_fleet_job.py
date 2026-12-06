@@ -1335,38 +1335,47 @@ class FrontDoor(unittest.TestCase):
         self.assertEqual(hooks_.ask_lead(self.job, 'lead-demo', card), '{}')   # a job without a front door: the card goes ahead
         self.assertEqual(hooks_.send_file(self.job, 'lead-demo', {'tool_input': {'files': [str(shot)]}}), '{}')
 
-    def test_a_plan_is_approved_only_once_it_was_posted_as_it_stands(self):
+    def test_a_plan_is_approved_only_for_the_item_the_owner_said_yes_to_and_only_as_it_stands(self):
         from unittest import mock
         patch = mock.patch.object(herdrapi_, 'inside_herdr', return_value=False)
         patch.start()
         self.addCleanup(patch.stop)
         plan = self.job / 'plan.md'
-        plan.write_text('Size: big\n# Plan v1\n')
-        with self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, "owner in desktop chat: 'ok - lets go'")
-        self.assertIn('has not been shown this plan', str(refused.exception))
-        self.quiet(owner_.post, self.job, 'PLAN READY', [str(plan)])
-        with self.assertRaises(PermissionError) as refused:   # posted, but the front door has not received it yet
-            owner_.approve(self.job, "owner in desktop chat: 'ok - lets go'")
-        self.assertIn('has not received this plan.md yet', str(refused.exception))
+
+        def refused(item, why, by='owner'):
+            with self.assertRaises(PermissionError) as raised:
+                owner_.approve(self.job, by, item)
+            self.assertIn(why, str(raised.exception))
+
+        def posted():
+            self.quiet(owner_.post, self.job, 'PLAN READY', [str(plan)])
+            return max(p.stem for p in (self.job / 'outbox').glob('[0-9]*.md'))
+        plan.write_text('Size: big\n# Plan A\n')
+        refused(None, 'add --item <its number>')
+        refused('1', 'outbox 001 sent no plan.md')
+        a = posted()
+        refused(a, f'outbox {a} never reached the front door')   # posted, but the front door has not received it yet
         self.quiet(owner_.wait, self.job, 5, 0)
-        self.quiet(owner_.approve, self.job, "owner in desktop chat: 'approve as written'")
-        self.assertIn('approve as written', (self.job / 'approved').read_text())
-        plan.write_text('Size: big\n# Plan v2\n')   # changed after the owner saw it
-        with self.assertRaises(PermissionError):
-            owner_.approve(self.job, 'owner')
-        plan.write_text('Size: big\n# Plan v1\n')
+        plan.write_text('Size: big\n# Plan B\n')
+        b = posted()
+        self.quiet(owner_.wait, self.job, 5, 0)
+        refused(a, f'the plan changed since outbox {a}', "owner in desktop chat: 'yes to A'")   # a yes to A never stamps B
+        self.assertFalse((self.job / 'approved').exists())
+        self.quiet(owner_.approve, self.job, "owner in desktop chat: 'approve as written'", b)
+        record = (self.job / 'approved').read_text()
+        self.assertIn('approve as written', record)
+        self.assertTrue(record.rstrip().endswith(f'outbox {b}, plan {owner_.plan_digest(self.job)}'), record)
         (self.job / 'fleet-plan.md').write_text('layout, never posted')   # the detailed plan counts too
-        with self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, 'owner')
-        self.assertIn('fleet-plan.md', str(refused.exception))
+        refused(b, f'the plan changed since outbox {b}')
+        with self.assertRaises(ValueError):
+            owner_.approve(self.job, 'owner', 'x')
 
     def test_the_lead_cannot_approve_its_own_plan_in_a_front_door_job(self):
         from unittest import mock
         (self.job / 'plan.md').write_text('Size: big\n')
         self.quiet(owner_.post, self.job, 'PLAN READY', [str(self.job / 'plan.md')])
         with mock.patch.object(herdrapi_, 'inside_herdr', return_value=True), self.assertRaises(PermissionError) as refused:
-            owner_.approve(self.job, 'the lead itself')
+            owner_.approve(self.job, 'the lead itself', '1')
         self.assertIn('outside Herdr', str(refused.exception))
         self.assertFalse((self.job / 'approved').exists())
 

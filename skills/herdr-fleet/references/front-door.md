@@ -13,7 +13,7 @@
 ## Plan review (`--review`)
 
 - Write `plan.md`, post it (`stampede post <job> "PLAN READY: <one line>" --file <job>/plan.md`), and end your turn. Open no pane, edit nothing and start nothing on defaults until `stampede approve` wakes you.
-- `approve` refuses a plan that was not posted exactly as it stands, or that the front door has not received through `stampede wait` yet, so post it again after any change.
+- The owner's yes is to one post: `approve` names its item, and refuses it once `plan.md` changed or before the front door received it through `stampede wait`. Post again after any change.
 - "Defaults if unanswered" never covers plan approval: no answer is no approval.
 
 ## Gates

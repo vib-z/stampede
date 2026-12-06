@@ -391,8 +391,8 @@ Here is a job with plan review:
 $ stampede new --file ask.md --pane <pane id> --name seller-copy --front-door --review
 lead-seller-copy ~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
 $ J=~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy
-$ stampede approve $J --by "owner in desktop chat: 'ok - lets go'"
-stampede approve: the owner has not been shown this plan.md: the lead posts it (fleet-job post <job> "PLAN READY" --file plan.md), the front door sends it to the owner, and only their yes to it is approved
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'ok - lets go'"
+stampede approve: outbox 001 sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> "PLAN READY" --file plan.md), and only the owner's yes to that item is approved
 $ stampede post $J "PLAN READY: one Sonnet build, one review" --file $J/plan.md      # the lead
 POSTED 001 for the front door to relay (~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/outbox/001.md)
 $ stampede wait $J                                                                   # the front door, in the background
@@ -402,7 +402,7 @@ PLAN READY: one Sonnet build, one review
 
 Files:
 - ~/code/herdr-jobs/jobs/2026-10-29-local-seller-copy/outbox/001/plan.md
-$ stampede approve $J --by "owner in desktop chat: 'approve as written'"
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'approve as written'"    # the item the owner said yes to
 DELIVERED lead-seller-copy (inbox file)
 $ stampede ask $J --gate --sha <commit> --pr 12 "mark PR #12 ready for review"        # the lead
 GATE 83307febaa1a posted to the front door as outbox 002; act after stampede gate-ok ... prints APPROVED, or on the owner's yes typed in your pane
@@ -412,6 +412,7 @@ APPROVED 83307febaa1a at <commit>
 ```
 
 - The front door shows you the plan file itself. A yes to its own summary is never an approval.
+- `approve` names the item you said yes to (`--item 1`). It refuses an item `stampede wait` has not handed on, and one whose plan is no longer `plan.md` as it stands, so a yes to one plan never approves a later one.
 - A gate's item carries the exact `approve-gate` line, and the front door runs it with your words quoted.
 - If the lead is held at a card anyway, `stampede wait` and `stampede tell` say `BLOCKED_ON_CARD`.
 - The lead's `finish` posts a `done` item, and `stampede wait` says `LEAD_GONE` when Herdr no longer has the lead.
@@ -432,7 +433,7 @@ POSTED 001 for the front door to relay (~/code/herdr-jobs/jobs/2026-11-14-local-
 $ stampede wait $J                                                                # the chat, in the background
 # 001 post
 ...
-$ stampede approve $J --by "owner in desktop chat: 'go'"
+$ stampede approve $J --item 1 --by "owner in desktop chat: 'go'"
 SUBMITTED lead-login (t1)
 $ stampede ask $J --gate --kind merge --sha <commit> --pr 12 "merge PR #12"       # the lead
 GATE daf2e0132e56 posted to the front door as outbox 002; act after stampede gate-ok ~/code/herdr-jobs/jobs/2026-11-14-local-login daf2e0132e56 --sha <the commit you act on> prints APPROVED

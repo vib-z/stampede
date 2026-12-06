@@ -193,7 +193,7 @@ HERDR_EVENTS_OWNER=<bot> stampede new --rex --file <ask.md> --cwd <repo>
 - **What reaches the bot**, on its own route: the lead's questions, gates and posts, and the one `done` from `finish` (source `stampede`), as on every backend; and from the watcher, a pane that is `blocked` or `dead` (source `rex`). The owner's Claude and Codex hooks in a job's pane name the pane, the job's key and its folder (`STAMPEDE_JOB_DIR`), so a plain turn end stays on the machine while the job is open, and their `StopFailure` and permission prompts go to the bot.
 - **Only that bot.** Every event of the job, from the watcher, `stampede` or the hooks, goes to the bot recorded in `<job>/owner` when the job was made, whatever the tag says later, before and after `finish`. When that bot has no route, or its route has no URL, the event is held on this computer: a dead letter in `~/.herdr-events/dead/`, and a `held` line in the relay's log. It never goes to the fallback or the default route. A send counts for the relay's 120-second de-dupe only once it is queued for that route, so a hold or a failed queue write never stands in for a later send.
 - **Reading a pane:** the event's `output_tail`, or `rex --autostart=false capture -s <session> -b <block> --trim`. Answer with `stampede tell <job> lead "..."`; `tell` keeps its rules.
-- **A gate's yes** is the event's `approve` line, and the plan's yes is `stampede approve`, each run over plain ssh: both refuse inside Rex.
+- **A gate's yes** is the event's `approve` line, and the plan's yes is `stampede approve <job> --item <n>`, `<n>` the post event's `outbox`, each run over plain ssh: both refuse inside Rex, and `approve` refuses an item whose plan is not the plan now.
 
 ## What Rex trusts
 

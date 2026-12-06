@@ -8,8 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, ROOT, SHA, git  # noqa: E402
 from quiet import setUpModule, tearDownModule  # noqa: E402,F401
 from test_core_relay import Shell  # noqa: E402
-from stampede import cli as cli_, gates as gates_, herdrapi as herdrapi_, hooks as hooks_, job as job_, rex as rex_, settings as settings_, \
-    tui as tui_  # noqa: E402
+from stampede import cli as cli_, gates as gates_, herdrapi as herdrapi_, hooks as hooks_, job as job_, owner as owner_, rex as rex_, \
+    settings as settings_, tui as tui_  # noqa: E402
 
 FAKE_REX = ROOT / 'tests/fake_rex.py'
 CODEX_EMPTY = '› Ask Codex to do anything\n\n  ? for shortcuts'
@@ -461,24 +461,45 @@ class Owner(JobCase):
         self.assertEqual((code, out.strip().splitlines()[-1]), (0, f'APPROVED {ident} at {SHA}'), err)
         self.assertEqual(self.cli('gate-ok', job, ident, '--sha', SHA)[0], 0)
 
-    def test_a_bots_lead_cannot_approve_its_own_plan_and_the_bot_approves_only_the_plan_it_was_sent(self):
+    def test_a_bots_lead_cannot_approve_its_own_plan_and_the_bot_approves_only_the_delivered_item_it_was_sent(self):
         job = self.made('--review', HERDR_EVENTS_OWNER='alpha')
-        (job / 'plan.md').write_text('# Plan\nOne pane.\n')
-        code, out, err = self.cli('approve', job, '--by', 'lead says the owner said yes', REX_BLOCK=self.agent_block(job, 'lead-demo'))
+        plan = job / 'plan.md'
+        plan.write_text('# Plan A\nOne pane.\n')
+        code, out, err = self.cli('approve', job, '--item', '1', '--by', 'lead says the owner said yes',
+                                  REX_BLOCK=self.agent_block(job, 'lead-demo'))
         self.assertEqual(code, 2)
         self.assertIn('in a job the bot alpha relays, approve runs only from the bot outside Herdr and Rex', err)
         self.assertFalse((job / 'approved').exists(), 'the lead wrote no approval record')
+
+        def post():
+            self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 0)
+            return max(p.stem for p in (job / 'outbox').glob('[0-9]*.md'))
         with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
-            code, out, err = self.cli('approve', job, '--by', 'owner in Grok Bot chat')
+            self.assertIn('add --item <its number>', self.cli('approve', job, '--by', 'owner in Grok Bot chat')[2])
+            self.assertIn('outbox 001 sent no plan.md', self.cli('approve', job, '--item', '1', '--by', 'owner')[2])
+            a = post()
+            plan.write_text('# Plan B\nTwo panes.\n')
+            b = post()
+            code, out, err = self.cli('approve', job, '--item', a, '--by', "owner in Grok Bot chat: 'yes to A'")
             self.assertEqual(code, 2)
-            self.assertIn('the owner has not been shown this plan.md', err)
-            self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', job / 'plan.md')[0], 0)
-            (job / 'plan.md').write_text('# Plan\nTwo panes.\n')  # changed after the post: the yes was to the first
-            self.assertIn('the owner has not been shown this plan.md', self.cli('approve', job, '--by', 'owner')[2])
-            self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', job / 'plan.md')[0], 0)
-            code, out, err = self.cli('approve', job, '--by', 'owner in Grok Bot chat')
+            self.assertIn(f'the plan changed since outbox {a}', err)
+            self.assertFalse((job / 'approved').exists(), 'a yes to Plan A never stamps Plan B')
+            routes = Path(os.environ['HERDR_EVENTS_ROUTES_DIR'])
+            kept = (routes / 'alpha').read_text()
+            (routes / 'alpha').unlink()
+            plan.write_text('# Plan C\nThree panes.\n')
+            self.assertEqual(self.cli('post', job, 'PLAN READY', '--file', plan)[0], 2, 'the relay refused it')
+            c = max(p.stem for p in (job / 'outbox').glob('[0-9]*.md'))
+            code, out, err = self.cli('approve', job, '--item', c, '--by', 'owner')
+            self.assertEqual(code, 2)
+            self.assertIn(f'outbox {c} never reached the bot alpha: its post was not queued', err)
+            (routes / 'alpha').write_text(kept)
+            plan.write_text('# Plan B\nTwo panes.\n')
+            code, out, err = self.cli('approve', job, '--item', b, '--by', 'owner in Grok Bot chat')
         self.assertEqual(code, 0, err)
-        self.assertIn('by owner in Grok Bot chat', (job / 'approved').read_text())
+        record = (job / 'approved').read_text()
+        self.assertIn('by owner in Grok Bot chat', record)
+        self.assertTrue(record.rstrip().endswith(f'outbox {b}, plan {owner_.plan_digest(job)}'), record)
 
     def test_wait_names_a_card_and_a_lead_that_is_gone(self):
         job = self.made('--front-door')

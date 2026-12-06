@@ -75,9 +75,10 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 
 | what you see | fix |
 |---|---|
-| `stampede start: the owner asked to see this plan` | a `--review` job: approve the plan as it stands with `stampede approve <job> --by <who>` |
-| `stampede approve: the owner has not been shown this plan.md` (or `this fleet-plan.md`) | a `--front-door` job or a bot's job. The lead posts `plan.md` (`stampede post <job> "PLAN READY" --file <job>/plan.md`), the front door or the bot sends that file to you, and only your yes to it is approved. Post again after any change |
-| `stampede approve: the front door has not received this plan.md yet` | the front door has not run `stampede wait` since the lead posted the plan. Run it, send the owner the file it names, and approve only their yes to that file |
+| `stampede start: the owner asked to see this plan` | a `--review` job: approve the plan as it stands with `stampede approve <job> --by <who>`, adding `--item <n>` in a bot's or a `--front-door` job |
+| `stampede approve: ... approve names the outbox item whose plan the owner said yes to: add --item <its number>` | a `--front-door` job or a bot's job: add `--item <n>`, the number of the post that sent you the plan (`# 002 post`, or the post event's `outbox`) |
+| `stampede approve: outbox <n> sent no plan.md or fleet-plan.md`, or `the plan changed since outbox <n>` | the lead posts `plan.md` (`stampede post <job> "PLAN READY" --file <job>/plan.md`) after any change, and only your yes to that new item is approved |
+| `stampede approve: outbox <n> never reached the front door` or `never reached the bot <bot>: its post was not queued` | the front door has not run `stampede wait` since the lead posted the plan: run it, send the owner the file it names, and approve only their yes to that item. For a bot, the relay refused the post: fix the route (`herdr-doctor --relay`), and the lead posts again |
 | `stampede merge: no review report <file>`, `... says Status: FINDINGS, not PASS` or `... names no Reviewed: <full sha>` | the reviewer writes `Status: PASS` and `Reviewed: <full sha>` in its report's first 10 lines. Fix any findings, review again, then merge |
 | `stampede merge: the review report <file> has 2 Status: lines ...`, `line <n> ... comes before or inside its header` or `says Reviewed: <text>: it takes one full sha and nothing else` | the header is a title line, then one `Status:` line and one `Reviewed: <40-hex sha>` line, before any code block, quote, comment or indented line. The reviewer fixes it |
 | `stampede merge: the review report passes <a>, not <b>`, or `... but the PR head is <b>: review the new commit` | merge only the reviewed commit: review the new head, then ask the gate at it |

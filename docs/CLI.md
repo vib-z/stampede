@@ -43,7 +43,7 @@ Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=fa
 
 | command | flags | prints |
 |---|---|---|
-| `approve <job> --by <who>` | | records the plan's fingerprint, then tells the lead (the `tell` line); in a `--front-door` job only a plan the lead posted and `wait` handed on, and in a bot's job only a plan the lead posted; in either, refused inside Herdr or Rex |
+| `approve <job> [--item <n>] --by <who>` | `--item`: the outbox item whose plan the owner said yes to, required in a bot's or a `--front-door` job | records the plan's fingerprint, then tells the lead (the `tell` line). In a bot's or a `--front-door` job: refused inside Herdr or Rex, and for an item that never reached the owner's side (`wait` handed it on; the bot's post was queued) or whose plan is not the plan now; it stamps that item's plan |
 | `approve-gate <job> <gate> --sha <commit> --by <who> --digest <d>` | run the `approve` line a gate event carries, as given | `APPROVED <gate> at <sha>`; refused for a local job's gate (`belongs to a job started locally: the owner answers on the phone`), checked first, then inside Herdr, Herdr Core or Rex |
 | `gate-ok <job> <gate> --sha <commit>` | | `APPROVED <gate> by <who> at <time>: <action> at <sha>`, only for the owner's recorded yes at that commit |
 | `cancel <job> <id>` | | `CANCELLED <id>`, or `CANCELLED <id> (its waiter had already gone)`; `finish` prints a `CANCELLED` line only for a question still waiting |
