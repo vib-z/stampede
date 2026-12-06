@@ -893,6 +893,14 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual(len(queued(self.root)), 1, 'no status is no proof of a dialog: no alert')
 
+    def test_a_worker_whose_program_ended_in_a_pane_rex_keeps_open_is_read_at_an_attach(self):
+        self.hear(event='status', state='working')
+        self.hear(event='exited', exit_code=0)
+        self.assertIn(self.worker, self.rex_state()['blocks'], 'its pane stays (--keep-open), with records Rex can read')
+        rex_.keep(rex_.watch_dir() / 'listener' / rex_.key(self.made_job), 'after-a-restart')
+        self.assertIn('ATTACH ok', self.hear(block='', event='attach', listener='after-a-restart')[1])
+        self.assertEqual(rex_.acked(rex_.key(self.made_job)), 'after-a-restart', 'the job is watched again')
+
     def test_records_removed_together_are_one_change_so_a_blocked_pane_that_exits_is_dead(self):
         self.hear(event='status', record='', state='idle')
         self.hear(event='status', record='perm', state='blocked', kind='permission')

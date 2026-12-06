@@ -631,10 +631,13 @@ def look(job, block):
     """One pane's records as Rex shows them now, heard as its records (snapshot) and a notice each; a pane gone, as
     closed: at an attach, and once a pane is on record (registered). Rex is read outside the panes lock, so a snapshot
     names the pane's version it was read at, and one read before a newer event of the pane counts for nothing: read
-    again, up to LOOKS times. False when Rex did not answer, or every read lost that race."""
+    again, up to LOOKS times. A pane whose program ended is read already: nothing later of it counts (heard), though
+    Rex keeps its pane open. False when Rex did not answer, or every read lost that race."""
     session = load(job)['session']
     event = {'session': session, 'block': block, 'attach': True}
     for _ in range(LOOKS):
+        if pane_record(job, block).get('ended'):
+            return True
         version = pane_record(job, block).get('version', 0)
         try:
             found = records(session, block)
@@ -644,7 +647,7 @@ def look(job, block):
             return error.code == 3
         token = os.urandom(8).hex()
         heard({**event, 'at': time.time(), 'event': 'snapshot', 'records': found, 'version': version, 'snapshot': token})
-        if pane_record(job, block).get('snapshot') == token:
+        if pane_record(job, block).get('snapshot') == token or pane_record(job, block).get('ended'):
             break
     else:
         return False
