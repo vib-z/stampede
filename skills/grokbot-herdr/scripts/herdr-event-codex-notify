@@ -13,9 +13,11 @@ pane=${HERDR_PANE_ID:-}; ws=${HERDR_WORKSPACE_ID:-}
 if [ -z "$pane" ] && [ -n "${HC_TERMINAL_ID:-}" ] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^hc-[0-9a-f]{12}$ ]]; then
   pane="hc:$STAMPEDE_JOB_KEY/$HC_TERMINAL_ID"; ws=$STAMPEDE_JOB_KEY
 fi
-# A Rex pane stampede started: its block and its job's key, so an open job's plain turn end stays on the machine.
+# A Rex pane stampede started: its block, its job's key and its job's folder. herdr-event-post sends a Rex job's events
+# only to the bot in that folder's owner file, and keeps them here when it names none, open or finished.
+job=""
 if [ -z "$pane" ] && [[ "${REX_BLOCK:-}" =~ ^block:[0-9a-f-]+$ ]] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^rex-[0-9a-f]{12}$ ]]; then
-  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY
+  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY; job=${STAMPEDE_JOB_DIR:-}
 fi
 # A turn with no Herdr pane, stampede Core terminal or Rex pane (the Codex desktop app, any other notify) is not a fleet event,
 # unless HERDR_EVENTS_FALLBACK_ROUTE names a route for it: then it goes as source codex-desktop (herdr-event-post checks the name).
@@ -40,8 +42,9 @@ if [ -n "$tid" ]; then
   fi
 fi
 src=codex; [ -z "$pane" ] && { src=codex-desktop; ws=""; HERDR_EVENTS_OWNER=""; }   # no workspace or owner guessed
-jq -c --arg pane "$pane" --arg ws "$ws" --arg src "$src" --arg ow "${HERDR_EVENTS_OWNER:-}" '{source:$src, state:(.type//"unknown"),
+jq -c --arg pane "$pane" --arg ws "$ws" --arg job "$job" --arg src "$src" --arg ow "${HERDR_EVENTS_OWNER:-}" '{source:$src, state:(.type//"unknown"),
   thread_id:(.["thread-id"]//null), turn_id:(.["turn-id"]//null), cwd:(.cwd//null),
-  pane:(if $pane=="" then null else $pane end), workspace:(if $ws=="" then null else $ws end), owner:(if $ow=="" then null else $ow end),
+  pane:(if $pane=="" then null else $pane end), workspace:(if $ws=="" then null else $ws end),
+  job:(if $job=="" then null else $job end), owner:(if $ow=="" then null else $ow end),
   last_assistant_message:((.["last-assistant-message"]//"")|.[0:2000])} | with_entries(select(.value!=null))' <<<"$json" | herdr-event-post
 wait; exit 0

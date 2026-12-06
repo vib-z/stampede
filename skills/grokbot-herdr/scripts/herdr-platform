@@ -70,7 +70,7 @@ else
     case $_hp_k in
       '') herdr_settings_skipped="$herdr_settings_skipped $_hp_n";;
       HERDR_ENV|HERDR_PANE_ID|HERDR_TAB_ID|HERDR_WORKSPACE_ID|HERDR_PLUGIN_EVENT_JSON|HERDR_EVENTS_OWNER) ;;
-      HC_TERMINAL_*|HC_SCOPE|STAMPEDE_JOB_KEY|FLEET_JOB_DIR) ;;
+      HC_TERMINAL_*|HC_SCOPE|STAMPEDE_JOB_KEY|STAMPEDE_JOB_DIR|FLEET_JOB_DIR) ;;
       FLEET_*|HERDR|HERDR_*|HC|HC_*|STAMPEDE_*|REX)   # never over the environment; a later line for a name wins, as in a shell
         case $_hp_seen in
           *" $_hp_k "*) export "$_hp_k=$_hp_out";;

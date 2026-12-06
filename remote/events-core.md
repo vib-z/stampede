@@ -34,7 +34,7 @@ A `stampede new --core` job (`<job>/backend` holds `native`) has no follower. It
 
 It skips its own terminal and the job's wait terminals. Each event carries an `event_id`, `<key>/<address>|<state>|<episode>`, which `herdr-event-post` adds to its de-dupe key: two episodes on one terminal are two messages, the same one sent twice is one. A permission prompt the agent's own Claude hook also reports is one message, whichever arrives first.
 
-`herdr-event-post` records an event for a Core pane (`hc:`), the agents' own hooks' included, as sent only once it is queued, so a failed queue write suppresses no later copy; a follower event exits 5 when it cannot be queued. An event it did not take is kept in `<job>/relay-state.json` and sent again every 30 s, after a reconnect or a restart too, until it is queued.
+`herdr-event-post` records an event as sent only once it is queued, per route, so a failed queue write suppresses no later copy; a follower event exits 5 when it cannot be queued. An event it did not take is kept in `<job>/relay-state.json` and sent again every 30 s, after a reconnect or a restart too, until it is queued.
 
 ## Handed panes (`--core --relay`)
 

@@ -896,37 +896,127 @@ class RexRelayScripts(Shell):
         return [json.loads(p.read_text()) for p in sorted((self.home / 'queue/queue').glob('*.json'))] \
             if (self.home / 'queue/queue').is_dir() else []
 
-    def test_a_rex_key_routes_by_its_tag_and_its_plain_turn_ends_stay_home_while_the_job_is_open(self):
-        (self.events / 'owners' / self.KEY).write_text('owner=alpha\n')
-        self.post(source='rex', state='blocked', pane='block:1', workspace=self.KEY)
-        (self.events / 'jobs' / self.KEY).write_text('/jobs/demo\n')
+    def job(self, owner=None):
+        """A Rex job's folder as new leaves it: its workspace file names the key, its owner file the bot that started it."""
+        job = self.home / 'jobs/demo'
+        job.mkdir(parents=True)
+        (job / 'workspace').write_text(self.KEY + '\n')
+        if owner:
+            (job / 'owner').write_text(owner + '\n')
+        return job
+
+    def dead(self):
+        folder = self.home / 'queue/dead'
+        return [json.loads(p.read_text()) for p in sorted(folder.glob('*.json'))] if folder.is_dir() else []
+
+    def pane(self, job=None, **more):
+        """The environment of an agent's Rex pane stampede started: its block, the job's key and the job's folder."""
+        env = {'REX_BLOCK': 'block:01a2-77', 'STAMPEDE_JOB_KEY': self.KEY, 'HERDR_EVENTS_ROUTES_DIR': str(self.events / 'routes')}
+        return {**env, **({'STAMPEDE_JOB_DIR': str(job)} if job else {}), **more}
+
+    def claude(self, job=None, **event):
+        return self.run_script('herdr-event-claude-hook', stdin=json.dumps(event), **self.pane(job, HERDR_EVENTS_FALLBACK_ROUTE='backup'))
+
+    def routes(self, *names):
+        for name in names:
+            (self.events / 'routes' / name).write_text('URL=http://127.0.0.1:9/never\n')
+
+    def test_a_rex_keys_events_go_only_to_the_bot_in_its_jobs_owner_file_never_by_its_tag(self):
+        job = self.job('alpha')
+        (self.events / 'owners' / self.KEY).write_text('owner=beta\n')  # the tag, which can change, is never read for it
+        self.routes('beta')
+        self.post(source='rex', state='blocked', pane='block:1', workspace=self.KEY, job=str(job))
+        (self.events / 'jobs' / self.KEY).write_text(f'{job}\n')
         for state in ('done', 'idle'):
             self.post(source='rex', state=state, pane='block:2', workspace=self.KEY)
-        self.post(source='rex', state='dead', pane='block:2', workspace=self.KEY)
+        self.post(source='rex', state='dead', pane='block:2', workspace=self.KEY)  # no job named: the open job's marker
         self.assertEqual([(q['route'], q['payload']['state'], q['payload']['owner']) for q in self.queued()],
                          [('alpha', 'blocked', 'alpha'), ('alpha', 'dead', 'alpha')])
         self.assertEqual(self.log().count('job-skip'), 2)
+        other = self.home / 'other'
+        other.mkdir()
+        (other / 'workspace').write_text('rex-ba9876543210\n')
+        (other / 'owner').write_text('beta\n')
+        self.post(source='rex', state='dead', pane='block:3', workspace=self.KEY, job=str(other))  # another job's folder
+        self.assertEqual(len(self.queued()), 3, "its key's own job, by the marker, not the folder of another key")
+        self.assertEqual(self.queued()[-1]['route'], 'alpha')
 
-    def test_the_agent_hooks_in_a_rex_pane_name_its_block_and_key_so_its_turn_ends_stay_home_while_the_job_is_open(self):
-        """The owner's Claude and Codex relay hooks in a Rex pane stampede started name the pane by REX_BLOCK and the job
-        by STAMPEDE_JOB_KEY, as in a Core terminal: a plain turn end of an open bot's job never wakes the bot."""
+    def test_the_agent_hooks_in_a_rex_pane_name_its_block_key_and_job_so_its_turn_ends_stay_home_while_the_job_is_open(self):
+        """The owner's Claude and Codex relay hooks in a Rex pane stampede started name the pane by REX_BLOCK, the job by
+        STAMPEDE_JOB_KEY and its folder by STAMPEDE_JOB_DIR: a plain turn end of an open bot's job never wakes the bot."""
         self.link('herdr-event-post')
-        (self.events / 'owners' / self.KEY).write_text('owner=alpha\n')
-        (self.events / 'jobs' / self.KEY).write_text('/jobs/demo\n')
-        pane = {'REX_BLOCK': 'block:01a2-77', 'STAMPEDE_JOB_KEY': self.KEY, 'HERDR_EVENTS_OWNER': 'alpha',
-                'HERDR_EVENTS_ROUTES_DIR': str(self.events / 'routes')}
+        job = self.job('alpha')
+        (self.events / 'jobs' / self.KEY).write_text(f'{job}\n')
         stop = json.dumps({'hook_event_name': 'Stop', 'session_id': 's1', 'cwd': '/repo'})
-        self.run_script('herdr-event-claude-hook', stdin=stop, **pane)
-        self.run_script('herdr-event-codex-notify', json.dumps({'type': 'agent-turn-complete'}), **pane)
+        self.run_script('herdr-event-claude-hook', stdin=stop, **self.pane(job))
+        self.run_script('herdr-event-codex-notify', json.dumps({'type': 'agent-turn-complete'}), **self.pane(job))
         self.assertEqual(self.queued(), [], 'a plain turn end of an open job stays on the machine')
         self.assertEqual(self.log().count('job-skip'), 2)
         self.assertIn(f'claude pane=block:01a2-77 state=Stop workspace={self.KEY}', self.log())
-        failure = json.dumps({'hook_event_name': 'StopFailure', 'session_id': 's1', 'error': 'rate_limit'})
-        self.run_script('herdr-event-claude-hook', stdin=failure, **pane)
+        self.claude(job, hook_event_name='StopFailure', session_id='s1', error='rate_limit')
         (event,) = self.queued()
-        self.assertEqual((event['route'], event['payload']['pane'], event['payload']['workspace']), ('alpha', 'block:01a2-77', self.KEY))
+        self.assertEqual((event['route'], event['payload']['pane'], event['payload']['workspace'], event['payload']['job']),
+                         ('alpha', 'block:01a2-77', self.KEY, str(job)))
         self.run_script('herdr-event-claude-hook', stdin=stop, REX_BLOCK='block:01a2-78')  # a Rex pane stampede did not start
         self.assertIn('claude pane=s1 state=Stop', self.log())
+
+    def test_a_rex_job_with_no_bot_sends_nothing_from_any_hook_open_or_finished(self):
+        """The review's probes: StopFailure and a permission Notification while open, Stop and a Codex turn with its own
+        rollout once finished, all of a job started locally, with a default and a fallback route there to take them."""
+        self.link('herdr-event-post')
+        self.routes('default', 'backup')
+        job = self.job()
+        (self.events / 'jobs' / self.KEY).write_text(f'{job}\n')
+        self.claude(job, hook_event_name='StopFailure', session_id='s1', error='rate_limit', last_assistant_message='the plan')
+        self.claude(job, hook_event_name='Notification', session_id='s1', notification_type='permission_prompt', message='May I?')
+        (self.events / 'jobs' / self.KEY).unlink()  # finished
+        self.claude(job, hook_event_name='Stop', session_id='s1', last_assistant_message='the summary')
+        rollout = self.home / 'codex/sessions/2026/12/06/rollout-x-t1.jsonl'
+        rollout.parent.mkdir(parents=True)
+        rollout.write_text('{"payload":{}}\n')
+        turn = json.dumps({'type': 'agent-turn-complete', 'thread-id': 't1', 'last-assistant-message': 'its own words'})
+        self.run_script('herdr-event-codex-notify', turn, **self.pane(job, CODEX_HOME=str(self.home / 'codex')))
+        self.claude(hook_event_name='Stop', session_id='s1')  # an older pane, no folder named, and no marker: still nothing
+        self.assertEqual((self.queued(), self.dead()), ([], []))
+        self.assertEqual(self.log().count('rex-local (a Rex job with no bot of its own: nothing leaves this machine)'), 5)
+
+    def test_a_bots_rex_events_with_no_route_of_its_own_are_held_here_and_a_hold_stands_for_no_send(self):
+        """alpha's job with alpha's route gone: its hook's permission notice and the watcher's blocked alert for the same
+        episode are each held here, never sent to the fallback or default; once the route is back, the hook's notice
+        goes, and the watcher's alert for that episode is then its hook's, to the same route."""
+        self.link('herdr-event-post')
+        (self.events / 'routes/alpha').unlink()
+        self.routes('default', 'backup')
+        job = self.job('alpha')
+        (self.events / 'jobs' / self.KEY).write_text(f'{job}\n')
+        permission = dict(hook_event_name='Notification', session_id='s1', notification_type='permission_prompt', message='May I?')
+        alert = json.dumps({'source': 'rex', 'state': 'blocked', 'pane': 'block:01a2-77', 'workspace': self.KEY, 'job': str(job),
+                            'event_id': 'block:01a2-77:3'})
+        watcher = lambda: self.run_script('herdr-event-post', '--owned', alert, HERDR_EVENTS_ROUTES_DIR=str(self.events / 'routes'),
+                                          HERDR_EVENTS_FALLBACK_ROUTE='backup')
+        self.claude(job, **permission)
+        self.assertEqual(watcher().returncode, 0)
+        self.assertEqual(self.queued(), [])
+        self.assertEqual([(d['route'], d['payload']['state']) for d in self.dead()], [('alpha', 'Notification'), ('alpha', 'blocked')])
+        self.assertNotIn('its hook sent this episode', self.log())
+        self.routes('alpha')
+        self.claude(job, **permission)
+        self.assertEqual(watcher().returncode, 0)
+        self.assertEqual([(q['route'], q['payload']['state']) for q in self.queued()], [('alpha', 'Notification')])
+        self.assertIn('dedupe-skip (its hook sent this episode)', self.log())
+
+    def test_a_failed_queue_write_counts_as_no_send(self):
+        self.link('herdr-event-post')
+        job = self.job('alpha')
+        blocker = self.home / 'queue/queue'
+        blocker.parent.mkdir(parents=True)
+        blocker.write_text('not a folder\n')
+        failure = dict(hook_event_name='StopFailure', session_id='s1', error='rate_limit')
+        self.claude(job, **failure)
+        self.assertIn('queue-write-failed', self.log())
+        blocker.unlink()
+        self.claude(job, **failure)
+        self.assertEqual([q['payload']['state'] for q in self.queued()], ['StopFailure'])
 
     def test_a_malformed_rex_key_is_refused_on_the_strict_route(self):
         for bad in ('rex-0123', 'rex-0123456789AB', 'rex-0123456789abc'):

@@ -106,8 +106,10 @@ def key(job):
 
 def launch(job, argv):
     """argv as a pane's command: with the caller's PATH, settings and HERDR_EVENTS_DIR (where the job's marker is) and
-    the job's key, as on Core, since Rex runs it in the login shell's environment, not the caller's."""
-    return [*hcapi_.launch_env(job, key(job)), *argv]
+    the job's key, as on Core, since Rex runs it in the login shell's environment, not the caller's. STAMPEDE_JOB_DIR
+    names the job, so the owner's relay hooks in the pane send its events only to the bot in its owner file, finished
+    or not, and none when it names none."""
+    return [*hcapi_.launch_env(job, key(job)), 'STAMPEDE_JOB_DIR=' + str(Path(job).absolute()), *argv]
 
 
 def free(job, agent, data=None):

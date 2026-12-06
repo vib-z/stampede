@@ -7,12 +7,15 @@ pane=${HERDR_PANE_ID:-}; ws=${HERDR_WORKSPACE_ID:-}
 if [ -z "$pane" ] && [ -n "${HC_TERMINAL_ID:-}" ] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^hc-[0-9a-f]{12}$ ]]; then
   pane="hc:$STAMPEDE_JOB_KEY/$HC_TERMINAL_ID"; ws=$STAMPEDE_JOB_KEY
 fi
-# A Rex pane stampede started: its block and its job's key, so an open job's plain turn end stays on the machine.
+# A Rex pane stampede started: its block, its job's key and its job's folder. herdr-event-post sends a Rex job's events
+# only to the bot in that folder's owner file, and keeps them here when it names none, open or finished.
+job=""
 if [ -z "$pane" ] && [[ "${REX_BLOCK:-}" =~ ^block:[0-9a-f-]+$ ]] && [[ "${STAMPEDE_JOB_KEY:-}" =~ ^rex-[0-9a-f]{12}$ ]]; then
-  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY
+  pane=$REX_BLOCK; ws=$STAMPEDE_JOB_KEY; job=${STAMPEDE_JOB_DIR:-}
 fi
-jq -c --arg pane "$pane" --arg ws "$ws" --arg ow "${HERDR_EVENTS_OWNER:-}" '{source:"claude", state:(.hook_event_name//"unknown"),
-  hook_event_name, session_id, cwd, pane:(if $pane=="" then null else $pane end), workspace:(if $ws=="" then null else $ws end), owner:(if $ow=="" then null else $ow end),
+jq -c --arg pane "$pane" --arg ws "$ws" --arg job "$job" --arg ow "${HERDR_EVENTS_OWNER:-}" '{source:"claude", state:(.hook_event_name//"unknown"),
+  hook_event_name, session_id, cwd, pane:(if $pane=="" then null else $pane end), workspace:(if $ws=="" then null else $ws end),
+  job:(if $job=="" then null else $job end), owner:(if $ow=="" then null else $ow end),
   notification_type, message, error:(.error//null),
   last_assistant_message:((.last_assistant_message//"")|.[0:2000])} | with_entries(select(.value!=null))' <<<"$in" | herdr-event-post
 exit 0
