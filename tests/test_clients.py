@@ -188,6 +188,8 @@ class Outcomes(unittest.TestCase):
             code, out = self.health[(job.client, job.backend)]
             self.assertEqual((code, out), self.reference[self.doctor_flags(job)], 'the doctor reads the machine, not the client')
             self.assertIn('ok hc 0.1.20' if job.on_core else 'ok backend rex\n' if job.on_rex else 'ok herdr on PATH', out)
+            if job.on_rex:  # launchd on macOS, the systemd user service on Linux: named the same for every client
+                self.assertIn('Rex watcher', out)
         self.outcome('O1', check)
 
     def test_o2_start(self):

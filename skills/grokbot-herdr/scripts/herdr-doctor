@@ -331,15 +331,21 @@ elif [ "$rex" = 1 ] && [ "$(uname -s)" = Linux ]; then
   j=herdr-event-rex; logs="its log (journalctl --user -u herdr-event-rex)"
   kick="systemctl --user restart herdr-event-rex, then read $logs"
   if ! systemctl --user show-environment >/dev/null 2>&1; then
-    warn "Rex watcher: no systemd --user here, so install.sh loads none; a bot's Rex job hears nothing unless herdr-event-rex runs under your own supervisor (remote/watchdogs.md)"
+    if [ -n "$t" ] && [ "$age" -le 60 ]; then rex_watch_jobs "$j" "restart herdr-event-rex under your supervisor" "its log"
+    else warn "Rex watcher: no systemd --user here, so install.sh loads none; a bot's Rex job hears nothing unless herdr-event-rex runs under your own supervisor (remote/watchdogs.md)"; fi
   else
     enabled=$(systemctl --user is-enabled herdr-event-rex.service 2>/dev/null || true)
     active=$(systemctl --user is-active herdr-event-rex.service 2>/dev/null || true)
-    if [ -z "$enabled" ] || [ "$enabled" = not-found ]; then
-      warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: set REX in ~/.config/stampede/config, then run install.sh (remote/watchdogs.md)"
-    elif [ "$enabled" != enabled ]; then problem "systemd herdr-event-rex is $enabled: systemctl --user enable --now herdr-event-rex"
-    elif [ "$active" != active ]; then problem "Rex watcher $j is ${active:-inactive}: $kick"
-    else rex_watch_jobs "$j" "$kick" "$logs"; fi
+    case "$enabled" in
+      ""|not-found) warn "Rex watcher not installed: a bot's Rex job hears nothing, and a line the lead's hook missed waits for the next one: set REX in ~/.config/stampede/config, then run install.sh (remote/watchdogs.md)";;
+      masked*) problem "systemd herdr-event-rex is $enabled: systemctl --user unmask herdr-event-rex, then systemctl --user enable --now herdr-event-rex";;
+      *) if [ "$active" != active ] && [ "$enabled" = disabled ]; then problem "systemd herdr-event-rex is disabled: systemctl --user enable --now herdr-event-rex"
+         elif [ "$active" != active ]; then problem "Rex watcher $j is ${active:-inactive}: $kick"
+         else
+           [ "$enabled" = disabled ] && warn "systemd herdr-event-rex is disabled: it runs now, but not after a restart: systemctl --user enable herdr-event-rex"
+           rex_watch_jobs "$j" "$kick" "$logs"
+         fi;;
+    esac
   fi
 fi
 

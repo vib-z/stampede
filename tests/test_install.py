@@ -641,9 +641,9 @@ class Install(unittest.TestCase):
         self.assertNotIn('linked', again.stdout)
         self.assertIsNone(unrelated.poll(), 'a stale pid file must never get its process killed')
 
-    def test_linux_rex_watcher_is_a_systemd_user_service_when_the_rex_cli_is_there(self):
+    def test_linux_rex_watcher_is_a_systemd_user_service_when_its_service_finds_the_rex_cli(self):
         env = self._linux_env('#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$HOME/systemctl-calls"\n'
-                              'case "$1 $2" in "--user show-environment") exit 0;; esac\nexit 0\n')
+                              'case "$1 $2" in "--user show-environment") exit 0;; "--user is-enabled") echo disabled;; esac\nexit 0\n')
         bin_dir = self.home / 'fake-bin'
         (bin_dir / 'uname').write_text('#!/bin/bash\necho Linux\n')
         (bin_dir / 'uname').chmod(0o755)
@@ -651,9 +651,15 @@ class Install(unittest.TestCase):
         none = self.run_install('--supervise', env={**env, 'REX': str(self.home / 'no-rex')})
         self.assertEqual(none.returncode, 0, none.stderr)
         self.assertIn('skip the Rex watcher: no Rex CLI', none.stdout)
+        rex = bin_dir / 'rex'   # on this shell's PATH only, which the service does not have
+        rex.write_text('#!/bin/bash\nexit 0\n')
+        rex.chmod(0o755)
+        shell_only = self.run_install('--supervise', env=env)
+        self.assertIn(f'skip the Rex watcher: its service would not find {rex}; set REX="{rex}" in ~/.config/stampede/config', shell_only.stdout)
         self.assertFalse(unit.exists())
-        (bin_dir / 'rex').write_text('#!/bin/bash\nexit 0\n')
-        (bin_dir / 'rex').chmod(0o755)
+        config = self.home / '.config/stampede/config'
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(f'REX="{rex}"\n')
         dry = self.run_install('--dry-run', '--supervise', env=env)
         self.assertIn('would enable and restart the Rex watcher', dry.stdout)
         self.assertFalse(unit.exists())
@@ -661,12 +667,19 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('ok Rex watcher (systemd user service herdr-event-rex)', result.stdout)
         text = unit.read_text()
-        for line in ('stampede-unit', 'ExecStart=%h/.local/bin/herdr-event-rex', 'Restart=always', 'WantedBy=default.target'):
+        for line in ('stampede-unit', 'Type=exec', 'ExecStart=%h/.local/bin/herdr-event-rex', 'Restart=always', 'WantedBy=default.target'):
             self.assertIn(line, text)
         calls = (self.home / 'systemctl-calls').read_text()
         self.assertIn('--user enable herdr-event-rex.service\n--user restart herdr-event-rex.service', calls)
-        skipped = self.run_install('--no-supervise', env=env)
-        self.assertNotIn('Rex watcher', skipped.stdout)
+        self.assertNotIn('Rex watcher', self.run_install('--no-supervise', env=env).stdout)
+        unit.unlink()
+        replaced = self.run_install('--replace', '--supervise', env=env)
+        self.assertEqual(replaced.returncode, 0, replaced.stderr)
+        rollback = next((self.home / '.local/state/stampede').glob('backup-*/rollback.sh'))
+        self.assertIn('step enabled herdr-event-rex.service', (rollback.parent / 'journal').read_text())
+        undone = subprocess.run(['bash', str(rollback)], env=env, capture_output=True, text=True, timeout=15)
+        self.assertIn('disabled herdr-event-rex.service', undone.stdout, undone.stderr)
+        self.assertIn('--user disable --now herdr-event-rex.service', (self.home / 'systemctl-calls').read_text())
 
     def test_linux_loop_when_systemd_user_is_absent(self):
         if platform.system() != 'Linux':

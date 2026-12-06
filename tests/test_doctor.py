@@ -483,6 +483,10 @@ exit 0
         self.assert_problem(self.doctor('--rex', TEST_ENABLED='enabled', TEST_ACTIVE='failed', **rex),
                             'Rex watcher herdr-event-rex is failed: systemctl --user restart herdr-event-rex, then read its log '
                             '(journalctl --user -u herdr-event-rex)')
+        self.assert_problem(self.doctor('--rex', TEST_ENABLED='masked', **rex),
+                            'systemd herdr-event-rex is masked: systemctl --user unmask herdr-event-rex, then')
+        self.assertIn('warn systemd herdr-event-rex is disabled: it runs now, but not after a restart',
+                      self.doctor('--rex', TEST_ENABLED='disabled', TEST_ACTIVE='active', **rex).stdout)
         up = dict(TEST_ENABLED='enabled', TEST_ACTIVE='active', **rex)
         self.assert_problem(self.doctor('--rex', **up), 'Rex watcher herdr-event-rex running, but it wrote no heartbeat')
         beat = self.home / '.herdr-events/rex/heartbeat'

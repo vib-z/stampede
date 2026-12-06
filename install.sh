@@ -52,7 +52,8 @@ open_backup() {  # the backup folder, rollback.sh and an empty journal, before t
 # Undo one install.sh --replace from the journal beside it, newest step first. Each step is checked against what is
 # there now: a link the run made is removed, an original goes back when its path is free, a folder it made is removed
 # when empty, a step that never happened is skipped. What cannot be undone is named, with where its original is.
-# Linux timer unit files are stampede's own and stay; it names them. Exit 0 all undone, 1 something left.
+# Linux unit files are stampede's own and stay; it names them. The Rex watcher's service, if that run enabled it, is
+# disabled. Exit 0 all undone, 1 something left.
 B=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 status=0
 n=0
@@ -80,6 +81,7 @@ while [ "$i" -gt 0 ]; do
       if [ -L "$p" ]; then left "$p: a folder install.sh made is a link now"
       elif [ -d "$p" ]; then rmdir "$p" 2>/dev/null || left "$p: a folder install.sh made, not empty now"
       elif there "$p"; then left "$p: a folder install.sh made is something else now"; fi;;
+    enabled) if systemctl --user disable --now "$p" >/dev/null 2>&1; then echo "disabled $p"; else left "$p: could not disable the service that run enabled"; fi;;
     unit) if there "$p"; then units="$p${s:+ (its older copy is $s)}${units:+, }$units"; fi;;   # only one written; newest first, so in order
     *) left "$p: a step this rollback does not know (${K[$i]})";;
   esac
@@ -146,8 +148,8 @@ write_unit() {  # write_unit <path> <text>. A file without the stampede marker i
   if [ -e "$1" ] && ! grep -q 'stampede-unit' "$1" 2>/dev/null; then echo "skip $1: something else is there; left as is"; return 1; fi
   if [ "$REPLACE" = 1 ]; then replace_unit "$@"; return; fi
   if [ "$DRY" = 1 ]; then echo "would write $1"; return 0; fi
-  mkdir -p "$(dirname "$1")"
-  printf '%s\n' "$2" > "$1"
+  mkdir -p "$(dirname "$1")" || stopped "could not make $(dirname "$1")"
+  printf '%s\n' "$2" > "$1" || stopped "could not write $1"
 }
 . "$ROOT/skills/grokbot-herdr/scripts/herdr-platform"   # event_loop_running
 replace_unit() {  # write_unit under --replace: an older marked unit is saved to the backup first; the same one is kept
@@ -244,23 +246,35 @@ WantedBy=timers.target' && n=$((n+1))
   fi
 }
 linux_timers
-# The Rex watcher (docs/REX.md) on Linux: a systemd user service, written when the Rex CLI (REX, from the settings file
-# herdr-platform read) is there. It is restarted, so it runs this checkout's code. macOS loads its plist (remote/watchdogs.md).
+# The Rex watcher (docs/REX.md) on Linux: a systemd user service, written when its service will find the Rex CLI (REX in
+# the settings file, else rex on the PATH herdr-event-rex sets) and ~/.local/bin/herdr-event-rex is this checkout's. It is
+# restarted, so it runs this checkout's code. macOS loads its plist (remote/watchdogs.md).
 linux_rex_watcher() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
   login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
-  if ! command -v "${REX:-rex}" >/dev/null 2>&1; then
-    echo "skip the Rex watcher: no Rex CLI (${REX:-rex}); for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; return 0
+  local cli shell_cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit was
+  cli=$(env -i HOME="$HOME" PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" \
+    bash -c '. "$1" && command -v "${REX:-rex}"' _ "$ROOT/skills/grokbot-herdr/scripts/herdr-platform" 2>/dev/null) || cli=""
+  if [ -z "$cli" ]; then
+    shell_cli=$(command -v "${REX:-rex}" 2>/dev/null) || shell_cli=""
+    if [ -n "$shell_cli" ]; then echo "skip the Rex watcher: its service would not find $shell_cli; set REX=\"$shell_cli\" in ~/.config/stampede/config, then run install.sh again"
+    else echo "skip the Rex watcher: no Rex CLI; for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; fi
+    return 0
+  fi
+  if [ "$DRY" != 1 ] && [ "$(readlink "$HOME/.local/bin/herdr-event-rex" 2>/dev/null)" != "$helper" ]; then
+    echo "skip the Rex watcher: ~/.local/bin/herdr-event-rex is not this checkout's ($(readlink "$HOME/.local/bin/herdr-event-rex" 2>/dev/null || echo none)); install.sh --replace links it"; return 0
   fi
   if ! systemctl --user show-environment >/dev/null 2>&1; then
     echo "skip the Rex watcher: no systemd --user; run herdr-event-rex under your own supervisor (remote/watchdogs.md)"; return 0
   fi
-  write_unit "$HOME/.config/systemd/user/herdr-event-rex.service" '# stampede-unit
+  unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/herdr-event-rex.service"
+  write_unit "$unit" '# stampede-unit
 [Unit]
 Description=Stampede Rex watcher (herdr-event-rex)
 
 [Service]
+Type=exec
 ExecStart=%h/.local/bin/herdr-event-rex
 Restart=always
 RestartSec=15
@@ -268,9 +282,10 @@ RestartSec=15
 [Install]
 WantedBy=default.target' || return 0
   if [ "$DRY" = 1 ]; then echo "would enable and restart the Rex watcher (systemd user service herdr-event-rex)"; return 0; fi
-  systemctl --user daemon-reload
-  systemctl --user enable herdr-event-rex.service
-  systemctl --user restart herdr-event-rex.service
+  was=$(systemctl --user is-enabled herdr-event-rex.service 2>/dev/null || true)
+  if [ "$REPLACE" = 1 ] && [ "$was" != enabled ]; then open_backup; step enabled herdr-event-rex.service; fi
+  systemctl --user daemon-reload && systemctl --user enable herdr-event-rex.service && systemctl --user restart herdr-event-rex.service ||
+    stopped "could not load the Rex watcher; systemctl --user status herdr-event-rex says why"
   echo "ok Rex watcher (systemd user service herdr-event-rex)"
 }
 linux_rex_watcher

@@ -46,7 +46,7 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 
 ## Check the computer first
 
-Install and open the Rex app, then run `stampede doctor --rex` ([Setup](SETUP.md#rex)). Outside a Rex pane the CLI may not be on `PATH`: set `REX` to it (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints its path).
+Install and open the Rex app (on Linux, start its server), then run `stampede doctor --rex` ([Setup](SETUP.md#rex)). Outside a Rex pane the CLI may not be on `PATH`: set `REX` to it (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints its path).
 
 ```text
 $ stampede doctor --rex
