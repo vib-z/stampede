@@ -693,22 +693,23 @@ def pane_record(job, block):
     return (json.loads(path.read_text()) if path.is_file() else {}).get(block, {})
 
 
-def deliver(job):
+def deliver(job, flush=True):
     """The job's alerts the relay has not taken yet, oldest first, each dropped from its pane's record once it takes it;
     stops at the first it does not take, which waits for the job's next event or attach, or its finish. Two at once are
-    one event: herdr-event-post keeps one per episode (event_id). Returns how many still wait."""
+    one event: herdr-event-post keeps one per episode (event_id). Returns how many still wait. flush False: queued only
+    (finish flushes once its lock is free)."""
     with panes(job) as seen:
         waiting = sorted(((alert.get('at', 0), block, episode, alert) for block, pane in seen.items()
                           for episode, alert in (pane.get('pending') or {}).items()), key=lambda w: w[0])
     for n, (_, block, episode, alert) in enumerate(waiting):
-        if not relay(job, block, episode, alert):
+        if not relay(job, block, episode, alert, flush):
             return len(waiting) - n
         with panes(job) as seen:
             (seen.get(block, {}).get('pending') or {}).pop(episode, None)
     return 0
 
 
-def relay(job, block, episode, alert):
+def relay(job, block, episode, alert, flush=True):
     """The bot's event for one alert of a pane of its job (deliver), with the fields Herdr's plugin sends that Rex can
     give (agent is the agent's name), for the owner recorded at new and no other route (--owned: held here when it has
     none); episode names the transition, so a repeat is one event and the next is new. Prints what herdr-event-post did
@@ -722,7 +723,7 @@ def relay(job, block, episode, alert):
         with contextlib.suppress(RexError):
             payload['output_tail'] = '\n'.join(rex('capture', '-s', data['session'], '-b', block, '--trim').splitlines()[-40:])
     try:
-        done = subprocess.run([str(POST), '--owned', '--echo', json.dumps(payload)], stdin=subprocess.DEVNULL,
+        done = subprocess.run([str(POST), '--owned', '--echo', *([] if flush else ['--queue-only']), json.dumps(payload)], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=30)
         said, took = (done.stdout.strip().splitlines() or [f'exit {done.returncode}'])[-1], done.returncode == 0
     except subprocess.TimeoutExpired as error:  # queued first: a slow send is the flusher's

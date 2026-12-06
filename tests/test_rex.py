@@ -919,6 +919,21 @@ class Heard(JobCase):
         self.assertEqual(self.hear(event='closed')[:2], (0, ''), 'after finish, an event of the job counts for nothing')
         self.assertEqual(len(queued(self.root)), 2)
 
+    def test_finish_only_queues_under_its_lock_and_sends_once_the_lock_is_free(self):
+        log, lock = self.root / 'flushes', self.made_job / 'rex-finish.lock'
+        flusher = Path.home() / '.local/bin/herdr-event-flush'  # the one herdr-event-post's fast path runs: here, a probe
+        flusher.parent.mkdir(parents=True, exist_ok=True)
+        flusher.write_text(f'#!/usr/bin/env python3\nimport fcntl\nf = open({str(lock)!r}, "a")\ntry:\n'
+                           f'    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)\n    said = "free"\nexcept OSError:\n    said = "held"\n'
+                           f'open({str(log)!r}, "a").write(said + "\\n")\n')
+        flusher.chmod(0o755)
+        self.hear(event='status', state='working')
+        with mock.patch.object(rex_, 'relay', return_value=False):
+            self.hear(event='exited', exit_code=1)  # its dead alert waits in the pane's record for finish
+        self.assertEqual(self.cli('finish', self.made_job, 'End of job')[0], 0)
+        self.assertEqual(log.read_text().splitlines(), ['free'], 'a slow send never holds the watcher off: one flush, after')
+        self.assertEqual([e['state'] for e in queued(self.root)], ['dead', 'done'])
+
     def test_a_dialog_a_new_pane_showed_before_it_was_on_record_is_heard_though_the_first_read_failed(self):
         self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
         real, reads = rex_.records, []
