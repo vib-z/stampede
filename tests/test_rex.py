@@ -934,6 +934,28 @@ class Heard(JobCase):
         self.assertEqual(log.read_text().splitlines(), ['free'], 'a slow send never holds the watcher off: one flush, after')
         self.assertEqual([e['state'] for e in queued(self.root)], ['dead', 'done'])
 
+    def test_a_pane_registered_while_finish_runs_sends_nothing_after_the_summary(self):
+        self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
+        real, posted, go = owner_.post_event, threading.Event(), threading.Event()
+
+        def held(job, owner, fields, **options):  # finish has queued its done, and has not cleared the job yet
+            real(job, owner, fields, **options)
+            posted.set()
+            go.wait(10)
+        brief = self.brief(self.made_job, 'build-y')
+        with mock.patch.object(owner_, 'post_event', side_effect=held), contextlib.redirect_stdout(io.StringIO()):
+            finisher = threading.Thread(target=cli_.main, args=(['finish', str(self.made_job), 'End of job'],))
+            finisher.start()
+            self.assertTrue(posted.wait(10))
+            starter = threading.Thread(target=cli_.main, args=(['start', str(self.made_job), 'build-y', '--kind', 'codex',
+                                                                '--brief', str(brief)],))
+            starter.start()
+            time.sleep(1.5)
+            go.set()
+            finisher.join(10)
+            starter.join(10)
+        self.assertEqual([e['state'] for e in queued(self.root)], ['done'], 'no alert of its panes after its done')
+
     def test_a_dialog_a_new_pane_showed_before_it_was_on_record_is_heard_though_the_first_read_failed(self):
         self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
         real, reads = rex_.records, []
