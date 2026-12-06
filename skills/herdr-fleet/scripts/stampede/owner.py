@@ -277,7 +277,6 @@ def outbox_post(job, kind, text, files=(), answer=None):
             body += ['', 'Answer with: ' + answer]
         # the plan as posted, before anyone can see the item: what a receipt says reached the owner (receipt)
         base_.append(box / '.staged', f'{n} {plan_digest(job, box / n) or "-"}')
-        base_.append(box / '.copies', f'{n} {copies(box / n)}')
         (box / (n + '.md')).write_text('\n'.join(body) + '\n')
         base_.append(job / 'outbox.log', f'{n} {kind} {base_.line(text)[:200]}')
     return n
@@ -660,14 +659,6 @@ def plan_digest(job, folder=None):
     return digest.hexdigest() if found else ''
 
 
-def copies(folder):
-    """Which files an outbox item's folder holds, by name, inode and change of content (mtime): a copy replaced (sed -i,
-    mv, cp -f) or rewritten since it was posted is another file, even once its bytes are the same again."""
-    folder = Path(folder)
-    found = sorted((c.name, c.stat().st_ino, c.stat().st_mtime_ns) for c in folder.iterdir()) if folder.is_dir() else []
-    return hashlib.sha256(repr(found).encode()).hexdigest()[:16]
-
-
 def receipt(job, n):
     """Outbox item n just reached the owner's side (the bot's post event was queued, or the front door's wait handed it
     on): a line in outbox/.delivered with the digest of the plan its copies carried when it was posted (outbox/.staged),
@@ -724,9 +715,6 @@ def approve(job, by, item=None):
         if shown != current:
             raise PermissionError(f'the plan changed since outbox {n}: the owner said yes to that one, not this. The lead posts '
                                   'it again, and only a yes to the new item is approved')
-        if (front or owner) and delivered(job, n, '.copies') not in (None, copies(Path(job) / 'outbox' / n)):
-            raise PermissionError(f'a copy outbox {n} sent was replaced or rewritten since it was posted, so the owner may have '
-                                  'been shown another plan: the lead posts it again, and only a yes to the new item is approved')
         digest = sent
     when = datetime.now().strftime('%Y-%m-%d %H:%M')
     publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}' + (f', outbox {n}' if n else '') + f', plan {digest}\n')
