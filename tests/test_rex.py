@@ -507,6 +507,15 @@ class Owner(JobCase):
         record = (job / 'approved').read_text()
         self.assertIn('by owner in Grok Bot chat', record)
         self.assertTrue(record.rstrip().endswith(f'outbox {b}, plan {owner_.plan_digest(job)}'), record)
+        with mock.patch.object(herdrapi_, 'inside_herdr', return_value=False):
+            plan.write_text('# Plan D\nOne pane.\n')
+            d = post()   # D reaches the bot
+            for path in (plan, job / 'outbox' / d / 'plan.md'):   # then the plan and its outbox copy both become E
+                path.write_text('# Plan E\nFour panes.\n')
+            code, out, err = self.cli('approve', job, '--item', d, '--by', "owner in Grok Bot chat: 'yes to D'")
+        self.assertEqual(code, 2)
+        self.assertIn(f'outbox {d} changed since it reached the bot alpha', err)
+        self.assertEqual((job / 'approved').read_text(), record, 'a yes to D never stamps E')
 
     def test_wait_names_a_card_and_a_lead_that_is_gone(self):
         job = self.made('--front-door')

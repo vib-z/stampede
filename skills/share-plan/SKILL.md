@@ -20,7 +20,7 @@ Use only on that ask; otherwise the lead plans and goes.
 ## Hard rules
 
 - Only the owner's yes to the plan they saw approves it: never "ok", "go", or a yes to a summary.
-- In a front-door or a bot's job, `approve` refuses an item whose plan is not `plan.md` as it stands, or that never reached the owner's side (`stampede wait` has not handed it on; the bot's post was not queued), and refuses to run inside Herdr or Rex.
+- In a front-door or a bot's job, `approve` refuses an item whose plan is not `plan.md` as it stands or changed since it was delivered, or that never reached the owner's side (`stampede wait` has not handed it on; the bot's post was not queued), and refuses to run inside Herdr or Rex.
 - Approval covers the helpers, agents and models in the plan. Every gate is still asked when reached: [gates.md](../herdr-fleet/references/gates.md).
 
 ## Read when

@@ -1369,6 +1369,14 @@ class FrontDoor(unittest.TestCase):
         refused(b, f'the plan changed since outbox {b}')
         with self.assertRaises(ValueError):
             owner_.approve(self.job, 'owner', 'x')
+        (self.job / 'fleet-plan.md').unlink()
+        plan.write_text('Size: big\n# Plan D\n')
+        d = posted()
+        self.quiet(owner_.wait, self.job, 5, 0)   # D reaches the front door
+        for path in (plan, self.job / 'outbox' / d / 'plan.md'):   # then the plan and its outbox copy both become E
+            path.write_text('Size: big\n# Plan E\n')
+        refused(d, f'outbox {d} changed since it reached the front door', "owner in desktop chat: 'yes to D'")
+        self.assertIn(f'outbox {b}, plan', (self.job / 'approved').read_text(), 'a yes to D never stamps E')
 
     def test_the_lead_cannot_approve_its_own_plan_in_a_front_door_job(self):
         from unittest import mock

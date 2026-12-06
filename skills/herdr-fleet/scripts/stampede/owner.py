@@ -287,7 +287,7 @@ def post(job, text, files=()):
     post_event(job, owner, {'state': 'post', 'text': str(text).strip(), 'outbox': n, 'item': str(item), 'files': copies},
                refused=lambda why: f'outbox {n} is written but {owner} never heard it: the relay refused it ({why}). '
                                    'Fix the route (herdr-doctor --relay), then post again')
-    base_.append(Path(job) / 'outbox' / '.delivered', n)  # queued for the bot: only now can the owner's yes be to this item
+    receipt(job, n)  # queued for the bot: only now can the owner's yes be to this item, and to the plan it carried
     out_.emit('POSTED', f'POSTED {n} to {owner} (and {item})', outbox=n, path=str(item), to=owner)
 
 
@@ -340,6 +340,8 @@ def wait(job, timeout=None, every=5):
                 item = job / 'outbox' / (row[:3] + '.md')
                 out_.emit('ITEM', item.read_text().rstrip() + '\n', outbox=row[:3], path=str(item), kind=row[4:].split(' ')[0],
                           text=item.read_text().rstrip())
+            for row in rows:
+                receipt(job, row[:3])  # handed on: only now can the owner's yes be to this item, and to the plan it carried
             seen_path.write_text(rows[-1][:3] + '\n')
             return 0
         if checks % 6 == 0:
@@ -630,20 +632,25 @@ def plan_digest(job, folder=None):
     return digest.hexdigest() if found else ''
 
 
+def receipt(job, n):
+    """Outbox item n just reached the owner's side (the bot's post event was queued, or the front door's wait handed it
+    on): a line in outbox/.delivered with the digest of the plan its copies carried then, '-' for none."""
+    base_.append(Path(job) / 'outbox' / '.delivered', f'{n} {plan_digest(job, Path(job) / "outbox" / n) or "-"}')
+
+
 def delivered(job, n):
-    """True once outbox item n reached the owner's side: the front door's wait handed it on (.seen), or the bot's post
-    event was queued (.delivered). A post the relay refused leaves its local copy, which counts for nothing."""
-    box = Path(job) / 'outbox'
-    if job_.front_door(job):
-        seen = (box / '.seen').read_text().strip() if (box / '.seen').is_file() else ''
-        return seen.isdigit() and int(n) <= int(seen)
-    return (box / '.delivered').is_file() and n in (box / '.delivered').read_text().split()
+    """The digest of the plan outbox item n carried when it reached the owner's side ('-' for none), or None when it never
+    did: a post the relay refused leaves its local copy, which counts for nothing."""
+    path = Path(job) / 'outbox' / '.delivered'
+    rows = [row.split() for row in (path.read_text().splitlines() if path.is_file() else [])]
+    return next((row[1] for row in rows if len(row) == 2 and row[0] == n), None)
 
 
 def approve(job, by, item=None):
     """Record the owner's yes to one plan, then wake the lead. In a job a bot or a front door relays: only from outside
-    Herdr and Rex, and only for the outbox item the owner said yes to (item), delivered to them, whose plan is the plan
-    now; the record stamps that item's plan. Otherwise the lead could approve its own, or a yes to one plan another."""
+    Herdr and Rex, and only for the outbox item the owner said yes to (item), delivered to them, whose plan as delivered
+    (its receipt) is still its copy and the plan now; the record stamps that plan. Otherwise the lead could approve its
+    own, a yes to one plan could approve another, or a plan edited after delivery could pass for the one shown."""
     current = plan_digest(job)
     if not current:
         raise ValueError('no plan.md or fleet-plan.md to approve')
@@ -666,14 +673,18 @@ def approve(job, by, item=None):
         if not shown:
             raise PermissionError(f'outbox {n} sent no plan.md or fleet-plan.md: the lead posts it (fleet-job post <job> '
                                   '"PLAN READY" --file plan.md), and only the owner\'s yes to that item is approved')
-        if shown != current:
-            raise PermissionError(f'the plan changed since outbox {n}: the owner said yes to that one, not this. The lead posts '
-                                  'it again, and only a yes to the new item is approved')
-        if (front or owner) and not delivered(job, n):
+        sent = delivered(job, n) if front or owner else shown
+        if sent is None:
             raise PermissionError(f'outbox {n} never reached {relay}: ' + (
                 'run fleet-job wait <job>, send the owner the file it names, and approve only their yes to that item'
                 if front else 'its post was not queued, so the owner never saw it. Fix the route, and the lead posts it again'))
-        digest = shown
+        if sent != shown:
+            raise PermissionError(f'outbox {n} changed since it reached {relay}: the owner saw the plan it carried then, not '
+                                  'this. The lead posts it again, and only a yes to the new item is approved')
+        if shown != current:
+            raise PermissionError(f'the plan changed since outbox {n}: the owner said yes to that one, not this. The lead posts '
+                                  'it again, and only a yes to the new item is approved')
+        digest = sent
     when = datetime.now().strftime('%Y-%m-%d %H:%M')
     publish(Path(job) / 'approved', f'Approved: {when} by {base_.line(by)}' + (f', outbox {n}' if n else '') + f', plan {digest}\n')
     started = 'helpers' if job_.backend(job) == 'native' else 'panes'
