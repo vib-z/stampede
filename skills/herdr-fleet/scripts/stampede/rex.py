@@ -310,6 +310,7 @@ HOOK_WAIT = 10  # seconds after Rex heard a turn end or an exit that an agent's 
 BEAT_FRESH = 60  # seconds a heartbeat counts for, as stampede doctor --rex reads it
 WATCH_EVERY, RESTART_AFTER, STOP_WAIT = 5, 30, 5  # seconds between the watcher's looks at the open jobs; from a job's
 # watch ending to its next start; that a watch being stopped has to exit before it is killed
+LOOKS = 3  # reads of a pane's records before a snapshot that keeps losing to newer events gives up (look)
 BUSY = ('working', 'blocked')  # a turn under way: blocked is a dialog within it
 
 
@@ -473,8 +474,7 @@ def claim(job, block, word, by, write, turn=None, at=None):
 
 def written(job, block, word, turn):
     """True once a pane's TURN line for turn (word TURN), or its GONE line, is written (claim)."""
-    path = Path(job) / 'rex-events.json'
-    pane = (json.loads(path.read_text()) if path.is_file() else {}).get(block, {})  # replaced whole: no lock to read it
+    pane = pane_record(job, block)
     return bool(pane.get('gone')) if word == 'GONE' else (pane.get('line') or [-1])[0] >= turn
 
 
@@ -519,13 +519,17 @@ def heard(event):
         elif what == 'removed':  # every record one removal callback names, as one change
             for gone in event.get('records') or [event.get('record', '')]:
                 held.pop(str(gone), None)
+        elif what == 'snapshot' and event.get('version', pane.get('version', 0)) != pane.get('version', 0):
+            what = None  # read before a newer event of this pane was heard: it never overwrites that (look reads again)
         elif what == 'snapshot':  # at attach, the records Rex shows now are every live one
             held.clear()
             for n, record in enumerate(event.get('records') or []):
                 if record.get('state'):
                     pane['order'] = pane.get('order', 0) + 1
                     held[record_id(record, n)] = [str(record['state']), pane['order']]
+            pane['snapshot'] = event.get('snapshot')
         if what in ('status', 'removed', 'snapshot'):
+            pane['version'] = pane.get('version', 0) + 1
             state = pane_state(held) or now  # no record left: the last state stands until it ends
         if what in ('status', 'removed', 'snapshot') and state != now:  # the same state again is no news
             pane.update(state=state, before=now, seq=pane['seq'] + 1)
@@ -595,8 +599,7 @@ def attach(job, listener=''):
     are heard as its records (snapshot) and a notice each, so a lead already at a dialog is reported, and a pane gone
     meanwhile as closed. A state already on record is no news, and a transition is relayed once (noticed). Once every
     pane was read, its listener's token goes in ack/<key> (watch): the job is watched from then."""
-    data = load(job)
-    read = [look(data['session'], entry['block']) for entry in data['agents'].values()]
+    read = [look(job, entry['block']) for entry in load(job)['agents'].values()]
     write_due(job)
     if all(read) and listener:
         folder = watch_dir() / 'ack'
@@ -608,17 +611,28 @@ def attach(job, listener=''):
     return 0
 
 
-def look(session, block):
+def look(job, block):
     """One pane's records as Rex shows them now, heard as its records (snapshot) and a notice each; a pane gone, as
-    closed: at an attach, and once a pane is on record (registered). False when Rex did not answer."""
-    event = {'session': session, 'block': block, 'at': time.time(), 'attach': True}
-    try:
-        found = records(session, block)
-    except RexError as error:
-        if error.code == 3:  # its pane is gone
-            heard({**event, 'event': 'closed'})
-        return error.code == 3
-    heard({**event, 'event': 'snapshot', 'records': found})
+    closed: at an attach, and once a pane is on record (registered). Rex is read outside the panes lock, so a snapshot
+    names the pane's version it was read at, and one read before a newer event of the pane counts for nothing: read
+    again, up to LOOKS times. False when Rex did not answer, or every read lost that race."""
+    session = load(job)['session']
+    event = {'session': session, 'block': block, 'attach': True}
+    for _ in range(LOOKS):
+        version = pane_record(job, block).get('version', 0)
+        try:
+            found = records(session, block)
+        except RexError as error:
+            if error.code == 3:  # its pane is gone
+                heard({**event, 'at': time.time(), 'event': 'closed'})
+            return error.code == 3
+        token = os.urandom(8).hex()
+        heard({**event, 'at': time.time(), 'event': 'snapshot', 'records': found, 'version': version, 'snapshot': token})
+        if pane_record(job, block).get('snapshot') == token:
+            break
+    else:
+        return False
+    event['at'] = time.time()
     for n, record in enumerate(found):
         if record.get('state'):
             heard({**event, 'event': 'notice', 'record': record_id(record, n), 'state': record['state'],
@@ -630,7 +644,13 @@ def registered(job, block):
     """A pane just put on record in an open job: what it reported before, which the watcher heard of a pane it did not
     know yet and so let go, is heard now as at an attach. Quiet: its lines are the watcher's own."""
     with contextlib.redirect_stdout(io.StringIO()):
-        look(load(job)['session'], block)
+        look(job, block)
+
+
+def pane_record(job, block):
+    """A pane's record in <job>/rex-events.json as it is now: replaced whole, so read with no lock."""
+    path = Path(job) / 'rex-events.json'
+    return (json.loads(path.read_text()) if path.is_file() else {}).get(block, {})
 
 
 def deliver(job):

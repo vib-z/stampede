@@ -851,6 +851,24 @@ class Heard(JobCase):
         self.assertEqual(self.inbox(), ['GONE build-x (heard from Rex: exited exit 1)'], 'no turn end: it was blocked when it went')
         self.assertEqual([(e['state'], e['previous_state']) for e in queued(self.root)], [('dead', 'blocked')])
 
+    def test_a_snapshot_read_before_a_newer_event_of_its_pane_never_overwrites_it(self):
+        real, raced = rex_.records, []
+
+        def racing(session, block):
+            found = real(session, block)
+            if not raced:  # between this read and its snapshot, Rex moves on and the watcher hears it first
+                raced.append(found)
+                self.block(self.worker, records=[{'state': 'blocked', 'kind': 'permission'}])
+                self.hear(event='status', record='', state='blocked', kind='permission')
+            return found
+        self.block(self.worker, records=[{'state': 'idle'}])
+        with mock.patch.object(rex_, 'records', racing):
+            rex_.registered(self.made_job, self.worker)
+        self.assertEqual(raced, [[{'state': 'idle'}]])
+        self.assertEqual(json.loads((self.made_job / 'rex-events.json').read_text())[self.worker]['state'], 'blocked')
+        self.hear(event='notice', record='', state='blocked', kind='permission')
+        self.assertEqual([e['state'] for e in queued(self.root)], ['blocked'], 'its dialog reaches the bot once')
+
     def test_an_attach_reads_every_record_of_a_pane(self):
         self.block(self.worker, records=[{'state': 'idle', 'app': 'codex'}, {'state': 'blocked', 'kind': 'permission', 'app': 'codex'}])
         self.hear(block='', event='attach')
