@@ -28,7 +28,7 @@ It comes back to you only with real questions, and to ask before anything risky.
 - Python 3.9 or later.
 - git, jq and curl, three small tools for the terminal.
 - Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or to [lead a job](docs/GUIDE.md#use-one-job-start-to-finish) with `--lead codex`.
-- Optional, on a Mac: [Rex](docs/REX.md) 0.1.0-preview.25 or later, a terminal app with tabs and panes, to run jobs there instead (a preview).
+- Optional: [Rex](docs/REX.md) 0.1.0-preview.25 or later, a terminal app with tabs and panes, to run jobs there instead (a preview). On Linux you run its server; `install.sh` then loads its watcher for you.
 
 Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), another way to run jobs, and [pstack](docs/GUIDE.md#works-well-with) for coding jobs.
 The versions we tested: [docs/SETUP.md](docs/SETUP.md#what-you-need).
