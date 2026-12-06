@@ -257,14 +257,21 @@ def outbox_post(job, kind, text, files=(), answer=None):
         n = f'{len(list(box.glob("[0-9]*.md"))) + 1:03d}'
         body = [f'# {n} {kind}', '', str(text).strip()]
         if files:
-            (box / n).mkdir()
+            sources = {}
             for f in files:
                 source = Path(f).expanduser().absolute()
                 if not source.is_file():
                     raise ValueError(f'no file {source} to post')
-                shutil.copy2(source, box / n / source.name)
+                sources[source.name] = source  # one copy per name: the last given, as when each overwrote the one before
+            (box / n).mkdir()
+            try:
+                for name, source in sources.items():
+                    shutil.copy2(source, box / n / name)
+            except OSError:
+                shutil.rmtree(box / n, ignore_errors=True)  # no half-made item: the next post takes this number
+                raise
             for copy in (box / n).iterdir():  # what the owner is shown: an ordinary edit after the post fails
-                copy.chmod(0o444)
+                copy.chmod(stat.S_IMODE(copy.stat().st_mode) & ~0o222)
             body += ['', 'Files:'] + [f'- {box / n / Path(f).name}' for f in files]
         if answer:
             body += ['', 'Answer with: ' + answer]

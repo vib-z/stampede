@@ -1256,6 +1256,23 @@ class FrontDoor(unittest.TestCase):
             result = fn(*args)
         return result, out.getvalue()
 
+    def test_a_posts_copies_are_one_per_name_read_only_and_never_more_readable_than_their_files(self):
+        here, there = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (here / 'data.md').write_text('first\n')
+        self.quiet(owner_.post, self.job, 'one', [str(here / 'data.md')])
+        (there / 'data.md').write_text('second\n')
+        (there / 'data.md').chmod(0o600)  # a private file
+        copy = self.job / 'outbox/001/data.md'   # its first copy, read-only, and then a newer file of the same name
+        self.quiet(owner_.post, self.job, 'two', [str(copy), str(there / 'data.md')])
+        self.assertEqual((self.job / 'outbox/002/data.md').read_text(), 'second\n', 'one copy per name: the last given')
+        self.assertEqual(oct((self.job / 'outbox/002/data.md').stat().st_mode & 0o777), oct(0o400), 'read-only, no wider')
+        self.assertEqual(oct(copy.stat().st_mode & 0o777), oct(0o444))
+        with self.assertRaises(ValueError):
+            self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md'), str(here / 'missing.md')])
+        self.assertFalse((self.job / 'outbox/003').exists(), 'no half-made item')
+        self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md')])
+        self.assertTrue((self.job / 'outbox/003.md').is_file(), 'the next post takes the number')
+
     def test_post_numbers_items_copies_files_and_logs_one_line(self):
         shot = Path(tempfile.mkdtemp()) / 'after.png'
         shot.write_bytes(b'png')
