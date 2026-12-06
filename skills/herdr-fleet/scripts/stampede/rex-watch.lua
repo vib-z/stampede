@@ -5,8 +5,8 @@
 -- with STAMPEDE_REX_HANDLER set to fleet-job, STAMPEDE_REX_SESSION to the session and STAMPEDE_REX_LISTENER to its
 -- token. It hands each event to
 -- `fleet-job _rex-event` as JSON on stdin: attach once its handlers are in place; every change of a status record at
--- once (status: the inbox lines need each one), and its removal (removed), each naming its record, since fleet-job
--- makes a pane's state from all its records; a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
+-- once (status: the inbox lines need each one), naming its record, and the records one callback removed (removed, one
+-- event for all of them), since fleet-job makes a pane's state from all its records; a notice once a done, blocked or idle held for DEBOUNCE seconds (what a
 -- bot hears, so a flicker counts once); and a program's exit or a pane's close at once, after any notice still held
 -- back. fleet-job acts only on a pane stampede opened in an open job's session. It never types into a pane. It ends
 -- when its session closes.
@@ -95,11 +95,13 @@ end)
 rex.on("terminal.program_status_removed", function(ctx, ev)
   local block = ctx.block_id
   if not block then return end
-  for _, id in ipairs(ev.ids or { ev.id or "" }) do
+  local ids = ev.ids or { ev.id or "" }
+  for _, id in ipairs(ids) do
     cancel(block .. "|" .. id)  -- before any flush: a removed record's notice is never sent
     states[block .. "|" .. id] = nil
-    hand({ event = "removed", session = ctx.session_id, block = block, record = id, at = os.time() })
   end
+  -- one event for the callback: fleet-job removes them as one change, never one at a time through a state they never had
+  hand({ event = "removed", session = ctx.session_id, block = block, records = ids, at = os.time() })
 end)
 
 rex.on("terminal.child_exited", function(ctx, ev)

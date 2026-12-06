@@ -842,6 +842,15 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual(len(queued(self.root)), 1, 'no status is no proof of a dialog: no alert')
 
+    def test_records_removed_together_are_one_change_so_a_blocked_pane_that_exits_is_dead(self):
+        self.hear(event='status', record='', state='idle')
+        self.hear(event='status', record='perm', state='blocked', kind='permission')
+        self.hear(event='removed', records=['perm', ''])  # one removal callback, its permission record listed first
+        self.assertEqual(json.loads((self.made_job / 'rex-events.json').read_text())[self.worker]['records'], {}, 'both are gone')
+        self.hear(event='exited', exit_code=1)
+        self.assertEqual(self.inbox(), ['GONE build-x (heard from Rex: exited exit 1)'], 'no turn end: it was blocked when it went')
+        self.assertEqual([(e['state'], e['previous_state']) for e in queued(self.root)], [('dead', 'blocked')])
+
     def test_an_attach_reads_every_record_of_a_pane(self):
         self.block(self.worker, records=[{'state': 'idle', 'app': 'codex'}, {'state': 'blocked', 'kind': 'permission', 'app': 'codex'}])
         self.hear(block='', event='attach')

@@ -480,7 +480,8 @@ def written(job, block, word, turn):
 
 def heard(event):
     """One event rex-watch.lua heard in a job's session: status (one status record's state, kind and app, every change at
-    once), removed (a record gone), notice (a record's done, blocked or idle that held for its debounce), exited
+    once), removed (the records one callback removed, records: one change, so a blocked pane emptied as it exits stays
+    blocked), notice (a record's done, blocked or idle that held for its debounce), exited
     (exit_code), closed, or attach (its watch just began); and from attach, snapshot (every record Rex shows now). Each
     names its record (record). The pane's state is made from all its live records (pane_state), so a separate
     permission record that is blocked keeps the pane blocked. Only a pane stampede opened in an open job's own session
@@ -515,8 +516,9 @@ def heard(event):
         if what == 'status' and state:
             pane['order'] = pane.get('order', 0) + 1
             held[str(event.get('record', ''))] = [state, pane['order']]
-        elif what == 'removed':
-            held.pop(str(event.get('record', '')), None)
+        elif what == 'removed':  # every record one removal callback names, as one change
+            for gone in event.get('records') or [event.get('record', '')]:
+                held.pop(str(gone), None)
         elif what == 'snapshot':  # at attach, the records Rex shows now are every live one
             held.clear()
             for n, record in enumerate(event.get('records') or []):
