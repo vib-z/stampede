@@ -30,6 +30,7 @@ class Install(unittest.TestCase):
         (self.home / '.claude').mkdir()
         self.env = {**os.environ, 'HOME': str(self.home)}
         self.env.pop('XDG_STATE_HOME', None)
+        self.env.pop('XDG_CONFIG_HOME', None)   # CI runners set it: units and settings stay under the test's home
 
     def run_install(self, *flags, root=ROOT, env=None):
         return subprocess.run(['bash', str(root / 'install.sh'), *flags], env=env or self.env,
