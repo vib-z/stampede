@@ -266,6 +266,7 @@ def outbox_post(job, kind, text, files=(), answer=None):
             (box / n).mkdir()
             try:
                 for name, source in sources.items():
+                    (box / n / name).unlink(missing_ok=True)  # DATA.md after a read-only data.md, on a disk that ignores case
                     shutil.copy2(source, box / n / name)
             except OSError:
                 shutil.rmtree(box / n, ignore_errors=True)  # no half-made item: the next post takes this number

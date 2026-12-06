@@ -1273,6 +1273,16 @@ class FrontDoor(unittest.TestCase):
         self.quiet(owner_.post, self.job, 'three', [str(here / 'data.md')])
         self.assertTrue((self.job / 'outbox/003.md').is_file(), 'the next post takes the number')
 
+    def test_a_post_whose_files_differ_only_by_case_works_on_a_disk_that_ignores_case(self):
+        here, there = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (here / 'data.md').write_text('first\n')
+        if not (here / 'DATA.md').exists():
+            self.skipTest('this disk tells data.md from DATA.md')
+        self.quiet(owner_.post, self.job, 'one', [str(here / 'data.md')])
+        (there / 'DATA.md').write_text('second\n')
+        self.quiet(owner_.post, self.job, 'two', [str(self.job / 'outbox/001/data.md'), str(there / 'DATA.md')])
+        self.assertEqual((self.job / 'outbox/002/data.md').read_text(), 'second\n', 'the last file given, as before')
+
     def test_post_numbers_items_copies_files_and_logs_one_line(self):
         shot = Path(tempfile.mkdtemp()) / 'after.png'
         shot.write_bytes(b'png')
