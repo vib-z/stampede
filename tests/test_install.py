@@ -641,10 +641,11 @@ class Install(unittest.TestCase):
         self.assertNotIn('linked', again.stdout)
         self.assertIsNone(unrelated.poll(), 'a stale pid file must never get its process killed')
 
-    def test_linux_rex_watcher_is_a_systemd_user_service_when_its_service_finds_the_rex_cli(self):
+    def test_linux_rex_watcher_is_a_systemd_user_service_that_runs_the_rex_cli_install_found(self):
         env = self._linux_env('#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$HOME/systemctl-calls"\n'
                               'case "$1 $2" in\n'
-                              '  "--user show-environment") [ -z "${FAKE_MGR_XDG:-}" ] || echo "XDG_CONFIG_HOME=$FAKE_MGR_XDG"; exit 0;;\n'
+                              '  "--user show-environment") exit 0;;\n'
+                              '  "--user show") echo "${FAKE_FRAGMENT:-$HOME/.config/systemd/user/herdr-event-rex.service}";;\n'
                               '  "--user is-enabled") cat "$HOME/rex-enabled" 2>/dev/null || echo disabled;;\n'
                               '  "--user enable") [ "$3" = herdr-event-rex.service ] && echo enabled > "$HOME/rex-enabled";;\n'
                               '  "--user disable") echo disabled > "$HOME/rex-enabled";;\n'
@@ -656,30 +657,23 @@ class Install(unittest.TestCase):
         none = self.run_install('--supervise', env={**env, 'REX': str(self.home / 'no-rex')})
         self.assertEqual(none.returncode, 0, none.stderr)
         self.assertIn('skip the Rex watcher: no Rex CLI', none.stdout)
-        rex = bin_dir / 'rex'   # on this shell's PATH only, which the service does not have
+        self.assertFalse(unit.exists())
+        rex = bin_dir / 'rex'   # on this shell's PATH: its full path goes into the unit, so the service runs it too
         rex.write_text('#!/bin/bash\nexit 0\n')
         rex.chmod(0o755)
-        shell_only = self.run_install('--supervise', env=env)
-        self.assertIn(f'skip the Rex watcher: its service would not find {rex}; set REX="{rex}" in {self.home}/.config/stampede/config', shell_only.stdout)
-        self.assertFalse(unit.exists())
-        xdg = self.home / 'xdg'   # the settings file the service reads: under the user manager's XDG_CONFIG_HOME, not the shell's
-        (xdg / 'stampede').mkdir(parents=True)
-        (xdg / 'stampede/config').write_text(f'REX="{rex}"\n')
-        self.assertIn('would enable and restart the Rex watcher',
-                      self.run_install('--dry-run', '--supervise', env={**env, 'FAKE_MGR_XDG': str(xdg)}).stdout)
-        self.assertIn('its service would not find',
-                      self.run_install('--dry-run', '--supervise', env={**env, 'XDG_CONFIG_HOME': str(xdg)}).stdout)
-        config = self.home / '.config/stampede/config'
-        config.parent.mkdir(parents=True, exist_ok=True)
-        config.write_text(f'REX="{rex}"\n')
         dry = self.run_install('--dry-run', '--supervise', env=env)
-        self.assertIn('would enable and restart the Rex watcher', dry.stdout)
+        self.assertIn(f'would enable and restart the Rex watcher (systemd user service herdr-event-rex, REX={rex})', dry.stdout)
         self.assertFalse(unit.exists())
+        elsewhere = self.run_install('--supervise', env={**env, 'FAKE_FRAGMENT': '/etc/systemd/user/herdr-event-rex.service'})
+        self.assertIn("skip the Rex watcher: the user manager loads herdr-event-rex from '/etc/systemd/user/herdr-event-rex.service'",
+                      elsewhere.stderr)
+        self.assertNotIn('--user enable herdr-event-rex.service', (self.home / 'systemctl-calls').read_text())
         result = self.run_install('--supervise', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('ok Rex watcher (systemd user service herdr-event-rex)', result.stdout)
+        self.assertIn(f'ok Rex watcher (systemd user service herdr-event-rex, REX={rex})', result.stdout)
         text = unit.read_text()
-        for line in ('stampede-unit', 'Type=exec', 'ExecStart=%h/.local/bin/herdr-event-rex', 'Restart=always', 'WantedBy=default.target'):
+        for line in ('stampede-unit', 'Type=exec', f'Environment="REX={rex}"', 'ExecStart=%h/.local/bin/herdr-event-rex',
+                     'Restart=always', 'WantedBy=default.target'):
             self.assertIn(line, text)
         calls = (self.home / 'systemctl-calls').read_text()
         self.assertIn('--user enable herdr-event-rex.service\n--user restart herdr-event-rex.service', calls)
