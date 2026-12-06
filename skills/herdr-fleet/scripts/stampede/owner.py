@@ -263,6 +263,8 @@ def outbox_post(job, kind, text, files=(), answer=None):
                 if not source.is_file():
                     raise ValueError(f'no file {source} to post')
                 shutil.copy2(source, box / n / source.name)
+            for copy in (box / n).iterdir():  # what the owner is shown: an ordinary edit after the post fails
+                copy.chmod(0o444)
             body += ['', 'Files:'] + [f'- {box / n / Path(f).name}' for f in files]
         if answer:
             body += ['', 'Answer with: ' + answer]

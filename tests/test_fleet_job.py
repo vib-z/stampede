@@ -1374,6 +1374,7 @@ class FrontDoor(unittest.TestCase):
         d = posted()
         self.quiet(owner_.wait, self.job, 5, 0)   # D reaches the front door
         for path in (plan, self.job / 'outbox' / d / 'plan.md'):   # then the plan and its outbox copy both become E
+            path.chmod(0o644)   # the copy is read-only: only an edit made on purpose changes it
             path.write_text('Size: big\n# Plan E\n')
         refused(d, f'outbox {d} changed since it reached the front door', "owner in desktop chat: 'yes to D'")
         self.assertIn(f'outbox {b}, plan', (self.job / 'approved').read_text(), 'a yes to D never stamps E')

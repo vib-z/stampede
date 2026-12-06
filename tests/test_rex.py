@@ -511,6 +511,7 @@ class Owner(JobCase):
             plan.write_text('# Plan D\nOne pane.\n')
             d = post()   # D reaches the bot
             for path in (plan, job / 'outbox' / d / 'plan.md'):   # then the plan and its outbox copy both become E
+                path.chmod(0o644)
                 path.write_text('# Plan E\nFour panes.\n')
             code, out, err = self.cli('approve', job, '--item', d, '--by', "owner in Grok Bot chat: 'yes to D'")
         self.assertEqual(code, 2)
@@ -526,7 +527,10 @@ class Owner(JobCase):
             posted = owner_.plan_digest(job)
 
             def edit(n):   # the copy is edited right after it is handed on, before its receipt is written
-                (job / 'outbox' / n / 'plan.md').write_text('# Plan B\nTwo panes.\n')
+                copy = job / 'outbox' / n / 'plan.md'
+                self.assertFalse(os.access(copy, os.W_OK), 'read-only: an ordinary edit fails')
+                copy.chmod(0o644)  # an agent that made it writable on purpose
+                copy.write_text('# Plan B\nTwo panes.\n')
             if where == 'bot':
                 real = owner_.post_event
 
