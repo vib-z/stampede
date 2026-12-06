@@ -392,8 +392,10 @@ class Job:
         """The lead ends: Core holds no live lead, or Herdr no longer has the agent."""
         if self.backend == 'native':
             return self.terminal(self.address(self.LEAD), state='finished', reason='killed', status=None)
-        if self.on_rex:  # the lead's CLI ended: its kept-open pane reports nothing
-            return self.rex_block(self.LEAD, records=[])
+        if self.on_rex:  # the lead's CLI ended and Rex closed its pane (a pane with no status is not gone)
+            state = self.rex_state()
+            del state['blocks'][self.block_of(self.LEAD)]
+            return self.rex_shape(state)
         state = json.loads((self.herdr / 'state.json').read_text())
         state['agent get ' + self.LEAD] = {'error': 'agent_not_found'}
         (self.herdr / 'state.json').write_text(json.dumps(state))

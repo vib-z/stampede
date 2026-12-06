@@ -524,9 +524,23 @@ class Owner(JobCase):
         code, out, err = self.cli('wait', job, '--timeout', '1')
         self.assertEqual(code, 0, err)
         self.assertIn('BLOCKED_ON_CARD lead-demo', out)
-        self.block(lead, records=[], screen='')
+        self.block(lead, records=[])  # no status at all is no proof of anything: its card still counts
+        code, out, err = self.cli('wait', job, '--timeout', '1')
+        self.assertIn('BLOCKED_ON_CARD lead-demo', out)
+        self.block(lead, screen='')
+        code, out, err = self.cli('wait', job, '--timeout', '1')
+        self.assertIn('TIMEOUT', out, 'a lead with no status yet is waited for, not gone')
+        self.assertNotIn('LEAD_GONE', out)
+        with rex_.panes(job) as seen:
+            seen.setdefault(lead, {'turn': 0, 'seq': 0})['ended'] = True  # the watcher heard its CLI exit
         code, out, err = self.cli('wait', job, '--timeout', '1')
         self.assertIn('LEAD_GONE lead-demo: its Rex pane is gone or its CLI ended', out)
+        (job / 'rex-events.json').unlink()
+        state = self.rex_state()
+        del state['blocks'][lead]  # its pane is gone
+        self.rex_shape(**state)
+        code, out, err = self.cli('wait', job, '--timeout', '1')
+        self.assertIn('LEAD_GONE lead-demo', out)
 
     def test_finish_relays_one_done_and_says_how_to_close_the_session(self):
         for owner in ('', 'alpha'):

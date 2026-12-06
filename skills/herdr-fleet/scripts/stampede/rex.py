@@ -280,14 +280,15 @@ def dropped(session, block, line):
 
 # the lead, for wait and tell
 def lead_alive(job):
-    """False when the lead's pane is gone, the watcher heard its CLI end (Rex keeps the last status after an exit), or
-    nothing in it reports a status; True on any other doubt."""
+    """False only when the lead's pane is gone or the watcher heard its CLI end (Rex keeps the last status after an exit);
+    True on any other doubt. A pane with no status record is not gone: it may wait at a dialog that reports none, so the
+    front door's wait goes on to its card, or keeps waiting."""
     try:
         session, block = where(job, job_.roster(job)[1])
-        path = Path(job) / 'rex-events.json'
-        if path.is_file() and json.loads(path.read_text()).get(block, {}).get('ended'):
+        if pane_record(job, block).get('ended'):
             return False
-        return bool(status(session, block).get('state'))
+        status(session, block)  # Rex answers for a pane that is there, records or not
+        return True
     except RexError as error:
         return error.code != 3
     except ValueError:
