@@ -416,7 +416,7 @@ echo disabled; exit 1
         self.assertIn('ok backend tui,rex\n', result.stdout)
         alone = self.doctor('--rex', **self.rex())
         self.assertIn('ok backend rex\n', alone.stdout)
-        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0])
+        self.assertNotIn('herdr', alone.stdout.split('ok backend')[0].replace(str(ROOT), ''), 'nothing of Herdr (the checkout path aside)')
         self.assertNotIn('rex', self.doctor().stdout.lower().replace('ok backend tui', ''), 'no Rex CLI: Rex is not checked')
 
     def test_a_rex_gap_is_a_problem_with_rex_and_a_warn_beside_a_usable_backend(self):
