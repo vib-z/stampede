@@ -312,7 +312,7 @@ class New(JobCase):
         program = self.rex_calls('new')[0][self.rex_calls('new')[0].index('--') + 1:]
         cli = program.index(str(self.bin / 'claude'))
         self.assertEqual(program[cli + 1:cli + 4], ['--resume', fork, '--fork-session'])
-        self.assertIn(f'NO_STATUS lead-demo: no status yet after {rex_.START_WAIT}s, which proves no dialog: it may still be starting, '
+        self.assertIn(f'NO_STATUS lead-demo: no status yet after {rex_.START_WAIT}s, which is no proof of a dialog: it may still be starting, '
                       'or wait at a startup dialog that reports none (Codex at its trust screen): look at the Rex session stampede-demo, '
                       'tab lead', out)
 
@@ -406,7 +406,7 @@ class Start(JobCase):
         self.rex_shape(on_start={'build-api': [], 'build-db': [{'state': 'blocked', 'kind': 'permission'}]})
         code, out, err = self.start('build-api')
         self.assertEqual(code, 0, err)
-        self.assertIn(f'NO_STATUS build-api: no status yet after {rex_.START_WAIT}s, which proves no dialog', out)
+        self.assertIn(f'NO_STATUS build-api: no status yet after {rex_.START_WAIT}s, which is no proof of a dialog', out)
         self.assertIn('look at its Rex pane (tab main), and clear a startup dialog if one shows', out)
         self.assertNotIn('BLOCKED', out)
         code, out, err = self.start('build-db')

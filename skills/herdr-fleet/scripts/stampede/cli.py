@@ -115,7 +115,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
 def no_status(state):
     """Why an agent Rex gave no ready status by START_WAIT is not said to be at a dialog."""
     return (f'no status yet after {rex_.START_WAIT}s' if not state else f'status {state} after {rex_.START_WAIT}s') + \
-        ', which proves no dialog: it may still be starting, or wait at a startup dialog that reports none (Codex at its trust screen)'
+        ', which is no proof of a dialog: it may still be starting, or wait at a startup dialog that reports none (Codex at its trust screen)'
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,

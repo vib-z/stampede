@@ -190,7 +190,7 @@ def open_pane(job, agent, tab, cwd, argv):
 
 def wait_started(session, block, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
-    timeout, the state it shows then, '' when it reported none: no status yet, which proves no dialog (Codex reports
+    timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
     none at its trust dialog, and a slow start none yet)."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
     while True:
