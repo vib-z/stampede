@@ -677,6 +677,8 @@ class Install(unittest.TestCase):
             self.assertIn(line, text)
         calls = (self.home / 'systemctl-calls').read_text()
         self.assertIn('--user enable herdr-event-rex.service\n--user restart herdr-event-rex.service', calls)
+        slash = self.run_install('--supervise', env={**env, 'XDG_CONFIG_HOME': f'{self.home}/.config/'})   # the same file, spelled with //
+        self.assertIn('ok Rex watcher', slash.stdout, slash.stderr)
         self.assertNotIn('Rex watcher', self.run_install('--no-supervise', env=env).stdout)
         unit.unlink()
         (self.home / 'rex-enabled').write_text('disabled\n')   # as before an install that enables it

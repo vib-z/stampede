@@ -48,7 +48,7 @@ Otherwise, when `flock` is installed, it starts one `herdr-event-supervise` loop
 
 ## The Rex watcher
 
-For [Rex](REX.md) jobs, `install.sh` also writes `herdr-event-rex.service` in `${XDG_CONFIG_HOME:-~/.config}/systemd/user/` (`Type=exec`, `Restart=always`, 15 s apart), enables it and restarts it, so it runs this checkout's code. The unit carries the Rex CLI the install found (`Environment="REX=<its full path>"`): `REX` from `~/.config/stampede/config` or the environment, else `rex` on `PATH`. Run `install.sh` again after you change `REX`. It does all this only when:
+For [Rex](REX.md) jobs, `install.sh` also writes `herdr-event-rex.service` in `${XDG_CONFIG_HOME:-~/.config}/systemd/user/` (`Type=exec`, `Restart=always`, 15 s apart), enables it and restarts it, so it runs this checkout's code. The unit carries the Rex CLI the install found (`Environment="REX=<its full path>"`): `REX` from the settings file (`${XDG_CONFIG_HOME:-~/.config}/stampede/config`) or the environment, else `rex` on `PATH`. Run `install.sh` again after you change `REX`. It does all this only when:
 
 - `systemctl --user` answers, and `HOME` is the login home (or `--supervise`);
 - `~/.local/bin/herdr-event-rex` links to this checkout (`--replace` takes it over);

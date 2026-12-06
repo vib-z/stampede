@@ -262,14 +262,15 @@ linux_rex_watcher() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
   login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
-  local cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
+  local esc cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
   cli=$(command -v "${REX:-rex}" 2>/dev/null) || cli=""
   case $cli in
     "") echo "skip the Rex watcher: no Rex CLI (${REX:-rex}); for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; return 0;;
     /*) ;;
     *) echo "skip the Rex watcher: REX ($cli) is not an absolute path; set it to one, then run install.sh again"; return 0;;
   esac
-  case $cli in *\"*|*\\*|*$'\n'*) echo "skip the Rex watcher: the Rex CLI path $cli has a quote, backslash or newline a unit cannot carry"; return 0;; esac
+  case $cli in *$'\n'*) echo "skip the Rex watcher: the Rex CLI path $cli has a newline a unit cannot carry"; return 0;; esac
+  esc=${cli//\\/\\\\}; esc=${esc//\"/\\\"}; esc=${esc//\%/%%}   # as Environment= reads it: \\ \" and %%
   if ! systemctl --user show-environment >/dev/null 2>&1; then
     echo "skip the Rex watcher: no systemd --user; run herdr-event-rex under your own supervisor (remote/watchdogs.md)"; return 0
   fi
@@ -285,7 +286,7 @@ Description=Stampede Rex watcher (herdr-event-rex)
 
 [Service]
 Type=exec
-Environment=\"REX=${cli//\%/%%}\"
+Environment=\"REX=$esc\"
 ExecStart=%h/.local/bin/herdr-event-rex
 Restart=always
 RestartSec=15
@@ -295,7 +296,7 @@ WantedBy=default.target" || return 0
   if [ "$DRY" = 1 ]; then echo "would enable and restart the Rex watcher (systemd user service herdr-event-rex, REX=$cli)"; return 0; fi
   systemctl --user daemon-reload || stopped "could not reload the user manager; systemctl --user status says why"
   loaded=$(systemctl --user show -p FragmentPath --value herdr-event-rex.service 2>/dev/null) || loaded=""
-  if [ "$loaded" != "$unit" ]; then
+  if [ -z "$loaded" ] || ! [ "$loaded" -ef "$unit" ]; then   # the same file, however each path is spelled
     echo "skip the Rex watcher: the user manager loads herdr-event-rex from '${loaded:-nowhere}', not $unit; set XDG_CONFIG_HOME alike in this shell and the manager, then run install.sh again" >&2
     return 0
   fi
