@@ -661,9 +661,11 @@ def look(job, block):
 
 def registered(job, block):
     """A pane just put on record in an open job: what it reported before, which the watcher heard of a pane it did not
-    know yet and so let go, is heard now as at an attach. Quiet: its lines are the watcher's own."""
+    know yet and so let go, is heard now as at an attach. Quiet: its lines are the watcher's own. False when that read
+    failed: new and start read it again once Rex answered for the pane (wait_started), or a dialog it showed before it
+    was on record, which never changes, would never be heard."""
     with contextlib.redirect_stdout(io.StringIO()):
-        look(job, block)
+        return look(job, block)
 
 
 def pane_record(job, block):

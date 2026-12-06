@@ -893,6 +893,21 @@ class Heard(JobCase):
         self.hear(block='', event='attach')
         self.assertEqual(len(queued(self.root)), 1, 'no status is no proof of a dialog: no alert')
 
+    def test_a_dialog_a_new_pane_showed_before_it_was_on_record_is_heard_though_the_first_read_failed(self):
+        self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
+        real, reads = rex_.records, []
+
+        def once_slow(session, block):
+            reads.append(block)
+            if len(reads) == 1:  # the read at registration: Rex did not answer in time
+                raise rex_.RexError('rex block call did not answer (timed out)')
+            return real(session, block)
+        with mock.patch.object(rex_, 'records', side_effect=once_slow):
+            code, out, err = self.cli('start', self.made_job, 'build-y', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-y'))
+        self.assertTrue(out.startswith('BLOCKED build-y'), out + err)
+        self.assertEqual(rex_.pane_record(self.made_job, self.agent_block(self.made_job, 'build-y')).get('state'), 'blocked')
+        self.assertEqual([(e['agent'], e['state']) for e in queued(self.root)], [('build-y', 'blocked')], 'its dialog reaches the bot')
+
     def test_a_worker_whose_program_ended_in_a_pane_rex_keeps_open_is_read_at_an_attach(self):
         self.hear(event='status', state='working')
         self.hear(event='exited', exit_code=0)
