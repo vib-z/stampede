@@ -97,4 +97,4 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 - [For an agent](USING.md): the one page an agent reads before it runs a job.
 - [Changelog](CHANGELOG.md): what each version shipped.
 - [Contributing](CONTRIBUTING.md): how to help, and how to run the tests.
-- [License](LICENSE): MIT.
+- [License](LICENSE): MIT. Made by [vib-z](https://github.com/vib-z), who also makes [faceplate](https://github.com/vib-z/faceplate) and [tremor](https://github.com/vib-z/tremor).
