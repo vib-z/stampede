@@ -46,7 +46,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stp-logo{--logo-cell-border:transparent;--logo-alert:var(--red)}
 .hero-badge{display:inline-flex;align-items:center;gap:9px;margin-bottom:26px;padding:7px 14px 7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--text-2);text-decoration:none;box-shadow:0 6px 18px -14px rgba(0,0,0,.4);transition:border-color .15s,transform .18s}
 .hero-badge:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent);transform:translateY(-1px)}
-.badge-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 22%,transparent)}
 .badge-arrow{color:var(--quiet);transition:transform .2s}
 .hero-badge:hover .badge-arrow{transform:translateX(2px)}
 .hero h1{margin:0;font-size:clamp(46px,1.2rem + 6.2vw,96px);font-weight:600;line-height:.98;letter-spacing:-.052em;text-wrap:balance}
@@ -108,9 +107,6 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .roster .what{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .roster .tag{font:12px "Geist Mono",monospace;color:var(--quiet)}
 .roster .state{justify-self:end;padding:3px 10px;border-radius:999px;background:var(--card);font-size:13px;color:var(--text-2)}
-.seg{display:flex;gap:6px;margin-top:-16px}
-.seg span{padding:5px 12px;border-radius:999px;font-size:13px;color:var(--muted);background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.seg .on{background:var(--ink);color:var(--paper)}
 
 .card-scene{background-size:cover;background-position:center bottom}
 .scene-mesa{background-image:url('scenes/planet-surface.webp')}
@@ -131,9 +127,15 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:9px;padding:10px 16px;border:1px solid var(--panel-line);border-radius:999px;background:var(--panel);font-size:15px;font-weight:500}
-.chip img{width:17px;height:17px}
-.chip-quiet{font-weight:400;color:var(--muted)}
-:root[data-theme="dark"] .mono-logo{filter:invert(1)}
+.product-name{white-space:nowrap}
+.product-mark{width:1em;height:1em;object-fit:contain;vertical-align:-.12em;margin-right:.32em;filter:grayscale(1)}
+:root[data-theme="dark"] .product-mark{filter:grayscale(1) invert(1)}
+#rex-title .product-mark{width:.55em;height:.55em;vertical-align:.03em}
+.chip .product-mark,.tile .product-mark{width:18px;height:18px}
+.product-mark[src$="/claude.svg"]{filter:brightness(0)}
+:root[data-theme="dark"] .product-mark[src$="/claude.svg"]{filter:brightness(0) invert(1)}
+.core-workers p{margin:0 0 10px;font-size:15px;color:var(--muted)}
+.note .app .product-mark{width:24px;height:24px;margin:0}
 
 .briefs{padding:6px 12px}
 .brief{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:16px 8px}
@@ -147,7 +149,7 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .phone-list{padding:10px}
 .note{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;padding:12px;border-radius:16px}
 .note+.note{margin-top:6px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
-.note .app{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:10px;font-weight:600;letter-spacing:-.02em}
+.note .app{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--card)}
 .note p{margin:0;font-size:15px;line-height:1.4;color:var(--muted)}
 .note p b{display:block;font-weight:600;color:var(--ink)}
 .note .when{font-size:12px;color:var(--quiet)}
@@ -179,8 +181,6 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .foundation-top{display:grid;grid-template-columns:1fr auto;align-items:center;gap:48px}
 .foundation-top p a{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ink) 30%,transparent);text-underline-offset:4px}
 .foundation-top p code{font-size:.9em;color:var(--ink)}
-.eyebrow{display:inline-flex;align-items:center;gap:9px;margin-bottom:26px;padding:6px 14px 6px 12px;border-radius:999px;background:var(--card);font-size:14px;font-weight:500;color:var(--text-2)}
-.eyebrow .badge-dot{background:#c4552c;box-shadow:0 0 0 3px color-mix(in srgb,#c4552c 22%,transparent)}
 .stack{position:relative;display:block;width:300px;height:300px;border-radius:50%;background:var(--card)}
 .tile{position:absolute;left:50%;display:flex;align-items:center;justify-content:center;gap:8px;width:184px;height:56px;margin-left:-92px;border:1px solid var(--panel-line);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);font-weight:600;letter-spacing:-.02em}
 .tile em{font-style:normal;font-size:11px;font-weight:500;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,#c4552c 14%,transparent);color:#a6431f}
@@ -246,7 +246,9 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .install-pill{max-width:100%;padding-left:16px;gap:8px}.install-pill code{font-size:12.5px;white-space:nowrap}
 .card{min-height:0;padding:24px;border-radius:26px}
 .card-copy{font-size:17px}
-.roster .row{grid-template-columns:auto 6.5em 1fr auto;gap:10px}
+.roster .row{grid-template-columns:auto 1fr auto;gap:3px 10px}
+.roster .what{grid-column:2;grid-row:2;white-space:normal}
+.roster .state{grid-column:3;grid-row:1 / span 2;align-self:center}
 .roster .tag{display:none}
 .brief code{display:none}
 .pillars{grid-template-columns:1fr;gap:26px;margin-top:48px}
@@ -264,8 +266,6 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .motion-enabled .reveal.in{opacity:1;transform:none}
 .dot[data-s="working"]{animation:working 1.8s cubic-bezier(.16,1,.3,1) infinite}
 @keyframes working{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--working) 35%,transparent)}100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--working) 0%,transparent)}}
-.badge-dot{animation:breathe 2.4s ease-in-out infinite}
-@keyframes breathe{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--green) 0%,transparent)}}
 :root:not([data-motion="off"]) .hero .stp-logo.is-running .c2{animation:stp-move-2 2400ms both,stp-tone-2 2400ms both,hero-wink 8s 3.4s infinite}
 @keyframes hero-wink{0%,96.5%,100%{fill-opacity:1}97.5%,99%{fill-opacity:.3}}
 }

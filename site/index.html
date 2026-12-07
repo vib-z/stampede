@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Hand one big task to a lead agent. It plans, brings in Claude Code, Codex and Cursor in panes you can watch in Herdr or Rex, and by default asks before anything is merged, sent or spent.">
+<meta name="description" content="Hand one big task to a lead agent. It plans, opens a pane for each worker in Herdr or Rex, and by default asks before anything is merged, sent or spent.">
 <title>stampede · One ask. A team that reports back.</title>
 <link rel="canonical" href="https://vib-z.github.io/stampede/">
 <meta property="og:type" content="website">
@@ -42,7 +42,7 @@
   <nav class="nav-links" aria-label="Sections">
     <a href="#demo">Demo</a>
     <a href="#team">How it works</a>
-    <a href="#rex">Rex</a>
+    <a href="#rex"><span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span></a>
     <a href="https://github.com/vib-z/stampede/blob/main/docs/GUIDE.md">Docs</a>
   </nav>
   <button class="nav-icon theme-toggle" type="button" aria-label="Switch to dark theme" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg></button>
@@ -52,9 +52,9 @@
 <main id="main">
 <section class="hero" aria-labelledby="promise">
   <div class="hero-mark"><svg class="stp-logo is-running" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 137" role="img" aria-label="stampede"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g></svg></div>
-  <a class="hero-badge" href="https://github.com/vib-z/stampede/blob/main/docs/REX.md"><span class="badge-dot" aria-hidden="true"></span>New: run a job in Rex<span class="badge-arrow" aria-hidden="true">→</span></a>
+  <a class="hero-badge" href="https://github.com/vib-z/stampede/blob/main/docs/REX.md"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Run a job in Rex<span class="badge-arrow" aria-hidden="true">→</span></a>
   <h1 id="promise"><span class="line">One ask.</span> <span class="line painted">A team that reports back.</span></h1>
-  <p class="lede">Hand stampede one big task in your own words. A lead agent plans it, brings in Claude Code, Codex and Cursor in panes you can watch, and comes back only with real questions. By default, nothing is merged, sent or spent until you say yes.</p>
+  <p class="lede">Hand stampede one big task in your own words. A lead agent plans it, opens a pane for each worker, and comes back only with real questions. By default, nothing is merged, sent or spent until you say yes.</p>
   <div class="hero-cta">
     <a class="btn-dark" href="#start">Get started<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
     <button class="install-pill" type="button" data-copy="herdr plugin install vib-z/stampede" aria-label="Copy the install command: herdr plugin install vib-z/stampede"><code>herdr plugin install vib-z/stampede</code><span class="copy-ico" aria-hidden="true"><svg class="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="i-done" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></button>
@@ -67,7 +67,7 @@
   <div class="demo-frame">
     <div class="job-demo" data-demo role="img" aria-label="A made-up job in Rex, drawn in HTML. The lead writes a plan and you approve it. Two Claude Code workers build and test while a Codex worker reviews. The lead asks before merging the reviewed commit, you say yes, and it writes its report."></div>
   </div>
-  <p class="demo-caption"><button type="button" data-demo-toggle hidden>Pause demo</button> A mock-up, not a recording: a made-up job in Rex, drawn in HTML. <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md#one-rex-job-start-to-finish">A real Rex run, command by command</a>.</p>
+  <p class="demo-caption"><button type="button" data-demo-toggle hidden>Pause demo</button> A mock-up of a job in <span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span>. <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md#one-rex-job-start-to-finish">Follow a real run, command by command</a>.</p>
 </section>
 
 <section class="team" id="team" aria-labelledby="team-title">
@@ -85,7 +85,6 @@
         <div class="row"><i class="dot" data-s="done"></i><span class="who">codex-w</span><span class="what">reviews each commit</span><span class="tag">codex</span><span class="state">done</span></div>
         <div class="row"><i class="dot" data-s="blocked"></i><span class="who">claude-t</span><span class="what">writes the tests</span><span class="tag">claude</span><span class="state">blocked</span></div>
       </div>
-      <div class="seg" aria-hidden="true"><span>idle</span><span class="on">working</span><span>done</span><span>blocked</span></div>
     </article>
 
     <article class="card span-4 card-scene scene-mesa reveal">
@@ -99,12 +98,15 @@
     </article>
 
     <article class="card span-4 reveal">
-      <p class="card-copy"><b>Runs the agents you already use.</b> Claude Code leads by default, or Codex. Workers can be Claude Code, Codex or Cursor.</p>
+      <p class="card-copy"><b>Choose your workers.</b> <span class="product-name"><img class="product-mark" src="assets/logos/claude.svg" width="16" height="16" alt="">Claude Code</span> leads by default. <span class="product-name"><img class="product-mark" src="assets/logos/codex-mark.svg" width="16" height="16" alt="">Codex</span> can also lead on <span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span>.</p>
       <div class="chips">
-        <span class="chip"><img src="assets/logos/claude.svg" alt="" width="16" height="16">Claude Code</span>
-        <span class="chip"><img src="assets/logos/codex.svg" alt="" width="16" height="16">Codex</span>
-        <span class="chip"><img src="assets/logos/cursor.svg" alt="" width="16" height="16" class="mono-logo">Cursor</span>
-        <span class="chip chip-quiet">Hermes and Kimi, from Herdr Core</span>
+        <span class="chip"><span class="product-name"><img class="product-mark" src="assets/logos/claude.svg" width="16" height="16" alt="">Claude Code</span></span>
+        <span class="chip"><span class="product-name"><img class="product-mark" src="assets/logos/codex-mark.svg" width="16" height="16" alt="">Codex</span></span>
+        <span class="chip"><span class="product-name"><img class="product-mark" src="assets/logos/cursor.svg" width="16" height="16" alt="">Cursor</span></span>
+        </div>
+      <div class="core-workers">
+        <p>Also available on <span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr Core</span></p>
+        <div class="chips"><span class="chip"><span class="product-name"><img class="product-mark" src="assets/logos/hermes.svg" width="16" height="16" alt="">Hermes</span></span><span class="chip"><span class="product-name"><img class="product-mark" src="assets/logos/kimi.svg" width="16" height="16" alt="">Kimi</span></span></div>
       </div>
     </article>
 
@@ -117,15 +119,15 @@
     </article>
 
     <article class="card span-6 reveal">
-      <p class="card-copy"><b>Ask, then walk away.</b> On a Herdr job, with Moshi or Grok Bot on your phone, the lead's questions and gates find you, and your answer goes back to the job.</p>
+      <p class="card-copy"><b>Ask, then walk away.</b> On a <span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span> job, with <span class="product-name"><img class="product-mark" src="assets/logos/moshi.svg" width="16" height="16" alt="">Moshi</span> or <span class="product-name"><img class="product-mark" src="assets/logos/grokbot.svg" width="16" height="16" alt="">Grok Bot</span> on your phone, the lead's questions and gates find you, and your answer goes back to the job.</p>
       <div class="panel phone-list">
-        <div class="note"><span class="app">Moshi</span><p><b>stampede · pricing</b> Approve the plan? Two builders and a reviewer.</p><span class="when">now</span></div>
-        <div class="note"><span class="app">Moshi</span><p><b>stampede · pricing</b> Merge feat/pricing? Reviewed 7c1e0b2.</p><span class="when">later</span></div>
+        <div class="note"><span class="app"><img class="product-mark" src="assets/logos/moshi.svg" width="16" height="16" alt="Moshi"></span><p><b>stampede · pricing</b> Approve the plan? Two builders and a reviewer.</p><span class="when">now</span></div>
+        <div class="note"><span class="app"><img class="product-mark" src="assets/logos/moshi.svg" width="16" height="16" alt="Moshi"></span><p><b>stampede · pricing</b> Merge feat/pricing? Reviewed 7c1e0b2.</p><span class="when">later</span></div>
       </div>
     </article>
 
     <article class="card span-6 reveal">
-      <p class="card-copy"><b>No babysitting.</b> By default, the job's own branch and draft pull request go through on their own. Everything on this list waits for your yes.</p>
+      <p class="card-copy"><b>What needs your approval?</b> By default, the lead can push its job branch and open a draft pull request. It asks before changing shared work.</p>
       <div class="panel gates-list">
         <div class="mode"><span><b>merge</b> into your main code</span><span class="ask">asks you</span></div>
         <div class="mode"><span><b>push</b> to main or another shared branch</span><span class="ask">asks you</span></div>
@@ -159,20 +161,19 @@
 <section class="foundation" id="rex" aria-labelledby="rex-title">
   <div class="foundation-top">
     <div>
-      <span class="eyebrow"><span class="badge-dot" aria-hidden="true"></span>The foundation</span>
-      <h2 id="rex-title"><span class="line">Herdr by default.</span> <span class="line">Rex when you ask.</span></h2>
-      <p>stampede draws no windows of its own. Each agent runs in a pane of a terminal app built for agents: <a href="https://herdr.dev">Herdr</a>, where jobs run by default, or <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md">Rex</a>, a preview, with <code>stampede new --rex</code>. You watch the same panes the agents work in.</p>
+      <h2 id="rex-title"><span class="line"><span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span> by default.</span> <span class="line"><span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span> when you ask.</span></h2>
+      <p>stampede draws no windows of its own. Each agent runs in a pane of a terminal app built for agents: <a href="https://herdr.dev"><span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span></a>, where jobs run by default, or <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md"><span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span></a>, a preview, with <code>stampede new --rex</code>. You watch the same panes the agents work in.</p>
     </div>
     <div class="stack" aria-hidden="true">
-      <span class="tile t1">Herdr</span>
-      <span class="tile t2">Herdr Core</span>
-      <span class="tile t3">Rex<em>preview</em></span>
+      <span class="tile t1"><span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span></span>
+      <span class="tile t2"><span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr Core</span></span>
+      <span class="tile t3"><span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span><em>preview</em></span>
     </div>
   </div>
   <div class="pillars">
     <div><h3>Panes you can watch.</h3><p>Every agent has its own pane. Look in, scroll back, or type to it, as you would anywhere in the terminal.</p></div>
-    <div><h3>Status from the agents.</h3><p>Hooks report when an agent is working, done or blocked, and Rex reports it too. The lead hears it without reading screens.</p></div>
-    <div><h3>Your phone, if you want it.</h3><p>Questions and gates reach Moshi or Grok Bot over Tailscale on a Herdr job. Without them, they wait in the lead's tab.</p></div>
+    <div><h3>Status from the agents.</h3><p>Hooks report when an agent is working, done or blocked, and <span class="product-name"><img class="product-mark" src="assets/logos/rex.svg" width="16" height="16" alt="">Rex</span> reports it too. The lead hears it without reading screens.</p></div>
+    <div><h3>Your phone, if you want it.</h3><p>Questions and gates reach <span class="product-name"><img class="product-mark" src="assets/logos/moshi.svg" width="16" height="16" alt="">Moshi</span> or <span class="product-name"><img class="product-mark" src="assets/logos/grokbot.svg" width="16" height="16" alt="">Grok Bot</span> over <span class="product-name"><img class="product-mark" src="assets/logos/tailscale.svg" width="16" height="16" alt="">Tailscale</span> on a <span class="product-name"><img class="product-mark" src="assets/logos/herdr.svg" width="16" height="16" alt="">Herdr</span> job. Without them, they wait in the lead's tab.</p></div>
     <div><h3>No new account.</h3><p>Agents run on your computer with their own sign-ins. stampede is scripts and skills, MIT licensed, and adds no cloud.</p></div>
   </div>
 </section>
@@ -181,7 +182,7 @@
   <div class="final-card">
     <div class="final-mark" aria-hidden="true"><svg viewBox="0 0 310 137"><use href="#lockup-mark"/></svg></div>
     <h2 id="start-title">Hand off your first job.</h2>
-    <p>Install it in Herdr, trust a project, and write what you want in a file. <code>stampede doctor</code> says what is missing; the install guide has the one-time settings.</p>
+    <p>Install the plugin, trust a project, and write what you want in a file. <code>stampede doctor</code> says what is missing; the install guide has the one-time settings.</p>
     <div class="final-code">
       <p><span class="pr">$</span> herdr plugin install vib-z/stampede</p>
       <p><span class="pr">$</span> export PATH="$HOME/.local/bin:$PATH"</p>
@@ -205,7 +206,7 @@
 
 <div class="prompt" id="install-prompt" popover aria-labelledby="prompt-title">
   <h2 id="prompt-title">Copy the install prompt</h2>
-  <p>The clipboard was refused. Select the prompt, copy it, and paste it into Claude Code, Codex or Cursor.</p>
+  <p>The clipboard was refused. Select the prompt, copy it, and paste it into <span class="product-name"><img class="product-mark" src="assets/logos/claude.svg" width="16" height="16" alt="">Claude Code</span>, <span class="product-name"><img class="product-mark" src="assets/logos/codex-mark.svg" width="16" height="16" alt="">Codex</span> or <span class="product-name"><img class="product-mark" src="assets/logos/cursor.svg" width="16" height="16" alt="">Cursor</span>.</p>
   <textarea readonly spellcheck="false" aria-label="Install prompt"></textarea>
   <div class="prompt-actions"><button class="btn prompt-close" type="button">Close</button><button class="btn btn-primary prompt-copy" type="button">Copy</button></div>
 </div>

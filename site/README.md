@@ -7,7 +7,9 @@
 3. The job demo: one stampede job in Rex, drawn in HTML (`assets/demo.js`, `assets/demo.css`). Its caption says it is a mock-up and names the real run it follows.
 4. How it works: a bento of eight cards, each a lead phrase over one piece of product UI.
 5. The foundation: Herdr by default, Rex when you ask, and four short points.
-6. The last card: three install lines, a link to the install guide, and a button that copies a prompt that installs stampede for you.
+6. The last card: five command lines, a link to the install guide, and a button that copies a prompt that installs stampede for you.
+
+Agent chips group workers by availability. Each backend tile uses its product mark, and the phone examples use the Moshi icon. The roster puts the task below the worker name on narrow screens.
 
 ## Theme
 

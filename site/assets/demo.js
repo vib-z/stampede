@@ -64,7 +64,7 @@
   const PANES = [[L, 'lead', 'claude', 'tab lead'], [W, 'claude-w', 'claude', 'builds'], [R, 'codex-w', 'codex', 'reviews'], [T, 'claude-t', 'claude', 'tests']];
 
   const html = `
-    <div class="jd-chrome"><span class="jd-lights"><i></i><i></i><i></i></span><span class="jd-title">stampede-pricing</span><span class="jd-app">Rex</span></div>
+    <div class="jd-chrome"><span class="jd-lights"><i></i><i></i><i></i></span><span class="jd-title">stampede-pricing</span><span class="jd-app"><img src="assets/logos/rex.svg" alt="" width="12" height="12"> Rex</span></div>
     <div class="jd-ask"><span class="jd-ask-pr">›</span><span class="jd-ask-text"></span><span class="jd-caret"></span><span class="jd-ask-sent">sent to stampede</span></div>
     <div class="jd-grid">
       ${PANES.map(([id, name, kind, role]) => `

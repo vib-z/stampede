@@ -156,7 +156,7 @@ For ordinary UI, use 100 ms feedback, 150 ms presses and up to 250 ms transition
 
 ## Respect every maker.
 
-Show agent marks unaltered, in their supplied colours and proportions, on a neutral chip. Use equal optical heights, usually 24 to 32 px. They identify the tools; they do not form a stampede logo or imply endorsement.
+Keep the proportions and geometry of supplied product marks. The landing page uses monochrome marks beside names, with an equal icon box in each row. Other brand assets use the supplied colours. Use 1em in running copy and 18 px in landing page chips and tiles. They identify the tools; they do not form a stampede logo or imply endorsement.
 
 The star and arrows are original stampede interface icons under the code licence. Use one 1.6 px stroke, currentColor and 16, 20 or 24 px canvases. The gold button uses our own star, with no GitHub Invertocat.
 
