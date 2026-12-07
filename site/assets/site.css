@@ -130,7 +130,6 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .product-name{white-space:nowrap}
 .product-mark{width:1em;height:1em;object-fit:contain;vertical-align:-.12em;margin-right:.32em;filter:grayscale(1)}
 :root[data-theme="dark"] .product-mark{filter:grayscale(1) invert(1)}
-#rex-title .product-mark{width:.55em;height:.55em;vertical-align:.03em}
 .chip .product-mark,.tile .product-mark{width:18px;height:18px}
 .product-mark[src$="/claude.svg"]{filter:brightness(0)}
 :root[data-theme="dark"] .product-mark[src$="/claude.svg"]{filter:brightness(0) invert(1)}
