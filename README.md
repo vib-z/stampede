@@ -1,6 +1,6 @@
 <h1 align="center">stampede</h1>
 
-<p align="center">stampede lets a team of AI agents do one big task on your computer, while you watch and decide.</p>
+<p align="center">Stop driving AI agents turn by turn. Give stampede one big task, and a team of agents does it on your computer while you watch and decide.</p>
 
 <p align="center">
   <a href="https://github.com/vib-z/stampede/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vib-z/stampede/actions/workflows/ci.yml/badge.svg"></a>
@@ -8,17 +8,16 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-black"></a>
 </p>
 
-<p align="center"><img src="assets/demo.gif" alt="Demo: a task texted to Grok Bot reaches a Mac over Tailscale, a Claude Code lead works on it in Herdr with a Codex and a Cursor worker beside it, the bot asks before merging, then reports back." width="640"></p>
+<p align="center"><img src="assets/demo.gif" alt="Demo, a drawn mock-up: one ask, add a pricing page with three plans, goes to stampede in Rex. A Claude Code lead plans it and starts three workers in panes beside it: claude-w builds, codex-w reviews, claude-t writes the tests. claude-t asks which plan is the default and the lead answers. The review passes, then a gate asks before the merge, the owner says yes, and the lead reports back." width="760"></p>
 
-<p align="center"><sub>An animated mock-up of one job, 27 Oct 2026.</sub></p>
+<p align="center"><sub>A mock-up, not a recording: a made-up job in Rex, drawn in HTML, 7 Dec 2026. <a href="docs/REX.md#one-rex-job-start-to-finish">A real Rex run</a>.</sub></p>
 
 ## What it is
 
-You give stampede one big task, written in your own words.
-One AI agent (a program that writes and runs code for you), called the lead, plans the work and does it.
-It works on your computer inside [Herdr](https://herdr.dev), an app that shows each agent in its own pane (a box in the Herdr window), so you can watch.
-The lead brings in more agents only when that helps.
-It comes back to you only with real questions, and to ask before anything risky.
+You write what you want once, in your own words, and hand it to stampede.
+One AI agent (a program that writes and runs code for you), called the lead, turns it into a plan, a written brief for each helper, a review and a report.
+It runs Claude Code, Codex and Cursor in [Herdr](https://herdr.dev), an app that shows each agent in its own pane (a box in the window), so you can watch. [Rex](docs/REX.md) works too, as a preview.
+The lead brings in more agents only when that helps, and comes back to you only with real questions. By default, nothing is merged, sent or spent until you say yes.
 
 ## What you need
 
@@ -35,24 +34,25 @@ The versions we tested: [docs/SETUP.md](docs/SETUP.md#what-you-need).
 
 ## Install
 
-Open a terminal (the app where you type commands) and run these lines one at a time:
+Open a terminal (the app where you type commands), with Herdr open, and run these lines one at a time:
 
 ```bash
-git clone https://github.com/vib-z/stampede.git ~/stampede
-~/stampede/install.sh
+herdr plugin install vib-z/stampede    # shows a preview and asks y/N
 export PATH="$HOME/.local/bin:$PATH"   # add this line to your shell profile too
 stampede --version                     # 0.2.6
 stampede doctor
 ```
 
-The first line copies stampede to your computer, and `install.sh` sets up its commands.
-The `export` line lets your terminal find them. To keep it, add it to your shell profile, a settings file your terminal reads when it opens: `~/.zshrc` on a Mac, `~/.bashrc` on Linux.
-Run `stampede doctor` while Herdr is open. Each line says `ok`, or names a problem and how to fix it. The full install, other ways to install, and updating: [docs/SETUP.md](docs/SETUP.md).
+The first line installs stampede as a Herdr plugin, an add-on that Herdr installs and manages.
+The `export` line lets your terminal find its commands. To keep it, add it to your shell profile, a settings file your terminal reads when it opens: `~/.zshrc` on a Mac, `~/.bashrc` on Linux.
+`stampede doctor` checks everything. Each line says `ok`, or names a problem and how to fix it.
+To install from a copy of the code instead: `git clone https://github.com/vib-z/stampede.git ~/stampede`, then `~/stampede/install.sh`.
+The full install, updating, and a prompt that has your agent install it for you: [docs/SETUP.md](docs/SETUP.md) and [the website](https://vib-z.github.io/stampede/#start).
 
 ## Your first job
 
 1. Once per computer, run `stampede setup` to save [your preferences](docs/SETUP.md#your-preferences). Then do the [one-time settings](docs/SETUP.md#unattended-agents), so the lead can start agents.
-2. Your project must be a folder inside `~/code` that uses git, a tool that keeps the history of your files. Once per project, run `herdr-trust ~/code/my-app` with its folder.
+2. Your project must use git, a tool that keeps the history of your files, inside `~/code` ([the default](docs/CONFIGURE.md)). Once per project, run `herdr-trust ~/code/my-app` with its folder.
 3. Write what you want in a file outside the project, such as `~/ask.md`:
 
    ```text
@@ -67,20 +67,20 @@ Run `stampede doctor` while Herdr is open. Each line says `ok`, or names a probl
    ```
 
    The last line it prints names the lead and the job's folder. To run the job in [Rex](docs/REX.md) instead, add `--rex`.
-6. A new tab named `lead` appears in Herdr, with the lead agent in it. Click it to watch. The lead writes a plan, then starts work. Each extra agent it brings in gets a pane of its own.
-7. If the lead needs you, a question appears in its tab. Pick or type your answer there. With [Moshi](remote/moshi.md), a phone app, set up, its questions reach your phone too.
+6. A new tab named `lead` appears, with the lead agent in it. Click it to watch. The lead writes a plan, then starts work. Each extra agent it brings in gets a pane of its own.
+7. If the lead needs you, a question appears in its tab. Pick or type your answer there. With [Moshi](remote/moshi.md), a phone app, set up, a Herdr job's questions reach your phone too.
 8. At the end, the lead writes a short report in its tab. Then it asks whether to close the job. By default, nothing closes until you say yes.
 
 The same job, command by command: [the guide](docs/GUIDE.md#use-one-job-start-to-finish). If something goes wrong: [docs/TROUBLESHOOT.md](docs/TROUBLESHOOT.md).
 
 ## How it keeps you safe
 
-- You give your yes before each of these: a merge (adding the work to your project's main code), a push (an upload) straight to the main branch,
-  a deploy (putting it live), publishing, sending messages, spending money, and closing tabs or panes.
+- By default, you give your yes before each of these: a merge (adding the work to your project's main code), a push (an upload) to main or another shared branch,
+  a deploy (putting it live), publishing, sending messages, spending money, and closing panes, tabs or a workspace.
 - A merge takes only the exact version of the code that a reviewer passed.
 - Agents never close anything the job did not start.
 - By default, agents do small steps without asking you each time. Their agent program's own safety checks stay on.
-- Without asking, agents may save their work on a side branch (a separate copy of your code) and open a draft pull request (a proposed change, not yet accepted).
+- Without asking, agents may push the job's own branch (a separate copy of your code) and open a draft pull request (a proposed change, not yet accepted).
 
 Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 

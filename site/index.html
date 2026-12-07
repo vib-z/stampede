@@ -6,20 +6,20 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
-<meta name="description" content="One ask. A team that reports back. A lead agent runs Claude Code, Codex and Cursor in Herdr and reports back. You make the call.">
+<meta name="description" content="Hand one big task to a lead agent. It plans, brings in Claude Code, Codex and Cursor in panes you can watch in Herdr or Rex, and by default asks before anything is merged, sent or spent.">
 <title>stampede · One ask. A team that reports back.</title>
 <link rel="canonical" href="https://vib-z.github.io/stampede/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vib-z.github.io/stampede/">
 <meta property="og:title" content="stampede · One ask. A team that reports back.">
-<meta property="og:description" content="One ask brings a lead and a team of coding agents. The team does the work and reports back. You make the call.">
+<meta property="og:description" content="Hand one big task to a lead agent. It runs a team of coding agents in panes you can watch, and by default asks before anything is merged, sent or spent.">
 <meta property="og:image" content="https://vib-z.github.io/stampede/brand/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="stampede. One ask. A team that reports back.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="stampede · One ask. A team that reports back.">
-<meta name="twitter:description" content="One ask brings a lead and a team of coding agents. The team does the work and reports back. You make the call.">
+<meta name="twitter:description" content="Hand one big task to a lead agent. It runs a team of coding agents in panes you can watch, and by default asks before anything is merged, sent or spent.">
 <meta name="twitter:image" content="https://vib-z.github.io/stampede/brand/og-image.png">
 <meta name="twitter:image:alt" content="stampede. One ask. A team that reports back.">
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
@@ -28,59 +28,185 @@
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script src="assets/site.js"></script>
 <link rel="stylesheet" href="assets/hero-mark/hero-mark.css">
-<link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/demo.css">
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion-enabled');</script>
-<script src="assets/motion.js" defer></script>
+<script src="assets/demo.js" defer></script>
 </head>
 <body>
-<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="lockup" viewBox="0 0 1066.9 139.6"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g><path class="ink" d="M396.2 115Q386.3 115 378.9 111.8Q371.5 108.7 367.4 103.2Q363.2 97.7 363.2 90.3H384.6Q384.6 94.4 387.6 96.4Q390.7 98.4 396.2 98.4H402.5Q408.5 98.4 411.8 96.4Q415 94.4 415 90.6Q415 87 412.4 85.3Q409.8 83.6 404.4 83L386.2 80.9Q375.6 79.6 369.9 73Q364.3 66.4 364.3 56.5Q364.3 32.3 395.3 32.3H402.1Q416.8 32.3 425.5 38.7Q434.2 45.1 434.2 55.8H412.8Q412.8 52.3 410 50.4Q407.2 48.5 402.1 48.5H395.3Q390.2 48.5 387.6 50.4Q385 52.3 385 55.6Q385 59 387.5 60.1Q390.1 61.3 394.7 61.9L412.1 64.1Q423.9 65.5 429.8 72.3Q435.8 79.1 435.8 90.3Q435.8 102 427.3 108.5Q418.9 115 402.5 115ZM492.2 113.5Q480 113.5 473.1 106.5Q466.1 99.6 466.1 87.4V53.3H444.7V33.8H466.1V11.3H487.9V33.8H519V53.3H487.9V86.7Q487.9 89.9 489.5 91.9Q491.2 93.9 494.4 93.9H518.3V113.5ZM558.7 115Q546.8 115 539.9 108.1Q532.9 101.2 532.9 90Q532.9 78 541.5 71Q550 64.1 565.5 64.1H581.2V59Q581.2 54.5 578.1 51.9Q574.9 49.4 569.1 49.4Q563.6 49.4 560.4 51.6Q557.1 53.8 556.8 58H536.2Q536.7 46.2 545.5 39.3Q554.4 32.3 569.4 32.3Q585.2 32.3 594.1 39.6Q602.9 46.8 602.9 59.9V113.5H581.9V99.7Q580.5 106.8 574.3 110.9Q568.1 115 558.7 115ZM566.4 97.5Q573.2 97.5 577.2 94.1Q581.2 90.7 581.2 85.2V77.1H566Q560.2 77.1 557 79.9Q553.9 82.8 553.9 87.3Q553.9 91.8 557.2 94.7Q560.4 97.5 566.4 97.5ZM615.8 113.5V33.8H633.6V46.1H633.9Q634.3 40 637.9 36.1Q641.6 32.3 647.2 32.3Q652.4 32.3 656.3 36Q660.1 39.7 661.3 45.6Q661.7 39.6 665.5 35.9Q669.3 32.3 674.9 32.3Q682 32.3 686.9 38Q691.7 43.6 691.7 52.6V113.5H673V55.1Q673 48.1 667.5 48.1Q662.3 48.1 662.3 55.1V113.5H645.2V55.1Q645.2 48.1 640 48.1Q634.5 48.1 634.5 55.1V113.5ZM704.6 139.6V33.8H725.6V48.2Q728.2 40.7 733.9 36.5Q739.5 32.3 747.5 32.3Q755.2 32.3 761 36.3Q766.8 40.3 770 47.2Q773.3 54.2 773.3 63.5V83.8Q773.3 92.9 770 99.9Q766.8 107 761 111Q755.2 115 747.5 115Q739.7 115 734 110.8Q728.4 106.7 725.7 99.3L726.3 117.8V139.6ZM739.1 96.1Q745 96.1 748.3 92.7Q751.5 89.3 751.5 83V64.2Q751.5 57.8 748.3 54.5Q745 51.2 739.1 51.2Q732.8 51.2 729.6 54.7Q726.3 58.3 726.3 64.9V82.3Q726.3 89 729.6 92.5Q732.8 96.1 739.1 96.1ZM823.4 115Q812.8 115 804.9 111Q797 107 792.7 99.8Q788.5 92.6 788.5 83V64.2Q788.5 54.6 792.7 47.5Q797 40.3 804.9 36.3Q812.8 32.3 823.4 32.3Q834 32.3 841.7 36.3Q849.5 40.3 853.8 47.5Q858 54.6 858 64.2V79H809.2V83Q809.2 90.6 812.7 94.1Q816.3 97.5 823.4 97.5Q828 97.5 831.5 96.1Q835 94.7 835.6 91.8H856.9Q854.6 102.2 845.4 108.6Q836.3 115 823.4 115ZM809.2 64.2V66.1L837.3 65.8V63.9Q837.3 56.5 833.9 52.5Q830.5 48.4 823.4 48.4Q816.3 48.4 812.7 52.6Q809.2 56.8 809.2 64.2ZM899 115Q887.6 115 880.4 106.5Q873.2 98 873.2 83.8V63.5Q873.2 49.3 880.4 40.8Q887.6 32.3 899 32.3Q907 32.3 912.6 36.3Q918.1 40.3 920.8 47.7L920.2 29.4V7.7H941.9V113.5H920.9V99.1Q918.3 106.7 912.6 110.8Q907 115 899 115ZM907.4 96.1Q913.7 96.1 916.9 92.5Q920.2 89 920.2 82.3V64.9Q920.2 58.3 916.9 54.7Q913.7 51.2 907.4 51.2Q901.5 51.2 898.2 54.5Q895 57.8 895 64.2V83Q895 89.3 898.2 92.7Q901.5 96.1 907.4 96.1ZM992.9 115Q982.3 115 974.4 111Q966.5 107 962.2 99.8Q958 92.6 958 83V64.2Q958 54.6 962.2 47.5Q966.5 40.3 974.4 36.3Q982.3 32.3 992.9 32.3Q1003.5 32.3 1011.2 36.3Q1019 40.3 1023.3 47.5Q1027.5 54.6 1027.5 64.2V79H978.7V83Q978.7 90.6 982.2 94.1Q985.8 97.5 992.9 97.5Q997.5 97.5 1001 96.1Q1004.5 94.7 1005.1 91.8H1026.4Q1024.1 102.2 1014.9 108.6Q1005.8 115 992.9 115ZM978.7 64.2V66.1L1006.8 65.8V63.9Q1006.8 56.5 1003.4 52.5Q1000 48.4 992.9 48.4Q985.8 48.4 982.2 52.6Q978.7 56.8 978.7 64.2Z"/><path class="dot" d="M1052.2 115Q1045.7 115 1041.7 110.9Q1037.6 106.8 1037.6 100.3Q1037.6 93.8 1041.7 89.7Q1045.7 85.7 1052.2 85.7Q1058.8 85.7 1062.8 89.7Q1066.9 93.8 1066.9 100.3Q1066.9 106.8 1062.8 110.9Q1058.8 115 1052.2 115Z"/></symbol></svg>
-<header class="site-header">
-  <div class="wrap">
-    <a class="lockup" href="./" aria-label="stampede home"><svg class="stp-logo" width="168" height="22" viewBox="0 0 1066.9 139.6" aria-hidden="true"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g><path class="ink" d="M396.2 115Q386.3 115 378.9 111.8Q371.5 108.7 367.4 103.2Q363.2 97.7 363.2 90.3H384.6Q384.6 94.4 387.6 96.4Q390.7 98.4 396.2 98.4H402.5Q408.5 98.4 411.8 96.4Q415 94.4 415 90.6Q415 87 412.4 85.3Q409.8 83.6 404.4 83L386.2 80.9Q375.6 79.6 369.9 73Q364.3 66.4 364.3 56.5Q364.3 32.3 395.3 32.3H402.1Q416.8 32.3 425.5 38.7Q434.2 45.1 434.2 55.8H412.8Q412.8 52.3 410 50.4Q407.2 48.5 402.1 48.5H395.3Q390.2 48.5 387.6 50.4Q385 52.3 385 55.6Q385 59 387.5 60.1Q390.1 61.3 394.7 61.9L412.1 64.1Q423.9 65.5 429.8 72.3Q435.8 79.1 435.8 90.3Q435.8 102 427.3 108.5Q418.9 115 402.5 115ZM492.2 113.5Q480 113.5 473.1 106.5Q466.1 99.6 466.1 87.4V53.3H444.7V33.8H466.1V11.3H487.9V33.8H519V53.3H487.9V86.7Q487.9 89.9 489.5 91.9Q491.2 93.9 494.4 93.9H518.3V113.5ZM558.7 115Q546.8 115 539.9 108.1Q532.9 101.2 532.9 90Q532.9 78 541.5 71Q550 64.1 565.5 64.1H581.2V59Q581.2 54.5 578.1 51.9Q574.9 49.4 569.1 49.4Q563.6 49.4 560.4 51.6Q557.1 53.8 556.8 58H536.2Q536.7 46.2 545.5 39.3Q554.4 32.3 569.4 32.3Q585.2 32.3 594.1 39.6Q602.9 46.8 602.9 59.9V113.5H581.9V99.7Q580.5 106.8 574.3 110.9Q568.1 115 558.7 115ZM566.4 97.5Q573.2 97.5 577.2 94.1Q581.2 90.7 581.2 85.2V77.1H566Q560.2 77.1 557 79.9Q553.9 82.8 553.9 87.3Q553.9 91.8 557.2 94.7Q560.4 97.5 566.4 97.5ZM615.8 113.5V33.8H633.6V46.1H633.9Q634.3 40 637.9 36.1Q641.6 32.3 647.2 32.3Q652.4 32.3 656.3 36Q660.1 39.7 661.3 45.6Q661.7 39.6 665.5 35.9Q669.3 32.3 674.9 32.3Q682 32.3 686.9 38Q691.7 43.6 691.7 52.6V113.5H673V55.1Q673 48.1 667.5 48.1Q662.3 48.1 662.3 55.1V113.5H645.2V55.1Q645.2 48.1 640 48.1Q634.5 48.1 634.5 55.1V113.5ZM704.6 139.6V33.8H725.6V48.2Q728.2 40.7 733.9 36.5Q739.5 32.3 747.5 32.3Q755.2 32.3 761 36.3Q766.8 40.3 770 47.2Q773.3 54.2 773.3 63.5V83.8Q773.3 92.9 770 99.9Q766.8 107 761 111Q755.2 115 747.5 115Q739.7 115 734 110.8Q728.4 106.7 725.7 99.3L726.3 117.8V139.6ZM739.1 96.1Q745 96.1 748.3 92.7Q751.5 89.3 751.5 83V64.2Q751.5 57.8 748.3 54.5Q745 51.2 739.1 51.2Q732.8 51.2 729.6 54.7Q726.3 58.3 726.3 64.9V82.3Q726.3 89 729.6 92.5Q732.8 96.1 739.1 96.1ZM823.4 115Q812.8 115 804.9 111Q797 107 792.7 99.8Q788.5 92.6 788.5 83V64.2Q788.5 54.6 792.7 47.5Q797 40.3 804.9 36.3Q812.8 32.3 823.4 32.3Q834 32.3 841.7 36.3Q849.5 40.3 853.8 47.5Q858 54.6 858 64.2V79H809.2V83Q809.2 90.6 812.7 94.1Q816.3 97.5 823.4 97.5Q828 97.5 831.5 96.1Q835 94.7 835.6 91.8H856.9Q854.6 102.2 845.4 108.6Q836.3 115 823.4 115ZM809.2 64.2V66.1L837.3 65.8V63.9Q837.3 56.5 833.9 52.5Q830.5 48.4 823.4 48.4Q816.3 48.4 812.7 52.6Q809.2 56.8 809.2 64.2ZM899 115Q887.6 115 880.4 106.5Q873.2 98 873.2 83.8V63.5Q873.2 49.3 880.4 40.8Q887.6 32.3 899 32.3Q907 32.3 912.6 36.3Q918.1 40.3 920.8 47.7L920.2 29.4V7.7H941.9V113.5H920.9V99.1Q918.3 106.7 912.6 110.8Q907 115 899 115ZM907.4 96.1Q913.7 96.1 916.9 92.5Q920.2 89 920.2 82.3V64.9Q920.2 58.3 916.9 54.7Q913.7 51.2 907.4 51.2Q901.5 51.2 898.2 54.5Q895 57.8 895 64.2V83Q895 89.3 898.2 92.7Q901.5 96.1 907.4 96.1ZM992.9 115Q982.3 115 974.4 111Q966.5 107 962.2 99.8Q958 92.6 958 83V64.2Q958 54.6 962.2 47.5Q966.5 40.3 974.4 36.3Q982.3 32.3 992.9 32.3Q1003.5 32.3 1011.2 36.3Q1019 40.3 1023.3 47.5Q1027.5 54.6 1027.5 64.2V79H978.7V83Q978.7 90.6 982.2 94.1Q985.8 97.5 992.9 97.5Q997.5 97.5 1001 96.1Q1004.5 94.7 1005.1 91.8H1026.4Q1024.1 102.2 1014.9 108.6Q1005.8 115 992.9 115ZM978.7 64.2V66.1L1006.8 65.8V63.9Q1006.8 56.5 1003.4 52.5Q1000 48.4 992.9 48.4Q985.8 48.4 982.2 52.6Q978.7 56.8 978.7 64.2Z"/><path class="dot" d="M1052.2 115Q1045.7 115 1041.7 110.9Q1037.6 106.8 1037.6 100.3Q1037.6 93.8 1041.7 89.7Q1045.7 85.7 1052.2 85.7Q1058.8 85.7 1062.8 89.7Q1066.9 93.8 1066.9 100.3Q1066.9 106.8 1062.8 110.9Q1058.8 115 1052.2 115Z"/></svg></a>
-    <div class="header-actions">
-      <a class="icon-btn" href="https://github.com/vib-z/stampede" aria-label="stampede on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.23c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.73.8 1.18 1.82 1.18 3.08 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.15v3.19c0 .31.21.68.79.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg></a>
-      <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg></button>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="lockup" viewBox="0 0 1066.9 139.6"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g><path class="ink" d="M396.2 115Q386.3 115 378.9 111.8Q371.5 108.7 367.4 103.2Q363.2 97.7 363.2 90.3H384.6Q384.6 94.4 387.6 96.4Q390.7 98.4 396.2 98.4H402.5Q408.5 98.4 411.8 96.4Q415 94.4 415 90.6Q415 87 412.4 85.3Q409.8 83.6 404.4 83L386.2 80.9Q375.6 79.6 369.9 73Q364.3 66.4 364.3 56.5Q364.3 32.3 395.3 32.3H402.1Q416.8 32.3 425.5 38.7Q434.2 45.1 434.2 55.8H412.8Q412.8 52.3 410 50.4Q407.2 48.5 402.1 48.5H395.3Q390.2 48.5 387.6 50.4Q385 52.3 385 55.6Q385 59 387.5 60.1Q390.1 61.3 394.7 61.9L412.1 64.1Q423.9 65.5 429.8 72.3Q435.8 79.1 435.8 90.3Q435.8 102 427.3 108.5Q418.9 115 402.5 115ZM492.2 113.5Q480 113.5 473.1 106.5Q466.1 99.6 466.1 87.4V53.3H444.7V33.8H466.1V11.3H487.9V33.8H519V53.3H487.9V86.7Q487.9 89.9 489.5 91.9Q491.2 93.9 494.4 93.9H518.3V113.5ZM558.7 115Q546.8 115 539.9 108.1Q532.9 101.2 532.9 90Q532.9 78 541.5 71Q550 64.1 565.5 64.1H581.2V59Q581.2 54.5 578.1 51.9Q574.9 49.4 569.1 49.4Q563.6 49.4 560.4 51.6Q557.1 53.8 556.8 58H536.2Q536.7 46.2 545.5 39.3Q554.4 32.3 569.4 32.3Q585.2 32.3 594.1 39.6Q602.9 46.8 602.9 59.9V113.5H581.9V99.7Q580.5 106.8 574.3 110.9Q568.1 115 558.7 115ZM566.4 97.5Q573.2 97.5 577.2 94.1Q581.2 90.7 581.2 85.2V77.1H566Q560.2 77.1 557 79.9Q553.9 82.8 553.9 87.3Q553.9 91.8 557.2 94.7Q560.4 97.5 566.4 97.5ZM615.8 113.5V33.8H633.6V46.1H633.9Q634.3 40 637.9 36.1Q641.6 32.3 647.2 32.3Q652.4 32.3 656.3 36Q660.1 39.7 661.3 45.6Q661.7 39.6 665.5 35.9Q669.3 32.3 674.9 32.3Q682 32.3 686.9 38Q691.7 43.6 691.7 52.6V113.5H673V55.1Q673 48.1 667.5 48.1Q662.3 48.1 662.3 55.1V113.5H645.2V55.1Q645.2 48.1 640 48.1Q634.5 48.1 634.5 55.1V113.5ZM704.6 139.6V33.8H725.6V48.2Q728.2 40.7 733.9 36.5Q739.5 32.3 747.5 32.3Q755.2 32.3 761 36.3Q766.8 40.3 770 47.2Q773.3 54.2 773.3 63.5V83.8Q773.3 92.9 770 99.9Q766.8 107 761 111Q755.2 115 747.5 115Q739.7 115 734 110.8Q728.4 106.7 725.7 99.3L726.3 117.8V139.6ZM739.1 96.1Q745 96.1 748.3 92.7Q751.5 89.3 751.5 83V64.2Q751.5 57.8 748.3 54.5Q745 51.2 739.1 51.2Q732.8 51.2 729.6 54.7Q726.3 58.3 726.3 64.9V82.3Q726.3 89 729.6 92.5Q732.8 96.1 739.1 96.1ZM823.4 115Q812.8 115 804.9 111Q797 107 792.7 99.8Q788.5 92.6 788.5 83V64.2Q788.5 54.6 792.7 47.5Q797 40.3 804.9 36.3Q812.8 32.3 823.4 32.3Q834 32.3 841.7 36.3Q849.5 40.3 853.8 47.5Q858 54.6 858 64.2V79H809.2V83Q809.2 90.6 812.7 94.1Q816.3 97.5 823.4 97.5Q828 97.5 831.5 96.1Q835 94.7 835.6 91.8H856.9Q854.6 102.2 845.4 108.6Q836.3 115 823.4 115ZM809.2 64.2V66.1L837.3 65.8V63.9Q837.3 56.5 833.9 52.5Q830.5 48.4 823.4 48.4Q816.3 48.4 812.7 52.6Q809.2 56.8 809.2 64.2ZM899 115Q887.6 115 880.4 106.5Q873.2 98 873.2 83.8V63.5Q873.2 49.3 880.4 40.8Q887.6 32.3 899 32.3Q907 32.3 912.6 36.3Q918.1 40.3 920.8 47.7L920.2 29.4V7.7H941.9V113.5H920.9V99.1Q918.3 106.7 912.6 110.8Q907 115 899 115ZM907.4 96.1Q913.7 96.1 916.9 92.5Q920.2 89 920.2 82.3V64.9Q920.2 58.3 916.9 54.7Q913.7 51.2 907.4 51.2Q901.5 51.2 898.2 54.5Q895 57.8 895 64.2V83Q895 89.3 898.2 92.7Q901.5 96.1 907.4 96.1ZM992.9 115Q982.3 115 974.4 111Q966.5 107 962.2 99.8Q958 92.6 958 83V64.2Q958 54.6 962.2 47.5Q966.5 40.3 974.4 36.3Q982.3 32.3 992.9 32.3Q1003.5 32.3 1011.2 36.3Q1019 40.3 1023.3 47.5Q1027.5 54.6 1027.5 64.2V79H978.7V83Q978.7 90.6 982.2 94.1Q985.8 97.5 992.9 97.5Q997.5 97.5 1001 96.1Q1004.5 94.7 1005.1 91.8H1026.4Q1024.1 102.2 1014.9 108.6Q1005.8 115 992.9 115ZM978.7 64.2V66.1L1006.8 65.8V63.9Q1006.8 56.5 1003.4 52.5Q1000 48.4 992.9 48.4Q985.8 48.4 982.2 52.6Q978.7 56.8 978.7 64.2Z"/><path class="dot" d="M1052.2 115Q1045.7 115 1041.7 110.9Q1037.6 106.8 1037.6 100.3Q1037.6 93.8 1041.7 89.7Q1045.7 85.7 1052.2 85.7Q1058.8 85.7 1062.8 89.7Q1066.9 93.8 1066.9 100.3Q1066.9 106.8 1062.8 110.9Q1058.8 115 1052.2 115Z"/></symbol><symbol id="lockup-mark" viewBox="0 0 310 137"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" data-nav>
+  <a class="nav-brand" href="./" aria-label="stampede home"><svg width="120" height="16" viewBox="0 0 1066.9 139.6" fill="currentColor" aria-hidden="true"><use href="#lockup"/></svg></a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#demo">Demo</a>
+    <a href="#team">How it works</a>
+    <a href="#rex">Rex</a>
+    <a href="https://github.com/vib-z/stampede/blob/main/docs/GUIDE.md">Docs</a>
+  </nav>
+  <button class="nav-icon theme-toggle" type="button" aria-label="Switch to dark theme" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg></button>
+  <a class="nav-gh" href="https://github.com/vib-z/stampede" aria-label="stampede on GitHub"><svg class="gh" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.23c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.75 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.73.8 1.18 1.82 1.18 3.08 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.15v3.19c0 .31.21.68.79.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span class="gh-label">GitHub</span><span class="stars" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5-4.8-4.5 6.5-.8Z"/></svg><span class="star-count"></span></span></a>
+</header>
+
+<main id="main">
+<section class="hero" aria-labelledby="promise">
+  <div class="hero-mark"><svg class="stp-logo is-running" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 137" role="img" aria-label="stampede"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g></svg></div>
+  <a class="hero-badge" href="https://github.com/vib-z/stampede/blob/main/docs/REX.md"><span class="badge-dot" aria-hidden="true"></span>New: run a job in Rex<span class="badge-arrow" aria-hidden="true">→</span></a>
+  <h1 id="promise"><span class="line">One ask.</span> <span class="line painted">A team that reports back.</span></h1>
+  <p class="lede">Hand stampede one big task in your own words. A lead agent plans it, brings in Claude Code, Codex and Cursor in panes you can watch, and comes back only with real questions. By default, nothing is merged, sent or spent until you say yes.</p>
+  <div class="hero-cta">
+    <a class="btn-dark" href="#start">Get started<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+    <button class="install-pill" type="button" data-copy="herdr plugin install vib-z/stampede" aria-label="Copy the install command: herdr plugin install vib-z/stampede"><code>herdr plugin install vib-z/stampede</code><span class="copy-ico" aria-hidden="true"><svg class="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="i-done" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></button>
+  </div>
+  <p class="copy-status" role="status" aria-live="polite"></p>
+</section>
+
+<section class="demo" id="demo" aria-labelledby="demo-title">
+  <h2 class="sr-only" id="demo-title">See one job</h2>
+  <div class="demo-frame">
+    <div class="job-demo" data-demo role="img" aria-label="A made-up job in Rex, drawn in HTML. The lead writes a plan and you approve it. Two Claude Code workers build and test while a Codex worker reviews. The lead asks before merging the reviewed commit, you say yes, and it writes its report."></div>
+  </div>
+  <p class="demo-caption">A mock-up, not a recording: a made-up job in Rex, drawn in HTML. <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md#one-rex-job-start-to-finish">A real Rex run, command by command</a>.</p>
+</section>
+
+<section class="team" id="team" aria-labelledby="team-title">
+  <div class="section-head">
+    <h2 id="team-title"><span class="line">A team of agents.</span> <span class="line">One ask.</span></h2>
+    <p>You stop driving each agent turn by turn. You write what you want once; a lead agent turns it into a plan, a brief for each worker, a review and a report.</p>
+  </div>
+
+  <div class="bento">
+    <article class="card span-8 reveal">
+      <p class="card-copy"><b>The lead plans, then brings in a team.</b> It starts a worker only when that helps, gives each one a written brief, and keeps them in panes of their own.</p>
+      <div class="panel roster">
+        <div class="row"><i class="dot" data-s="working"></i><span class="who">lead</span><span class="what">plans and checks</span><span class="tag">claude</span><span class="state">working</span></div>
+        <div class="row"><i class="dot" data-s="working"></i><span class="who">claude-w</span><span class="what">builds the page</span><span class="tag">claude</span><span class="state">working</span></div>
+        <div class="row"><i class="dot" data-s="done"></i><span class="who">codex-w</span><span class="what">reviews each commit</span><span class="tag">codex</span><span class="state">done</span></div>
+        <div class="row"><i class="dot" data-s="blocked"></i><span class="who">claude-t</span><span class="what">writes the tests</span><span class="tag">claude</span><span class="state">blocked</span></div>
+      </div>
+      <div class="seg" aria-hidden="true"><span>idle</span><span class="on">working</span><span>done</span><span>blocked</span></div>
+    </article>
+
+    <article class="card span-4 card-scene scene-mesa reveal">
+      <p class="card-copy on-scene"><b>You make the call.</b> By default, before a merge, a deploy, a message or a spend, it stops and asks you.</p>
+      <div class="panel gate">
+        <div class="gate-top"><span class="gate-id">GATE 45d3e2</span><span class="dot" data-s="waiting"></span></div>
+        <p class="gate-q">Merge <code>feat/pricing</code> into main?</p>
+        <p class="gate-sub">the reviewed commit <code>7c1e0b2</code> · tests pass</p>
+        <div class="gate-act"><span class="chip-yes">yes</span><span class="chip-no">not yet</span></div>
+      </div>
+    </article>
+
+    <article class="card span-4 reveal">
+      <p class="card-copy"><b>Runs the agents you already use.</b> Claude Code leads by default, or Codex. Workers can be Claude Code, Codex or Cursor.</p>
+      <div class="chips">
+        <span class="chip"><img src="assets/logos/claude.svg" alt="" width="16" height="16">Claude Code</span>
+        <span class="chip"><img src="assets/logos/codex.svg" alt="" width="16" height="16">Codex</span>
+        <span class="chip"><img src="assets/logos/cursor.svg" alt="" width="16" height="16" class="mono-logo">Cursor</span>
+        <span class="chip chip-quiet">Hermes and Kimi, from Herdr Core</span>
+      </div>
+    </article>
+
+    <article class="card span-8 reveal">
+      <p class="card-copy"><b>Specialists with a brief, not one agent that knows everything.</b> Each worker reads only its own brief: the goal, the files, the checks and when to stop.</p>
+      <div class="panel briefs">
+        <div class="brief"><i class="dot" data-s="working"></i><div><p><b>claude-w</b> builds</p><span class="tags"><em>next.js</em><em>pricing</em><em>a11y</em></span></div><code>briefs/claude-w.md</code></div>
+        <div class="brief"><i class="dot" data-s="done"></i><div><p><b>codex-w</b> reviews</p><span class="tags"><em>review</em><em>security</em></span></div><code>briefs/codex-w.md</code></div>
+      </div>
+    </article>
+
+    <article class="card span-6 reveal">
+      <p class="card-copy"><b>Ask, then walk away.</b> On a Herdr job, with Moshi or Grok Bot on your phone, the lead's questions and gates find you, and your answer goes back to the job.</p>
+      <div class="panel phone-list">
+        <div class="note"><span class="app">Moshi</span><p><b>stampede · pricing</b> Approve the plan? Two builders and a reviewer.</p><span class="when">now</span></div>
+        <div class="note"><span class="app">Moshi</span><p><b>stampede · pricing</b> Merge feat/pricing? Reviewed 7c1e0b2.</p><span class="when">later</span></div>
+      </div>
+    </article>
+
+    <article class="card span-6 reveal">
+      <p class="card-copy"><b>No babysitting.</b> By default, the job's own branch and draft pull request go through on their own. Everything on this list waits for your yes.</p>
+      <div class="panel gates-list">
+        <div class="mode"><span><b>merge</b> into your main code</span><span class="ask">asks you</span></div>
+        <div class="mode"><span><b>push</b> to main or another shared branch</span><span class="ask">asks you</span></div>
+        <div class="mode"><span><b>deploy</b>, publish, send, spend or resubmit a sitemap</span><span class="ask">asks you</span></div>
+        <div class="mode"><span><b>close</b> panes, tabs, a workspace or a Core job</span><span class="ask">asks you</span></div>
+        <div class="mode go-through"><span><b>the job's own branch</b>, a draft pull request</span><span class="ask">goes through</span></div>
+      </div>
+    </article>
+
+    <article class="card span-7 card-scene scene-aurora card-dark reveal">
+      <p class="card-copy on-scene"><b>Every job keeps a folder.</b> The ask, the plan, each brief, each report and every yes you gave, outside your repo, so nothing in it lands in git.</p>
+      <div class="panel term" aria-label="A job folder listing">
+        <p><span class="pr">$</span> ls ~/code/herdr-jobs/jobs/2026-12-07-local-pricing</p>
+        <p class="ls"><span>ask.md</span><span>plan.md</span><span class="d">briefs/</span><span class="d">questions/</span><span class="d">gates/</span><span>gates.log</span><span>finished</span><span>rex.json</span></p>
+        <p><span class="pr">$</span> cat finished</p>
+        <p class="out">Pricing page merged at 7c1e0b2, reviewed and tested. Report in the lead's tab.</p>
+      </div>
+    </article>
+
+    <article class="card span-5 reveal">
+      <p class="card-copy"><b>Merges only what was reviewed.</b> A merge takes the exact commit a reviewer passed. A commit added after the review is refused until it is reviewed too.</p>
+      <div class="panel shas">
+        <div class="sha ok"><span>reviewed</span><code>7c1e0b2</code><span class="mark">✓</span></div>
+        <div class="sha ok"><span>merging</span><code>7c1e0b2</code><span class="mark">✓</span></div>
+        <div class="sha bad"><span>new commit</span><code>9e04d7a</code><span class="mark">refused</span></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="foundation" id="rex" aria-labelledby="rex-title">
+  <div class="foundation-top">
+    <div>
+      <span class="eyebrow"><span class="badge-dot" aria-hidden="true"></span>The foundation</span>
+      <h2 id="rex-title"><span class="line">Herdr by default.</span> <span class="line">Rex when you ask.</span></h2>
+      <p>stampede draws no windows of its own. Each agent runs in a pane of a terminal app built for agents: <a href="https://herdr.dev">Herdr</a>, where jobs run by default, or <a href="https://github.com/vib-z/stampede/blob/main/docs/REX.md">Rex</a>, a preview, with <code>stampede new --rex</code>. You watch the same panes the agents work in.</p>
+    </div>
+    <div class="stack" aria-hidden="true">
+      <span class="tile t1">Herdr</span>
+      <span class="tile t2">Herdr Core</span>
+      <span class="tile t3">Rex<em>preview</em></span>
     </div>
   </div>
-</header>
-<main>
-<section class="hero" aria-labelledby="promise">
-  <div class="stp-hero-mark"><svg class="stp-logo is-running" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 137" role="img" aria-label="stampede"><g class="ink"><path class="cell c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="cell c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="cell c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/><path d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g></svg></div>
-  <h1 id="promise"><span class="line">One ask.</span> <span class="line">A team that reports back.</span></h1>
-  <p>A lead agent runs Claude Code, Codex and Cursor in Herdr and reports back. You make the call.</p>
-  <div class="hero-cta"><a class="go" href="https://github.com/vib-z/stampede#install"><span class="go-shine" aria-hidden="true"></span><span class="go-ring" aria-hidden="true"></span><span class="go-label"><span class="go-text">Get started</span><span class="go-done" aria-hidden="true">Copied<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span></span></a><p class="go-status" role="status" aria-live="polite"></p></div>
+  <div class="pillars">
+    <div><h3>Panes you can watch.</h3><p>Every agent has its own pane. Look in, scroll back, or type to it, as you would anywhere in the terminal.</p></div>
+    <div><h3>Status from the agents.</h3><p>Hooks report when an agent is working, done or blocked, and Rex reports it too. The lead hears it without reading screens.</p></div>
+    <div><h3>Your phone, if you want it.</h3><p>Questions and gates reach Moshi or Grok Bot over Tailscale on a Herdr job. Without them, they wait in the lead's tab.</p></div>
+    <div><h3>No new account.</h3><p>Agents run on your computer with their own sign-ins. stampede is scripts and skills, MIT licensed, and adds no cloud.</p></div>
+  </div>
 </section>
-<section class="film-section" aria-label="How stampede works">
-  <div class="film-stage">
-    <figure class="film" role="img" aria-label="A Grok Bot ask is typed and sent on a generic phone, bringing a local lead and workers. Builders cross Tailscale and their badges turn to cloud. Research, design, testing and two reviews produce a pricing page. The reply returns to the same phone, the agents close, and the finished page stays.">
-      <img class="poster opening" alt="" width="1920" height="1080">
-      <noscript><style>.intro p,.readme{opacity:1}
-:root[data-theme="light"] .finished img{content:url("assets/motion/desktop-light-poster.svg")}:root[data-theme="dark"] .finished img{content:url("assets/motion/desktop-dark-poster.svg")}
-@media(max-width:700px){:root[data-theme="light"] .finished img{content:url("assets/motion/phone-light-poster.svg")}:root[data-theme="dark"] .finished img{content:url("assets/motion/phone-dark-poster.svg")}}
-</style><picture class="poster finished">
-        <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="assets/motion/phone-dark-poster.svg">
-        <source media="(max-width: 700px)" srcset="assets/motion/phone-light-poster.svg">
-        <source media="(prefers-color-scheme: dark)" srcset="assets/motion/desktop-dark-poster.svg">
-        <img src="assets/motion/desktop-light-poster.svg" alt="" width="1920" height="1080">
-      </picture></noscript>
-      <script>{const r=document.documentElement,m=matchMedia('(max-width:700px)').matches?'phone':'desktop',d=r.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),still=!r.classList.contains('motion-enabled');const i=document.querySelector('.opening');i.src='assets/motion/'+m+'-'+d+'-'+(still?'poster':'first')+'.svg';}</script>
-      <canvas aria-hidden="true"></canvas>
-    </figure>
-    <a class="skip" href="#end">Skip the film</a>
+
+<section class="final" id="start" aria-labelledby="start-title">
+  <div class="final-card">
+    <div class="final-mark" aria-hidden="true"><svg viewBox="0 0 310 137"><use href="#lockup-mark"/></svg></div>
+    <h2 id="start-title">Hand off your first job.</h2>
+    <p>Install it in Herdr, trust a project, and write what you want in a file. <code>stampede doctor</code> says what is missing; the install guide has the one-time settings.</p>
+    <div class="final-code">
+      <p><span class="pr">$</span> herdr plugin install vib-z/stampede</p>
+      <p><span class="pr">$</span> export PATH="$HOME/.local/bin:$PATH"</p>
+      <p><span class="pr">$</span> stampede doctor</p>
+      <p><span class="pr">$</span> herdr-trust ~/code/my-app</p>
+      <p><span class="pr">$</span> stampede new --file ~/ask.md</p>
+    </div>
+    <div class="final-cta">
+      <a class="btn-light" href="https://github.com/vib-z/stampede#install">Read the install guide<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+      <button class="btn-ghost copy-prompt" type="button">Copy a prompt that installs it for you</button>
+    </div>
   </div>
 </section>
 </main>
-<footer class="site-footer" id="end">
-  <div class="wrap">
-    <a class="footer-brand" href="./" aria-label="stampede home"><svg width="138" height="18" viewBox="0 0 1066.9 139.6" fill="currentColor" aria-hidden="true"><use href="#lockup"/></svg><span>Open source under the MIT licence.</span></a>
-    <nav aria-label="Footer"><a href="https://github.com/vib-z/stampede">GitHub</a><a href="https://github.com/vib-z/stampede#readme">README</a><a href="brand/guide.html">Brand</a><a href="https://github.com/vib-z/stampede/blob/main/LICENSE">Licence</a></nav>
-  </div>
+
+<footer class="foot">
+  <a class="foot-brand" href="./" aria-label="stampede home"><svg width="120" height="16" viewBox="0 0 1066.9 139.6" fill="currentColor" aria-hidden="true"><use href="#lockup"/></svg></a>
+  <p class="credit">Made by <a href="https://github.com/vib-z">vib-z</a>, who also makes <a href="https://github.com/vib-z/faceplate">faceplate</a> and <a href="https://github.com/vib-z/tremor">tremor</a>. MIT licence.</p>
+  <nav aria-label="Footer"><a href="https://github.com/vib-z/stampede">GitHub</a><a href="https://github.com/vib-z/stampede/blob/main/docs/GUIDE.md">Docs</a><a href="brand/guide.html">Brand</a><a href="https://github.com/vib-z/stampede/blob/main/LICENSE">Licence</a></nav>
 </footer>
+
 <div class="prompt" id="install-prompt" popover aria-labelledby="prompt-title">
   <h2 id="prompt-title">Copy the install prompt</h2>
   <p>The clipboard was refused. Select the prompt, copy it, and paste it into Claude Code, Codex or Cursor.</p>
-  <textarea id="prompt-text" readonly spellcheck="false" aria-label="Install prompt"></textarea>
+  <textarea readonly spellcheck="false" aria-label="Install prompt"></textarea>
   <div class="prompt-actions"><button class="btn prompt-close" type="button">Close</button><button class="btn btn-primary prompt-copy" type="button">Copy</button></div>
 </div>
 </body>

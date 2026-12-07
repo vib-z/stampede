@@ -21,7 +21,7 @@ const root=path.resolve(__dirname,'..');
  await page.screenshot({path:path.join(root,'icon-maskable-512.png')});
  for(const [width,height,file] of [[1200,630,'og-image.png'],[1280,640,'github-social.png']]){
   await page.setViewportSize({width,height});
-  await page.goto(pathToFileURL(path.join(root,'src/og.html')).href);
+  await page.goto(pathToFileURL(path.join(root,'src/og.html')).href+'?demo-t=16.7');
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:`body{width:${width}px;height:${height}px}`});
   await page.screenshot({path:path.join(root,file)});
