@@ -119,15 +119,22 @@
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     if (still !== null) { host.classList.add('jd-still'); demo.seek(Number(still)); return; }
     if (reduce.matches) { demo.seek(DURATION); return; }
-    let visible = false, start = 0, raf = 0, at = 0;
+    let paused = false, visible = false, start = 0, raf = 0, at = 0;
     const tick = now => {
       if (!start) start = now - at * 1000;
       at = ((now - start) / 1000) % DURATION;
       demo.render(at);
       raf = requestAnimationFrame(tick);
     };
-    const play = () => { if (!raf && visible && !document.hidden) { start = 0; raf = requestAnimationFrame(tick); } };
+    const play = () => { if (!paused && !raf && visible && !document.hidden) { start = 0; raf = requestAnimationFrame(tick); } };
     const pause = () => { cancelAnimationFrame(raf); raf = 0; };
+    const toggle = document.querySelector('[data-demo-toggle]');
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      paused = !paused;
+      toggle.textContent = paused ? 'Resume demo' : 'Pause demo';
+      if (paused) pause(); else play();
+    });
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? play() : pause(); }, {threshold: .25}).observe(host);
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : play());
     window.__demo.pause = () => { visible = false; pause(); };

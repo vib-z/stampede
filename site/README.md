@@ -19,7 +19,7 @@ The install command copies `herdr plugin install vib-z/stampede`, and a line und
 
 ## Motion
 
-The Open gate mark plays the brand's 2400 ms run on load, and again on hover, tap or a copy. The hero rises in after the cells land. Cards rise once as they come into view. The job demo plays its timeline while it is in view and pauses when it leaves or the tab is hidden. Reduced motion stops all of it, and the demo shows its last frame.
+The Open gate mark plays the brand's 2400 ms run on load, and again on hover, tap or a copy. The hero rises in after the cells land. Cards rise once as they come into view. The job demo plays its timeline while it is in view and pauses when it leaves or the tab is hidden. A Pause demo button under it stops and resumes it. Reduced motion stops all of it, and the demo shows its last frame.
 
 ## The demo as frames
 
