@@ -109,7 +109,7 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .roster .state{justify-self:end;padding:3px 10px;border-radius:999px;background:var(--card);font-size:13px;color:var(--text-2)}
 
 .card-scene{background-size:cover;background-position:center bottom}
-.scene-mesa{background-image:url('scenes/planet-surface.webp')}
+.scene-mountains{background-image:url('scenes/mountains.webp')}
 .scene-aurora{background-image:url('scenes/outer-world.webp');background-position:center 72%}
 .on-scene{color:#4a3f30}
 .on-scene b{color:#141109}
@@ -135,6 +135,9 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 :root[data-theme="dark"] .product-mark[src$="/claude.svg"]{filter:brightness(0) invert(1)}
 .core-workers p{margin:0 0 10px;font-size:15px;color:var(--muted)}
 .note .app .product-mark{width:24px;height:24px;margin:0}
+.product-mark[src$="/moshi.svg"],:root[data-theme="dark"] .product-mark[src$="/moshi.svg"]{filter:none}
+.note .app:has(.product-mark[src$="/moshi.svg"]){background:none}
+.note .app .product-mark[src$="/moshi.svg"]{width:40px;height:40px;margin:-3px}
 
 .briefs{padding:6px 12px}
 .brief{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:16px 8px}
@@ -186,7 +189,7 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 :root[data-theme="dark"] .tile em{color:#ffad8a}
 .t1{top:62px;transform:rotate(-4deg)}
 .t2{top:122px;transform:rotate(2deg) translateX(14px)}
-.t3{top:182px;transform:rotate(-1deg) translateX(-8px);background-image:linear-gradient(color-mix(in srgb,var(--panel) 88%,transparent),color-mix(in srgb,var(--panel) 88%,transparent)),url('scenes/lake.webp');background-size:cover}
+.t3{top:182px;transform:rotate(-1deg) translateX(-8px)}
 .pillars{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:72px}
 .pillars h3{margin:0 0 10px;font-size:21px;font-weight:600;letter-spacing:-.025em}
 .pillars p{margin:0;font-size:16px;line-height:1.55;color:var(--muted)}

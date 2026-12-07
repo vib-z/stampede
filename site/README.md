@@ -48,7 +48,7 @@ The page no longer plays the film. Its player (`assets/motion.js`, `assets/motio
 
 ## Brand assets
 
-Favicons and social images live in `site/brand/`, supplied by the brand kit. Include that directory alongside `index.html` when serving the complete site. The hero mark's run comes from the kit's [hero mark styles](assets/hero-mark/hero-mark.css). The scenes in `assets/scenes/` are copies of the kit's paintings ([sources](brand/imagery/sources.json)). [Agent marks](assets/logos/SOURCES.md), [Geist](assets/fonts/Geist-OFL.txt), [Geist Mono](assets/fonts/GeistMono-OFL.txt) and the [rendering library](assets/vendor/README.md) retain their own rights and licences.
+Favicons and social images live in `site/brand/`, supplied by the brand kit. Include that directory alongside `index.html` when serving the complete site. The hero mark's run comes from the kit's [hero mark styles](assets/hero-mark/hero-mark.css). The scenes in `assets/scenes/` are copies of the kit's paintings ([sources](brand/imagery/sources.json)). The page uses three, the brand's limit: the valley (the painted heading and the last card), the mountains (the gate card) and the outer world (the job-folder card). [Agent marks](assets/logos/SOURCES.md), [Geist](assets/fonts/Geist-OFL.txt), [Geist Mono](assets/fonts/GeistMono-OFL.txt) and the [rendering library](assets/vendor/README.md) retain their own rights and licences.
 
 ## References and credits
 

@@ -15,7 +15,7 @@ These marks identify the products on the landing page and in the film, without i
 | [rex.svg](rex.svg) | https://superlogical.com/rex | Superlogical | Product trademark. Vector from the Rex header, checked 2026-12-07. |
 | [hermes.svg](hermes.svg) | https://github.com/NousResearch/hermes-agent/blob/main/website/static/img/favicon.svg | Nous Research | Official favicon from the MIT repository. [Licence and copyright notice](hermes-LICENSE.txt). Product rights retained. Retrieved 2026-12-07. |
 | [kimi.svg](kimi.svg) | https://cdn.simpleicons.org/kimi | Moonshot AI | Simple Icons distributes the vector under CC0. The Kimi trademark belongs to Moonshot AI. Retrieved 2026-12-07. |
-| [moshi.svg](moshi.svg) | https://getmoshi.app/favicon.svg | Moshi | Product trademark. Local copy of the maker's favicon, checked 2026-12-07. |
+| [moshi.svg](moshi.svg) | https://getmoshi.app/brand/moshi-icon.svg | Moshi | The app icon from Moshi's brand kit (https://getmoshi.app/brand), unchanged. Its terms: the green glow is part of the mark, keep the transparent padding, do not recolour or crop it, so the page shows it in full colour. Product trademark. Retrieved 2026-12-07. |
 
 The Grok Bot face uses the ink colour and its eyes the page colour, as supplied. Logo geometry and fills are retained.
 
