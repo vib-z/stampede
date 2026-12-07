@@ -416,10 +416,10 @@ class Job:
                               '--pane', f'{self.WS}:p{n}')
             self.lead('start program', 'start', self.job, 'watch-ci', '--', 'sleep', '60')
             return
-        if self.on_rex:  # each in the tab build: the first opens it, the next splits beside it
+        if self.on_rex:  # both workers share the lead tab
             for kind in self.kinds:
                 self.lead('start ' + kind, 'start', self.job, 'build-' + kind, '--kind', kind, '--brief',
-                          valid_brief(self.job, 'build-' + kind), '--tab', 'build')
+                          valid_brief(self.job, 'build-' + kind))
             return
         for n, kind in enumerate(self.kinds, 2):
             brief = valid_brief(self.job, 'build-' + kind)

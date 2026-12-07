@@ -336,8 +336,9 @@ class Start(JobCase):
     def test_the_first_agent_of_a_tab_opens_it_and_the_next_splits_beside_it(self):
         code, out, err = self.start('build-api')
         api = self.agent_block(self.jobdir, 'build-api')
-        self.assertEqual((code, out.strip()), (0, f'STARTED build-api (Rex pane {api}, tab main)'), err)
-        (run,) = self.rex_calls('run')
+        self.assertEqual((code, out.strip()), (0, f'STARTED build-api (Rex pane {api}, tab lead)'), err)
+        (run,) = self.rex_calls('split')
+        self.assertEqual(run[run.index('-b') + 1], self.agent_block(self.jobdir, 'lead-demo'))
         self.assertEqual(run[run.index('--label') + 1], 'build-api')
         self.assertIn('--focus=false', run)
         program = run[run.index('--') + 1:]
@@ -345,10 +346,10 @@ class Start(JobCase):
         self.assertIn('STAMPEDE_JOB_KEY=' + rex_.key(self.jobdir), program)
         self.assertEqual(run[-1], f'You are build-api in a stampede fleet. Read {self.jobdir / "briefs/build-api.md"} and do everything it says.')
         window = self.rex_state()['blocks'][api]['window']
-        self.assertEqual(self.rex_state()['sessions'][rex_.load(self.jobdir)['session']]['windows'][window]['label'], 'main')
+        self.assertEqual(self.rex_state()['sessions'][rex_.load(self.jobdir)['session']]['windows'][window]['label'], 'lead')
         code, out, err = self.start('build-web', kind='claude')
         self.assertEqual(code, 0, out + err)
-        (split,) = self.rex_calls('split')
+        _, split = self.rex_calls('split')
         self.assertEqual(split[split.index('-b') + 1], api, 'beside the tab\'s last agent')
         self.assertIn('--focus=false', split)
         code, out, err = self.start('docs-api', '--tab', 'docs', '--cwd', self.root)
@@ -365,7 +366,7 @@ class Start(JobCase):
         git('worktree', 'add', '-q', str(tree), cwd=self.repo)
         code, out, err = self.start('build-api', '--yolo-in', tree)
         self.assertEqual(code, 0, out + err)
-        run = self.rex_calls('run')[-1]
+        run = self.rex_calls('split')[-1]
         self.assertEqual(run[run.index('-c') + 1], str(tree.resolve()))
         self.assertIn('--yolo', run)
         code, out, err = self.start('build-b', '--yolo-in', self.repo)
@@ -395,23 +396,25 @@ class Start(JobCase):
         self.assertEqual({p.name: p.read_text() for p in (self.jobdir / 'hooks').iterdir()}, hooks, 'a refused start changes no hook')
         self.assertEqual(len(self.rex_calls('run') + self.rex_calls('split')), 1, 'nothing more opened')
         state = self.rex_state()
-        del state['blocks'][block]  # the owner closed the pane: its name is free, and the split falls back to a new tab
+        del state['blocks'][block]  # the owner closed the pane: its name is free, and the lead can anchor its replacement
         self.rex_shape(**state)
         code, out, err = self.start('build-x')
         self.assertEqual(code, 0, out + err)
         self.assertNotEqual(self.agent_block(self.jobdir, 'build-x'), block)
-        self.assertEqual(len(self.rex_calls('run')), 2)
+        self.assertEqual(self.rex_calls('run'), [])
+        split = self.rex_calls('split')[-1]
+        self.assertEqual(split[split.index('-b') + 1], self.agent_block(self.jobdir, 'lead-demo'))
 
     def test_a_silent_start_is_no_status_yet_and_a_reported_dialog_is_blocked(self):
         self.rex_shape(on_start={'build-api': [], 'build-db': [{'state': 'blocked', 'kind': 'permission'}]})
         code, out, err = self.start('build-api')
         self.assertEqual(code, 0, err)
         self.assertIn(f'NO_STATUS build-api: no status yet after {rex_.START_WAIT}s, which is no proof of a dialog', out)
-        self.assertIn('look at its Rex pane (tab main), and clear a startup dialog if one shows', out)
+        self.assertIn('look at its Rex pane (tab lead), and clear a startup dialog if one shows', out)
         self.assertNotIn('BLOCKED', out)
         code, out, err = self.start('build-db')
         self.assertEqual(code, 0, err)
-        self.assertIn('BLOCKED build-db: Rex shows it at a dialog: clear it in its Rex pane (tab main)', out)
+        self.assertIn('BLOCKED build-db: Rex shows it at a dialog: clear it in its Rex pane (tab lead)', out)
 
 
 class Owner(JobCase):
@@ -845,7 +848,7 @@ class Heard(JobCase):
         self.assertEqual({k: events[0][k] for k in ('source', 'pane', 'session', 'workspace', 'workspace_label', 'tab', 'agent',
                                                     'app', 'kind', 'job', 'output_tail')},
                          {'source': 'rex', 'pane': self.worker, 'session': self.session, 'workspace': rex_.key(self.made_job),
-                          'workspace_label': 'stampede-demo', 'tab': 'main', 'agent': 'build-x', 'app': 'codex', 'kind': 'permission',
+                          'workspace_label': 'stampede-demo', 'tab': 'lead', 'agent': 'build-x', 'app': 'codex', 'kind': 'permission',
                           'job': str(self.made_job), 'output_tail': 'line one\nthe last line'})
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'it never types')
         self.assertTrue(all(self.session in c for c in self.rex_calls() if c[0] not in ('new', 'ls')), 'every call names the session')

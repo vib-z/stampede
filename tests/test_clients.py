@@ -307,14 +307,14 @@ class Outcomes(unittest.TestCase):
                     self.ok(job, 'start ' + kind, f'STARTED {agent} (t')
                     self.assertEqual(Path(job.program(runs[agent])[0]).name, kind)
                 elif job.on_rex:
-                    self.ok(job, 'start ' + kind, f'STARTED {agent} (Rex pane block:', ', tab build)')
+                    self.ok(job, 'start ' + kind, f'STARTED {agent} (Rex pane block:', ', tab lead)')
                     self.assertIn(kind, [Path(a).name for a in job.rex_block(agent)['argv']])
                     self.assertEqual(job.rex_block(agent)['argv'][-1], job.worker_pointer(agent))
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
-            if job.on_rex:  # the first agent of the tab opened it; the next split beside it
-                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'run', 'split'])
+            if job.on_rex:  # both workers split in the lead tab
+                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split'])
         self.outcome('O3', check)
 
     def native_helpers(self, job, runs):

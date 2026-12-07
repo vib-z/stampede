@@ -294,6 +294,8 @@ def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False):
             '[--model <m>] [--effort <e>] [--cwd <dir>] [--tab <label>]; the role (build, research, review, design, qa, copy, '
             'test) gives the kind, model and effort a flag does not. A brief has the sections Goal, Why, Inputs, Constraints, Done when, '
             f'Report back and If blocked. Run any other CLI as a program: {s} start {job} <name> -- <program> [args].\n'
+            'Helpers share your main tab. Use --tab for a separate workstream. A full tab overflows automatically '
+            '(four agents by default).\n'
             f'At most {limit} helpers run at once in your whole tree; a start over that waits in the queue. Only the owner '
             'changes that number.\n'
             'To wait, end your turn when there is nothing else to do: Core types the news into this terminal (each '

@@ -764,6 +764,7 @@ class Gates(unittest.TestCase):
         home = Path(tempfile.mkdtemp())
         _, job, _ = Fixes.run_new(self, 'idle', {'HOME': str(home)}, no_gate=['send'])
         brief = (job / 'briefs/lead-fix-login-bug.md').read_text()
+        self.assertIn('Split beside the last agent in that tab', brief)
         self.assertIn('The owner switched these gates off for this job: send; those need no yes.', brief)
         self.assertIn(f'Merge only with fleet-job merge {job} <pr> --sha <the reviewed commit>', brief)
         self.assertEqual((job / 'gates.log').read_text().split(' ', 1)[1], 'OFF send (flag)\n')
