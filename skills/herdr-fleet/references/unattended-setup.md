@@ -16,7 +16,7 @@ An agent cannot apply these: writing its own permission settings is refused as S
 - `skillOverrides["auto-mode-setup"] = "off"`: no "Teach auto mode" prompt.
 - `permissions.additionalDirectories = ["<trust root>"]`, with `Read(<trust root>/**)` and `Edit(<trust root>/**)`: the trust root (`FLEET_TRUST_ROOT`, default `~/code`) is a working folder.
 - Narrow allow rules for the lead, `Bash(herdr <cmd>:*)`, for `agent start|prompt|send-keys|rename|list|get|read|wait`, `pane split|list|read|layout`, `tab list|create`, `workspace list|create` and `worktree create`. Narrow rules survive auto mode; broad ones such as `Bash(*)` are dropped on entering it.
-- `autoMode.environment` (after `$defaults`): herdr fleets are routine; every git repo under the trust root is trusted. `autoMode.allow`: `$defaults`, plus starting agents in herdr panes, prompting them and answering their startup dialogs.
+- `autoMode.environment` (after `$defaults`): stampede fleets are routine; every git repo under the trust root is trusted. `autoMode.allow`: `$defaults`, plus starting agents in herdr panes, prompting them and answering their startup dialogs.
 - Extend `autoMode.allow` to "Claude, Codex, Hermes (`--yolo`), Kimi (`-y`) or Cursor agents" when those run. The classifier reads `autoMode` from user settings or `--settings` only, never from a project's settings.
 - **Never allowed:** `herdr pane run` and `herdr pane send-keys` (either types any command into any shell, a path around the classifier), the closing commands and `server stop`.
 

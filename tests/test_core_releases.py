@@ -523,7 +523,7 @@ class CodexLeadOnCore(CoreCase):
         self.terminal('t1', state='finished')
         with job_.launching(job, 'lead-demo'):
             self.quiet(relay_.reopen_agent, job, 'lead-demo', job_.agent_rows(job)['lead-demo'], False, True)
-        self.assertEqual(self.program(self.calls('run')[-1])[-1], f'You are lead-demo in a herdr fleet. Read {brief} and do everything it says.')
+        self.assertEqual(self.program(self.calls('run')[-1])[-1], f'You are lead-demo in a stampede fleet. Read {brief} and do everything it says.')
 
     def test_a_reopened_codex_lead_acknowledges_through_its_deliverer(self):
         job, _ = self.lead_job()

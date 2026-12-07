@@ -451,7 +451,7 @@ class Harness:
                 raise Fail(f'core.json entry for {name} is {entry}')
             start = self.until(f'{name} logged its start', lambda: [r for r in self.standin(name) if r.get('event') == 'start'], 20)[0]
             brief = self.t / f'brief-{name}.md'
-            if start.get('prompt') != f'You are {name} in a herdr fleet. Read {brief} and do everything it says.':
+            if start.get('prompt') != f'You are {name} in a stampede fleet. Read {brief} and do everything it says.':
                 raise Fail(f'{name}\'s first prompt is {start.get("prompt")!r}')
             if kind == 'codex' and '--no-daemon' not in start.get('argv', []):
                 raise Fail(f'the Codex worker runs without --no-daemon: {start.get("argv")}')

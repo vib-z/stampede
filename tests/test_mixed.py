@@ -98,7 +98,7 @@ class MixedStart(MixedCase):
             started = self.herdr_state()['panes'][pane]
             self.assertEqual((started['label'], started['agent']['agent']), (agent, kind))
             brief = self.job_dir / 'briefs' / (agent + '.md')
-            self.assertEqual(started['agent']['prompts'], [f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'])
+            self.assertEqual(started['agent']['prompts'], [f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'])
         self.assertEqual(self.calls('run'), [], 'nothing handed runs in a Core terminal')
         self.assertEqual(self.herdr_calls('agent send-keys'), [], 'never a key')
         self.assertIn('build-hermes', (self.job_dir / 'REOPEN.md').read_text())
@@ -1025,7 +1025,7 @@ class Round2(FollowerCase):
         self.assertEqual((entry['state'], entry['briefed']), ('live', False))
         tell = shlex.split(out.split('only once its prompt is empty and idle: ')[1])
         self.assertEqual(tell, ['fleet-job', 'tell', str(self.job_dir), 'build-ui',
-                                f'You are build-ui in a herdr fleet. Read {self.job_dir / "briefs/build-ui.md"} and do everything it says.'])
+                                f'You are build-ui in a stampede fleet. Read {self.job_dir / "briefs/build-ui.md"} and do everything it says.'])
         self.add_pane('w9:p4', screen='kimi> ')  # an empty prompt stampede does not know: it cannot be briefed
         code, out = self.hand('build-k', 'kimi', 'w9:p4')
         self.assertTrue(out.startswith('NOT BRIEFED build-k (pane w9:p4)'), out)

@@ -254,7 +254,7 @@ class New(JobCase):
                      'has no phone, so fleet-job ask refuses', "Act only on the owner's yes typed in your pane",
                      'which a Rex job started locally cannot get'):
             self.assertIn(text, brief)
-        self.assertNotIn('herdr ', brief.replace('herdr fleet', '').replace('herdr-fleet', ''))
+        self.assertNotIn('herdr ', brief.replace('herdr-fleet', ''))
         self.assertIn('when they miss a line fleet-job writes an UNREAD line to', brief, 'nothing is typed into the lead')
 
     def test_a_bots_job_is_tagged_with_its_owner_and_routes_questions_and_gates_to_it(self):
@@ -343,7 +343,7 @@ class Start(JobCase):
         program = run[run.index('--') + 1:]
         self.assertEqual(program[0], '/usr/bin/env')
         self.assertIn('STAMPEDE_JOB_KEY=' + rex_.key(self.jobdir), program)
-        self.assertEqual(run[-1], f'You are build-api in a herdr fleet. Read {self.jobdir / "briefs/build-api.md"} and do everything it says.')
+        self.assertEqual(run[-1], f'You are build-api in a stampede fleet. Read {self.jobdir / "briefs/build-api.md"} and do everything it says.')
         window = self.rex_state()['blocks'][api]['window']
         self.assertEqual(self.rex_state()['sessions'][rex_.load(self.jobdir)['session']]['windows'][window]['label'], 'main')
         code, out, err = self.start('build-web', kind='claude')

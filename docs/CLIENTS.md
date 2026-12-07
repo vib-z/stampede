@@ -1,5 +1,7 @@
 # Cross-client suite
 
+A Rex worker gets its brief as its first prompt. The prompt calls the team a stampede fleet.
+
 This suite shows that stampede works when each client it supports drives it, on four backends: the Herdr TUI (`tui`), Herdr Core's relay path (`core`, `stampede new --core --relay`, kept for one release), a Core-native job (`native`, `stampede new --core`, [CORE-NATIVE.md](CORE-NATIVE.md)) and Rex (`rex`, `stampede new --rex`, a preview, [REX.md](REX.md)). Every client should reach the same outcomes; the features they use may differ. Any client that does worse is flagged here, under [Doing worse](#doing-worse).
 
 It has two halves. The automated half ([tests/test_clients.py](../tests/test_clients.py)) runs in CI on every push: one job per client and backend against the repo's fakes, through the real `stampede` command. It checks each outcome's command contract, what stampede does when that client runs its commands ([What the automated suite asserts](#what-the-automated-suite-asserts)). No agent runs in it, so the agents' own work (`plan.md` written, the worker's file made, the commit) is left to the live half: a maintainer running the same small job from each real client ([Live runbook](#live-runbook)).

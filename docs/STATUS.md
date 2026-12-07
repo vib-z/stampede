@@ -1,5 +1,7 @@
 # Status and roadmap
 
+Worker brief prompts and fleet notifications call the team a stampede fleet.
+
 **0.2.6, 28 Nov 2026, and early:** commands and files may still change. What each release shipped, and how it was tested: [CHANGELOG.md](../CHANGELOG.md). Real jobs, with timelines: [docs/RUNS.md](RUNS.md).
 
 **Works and tested.** Every command in the README and the pages under `docs/` was run against a scratch job with the fakes, or against `--help`.

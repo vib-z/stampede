@@ -1618,7 +1618,7 @@ class LeadChoice(unittest.TestCase):
                 cli_.start(job, 'lead-demo', kind, 'w9:p1', str(brief))
             self.assertIn(want, log.read_text())
             self.assertEqual('typed in your pane' in brief.read_text(), kind == 'claude')   # rewritten for each CLI it moved to
-        self.assertIn('lead-demo You are lead-demo in a herdr fleet', self.sent.read_text())   # the Codex restart's pointer, typed
+        self.assertIn('lead-demo You are lead-demo in a stampede fleet', self.sent.read_text())   # the Codex restart's pointer, typed
         core = job_with([('lead-demo', 'claude')])
         (core / 'backend').write_text('core\n')
         for folder in (job, core):  # no backend runs a lead on another CLI

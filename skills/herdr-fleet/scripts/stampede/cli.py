@@ -75,7 +75,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         out_.emit('BLOCKED', f'BLOCKED {agent}: clear the startup dialog, then stampede tell {job} {agent} "Read {brief}"',
                   agent=agent, pane=pane, retry=f'stampede tell {job} {agent} "Read {brief}"')
         return
-    pointer = f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'
+    pointer = agents_.pointer(agent, brief)
     if lead and kind == 'codex':
         return tui_.type_pointer(job, agent, agent, brief, pointer)
     owner_.tell(job, agent, pointer)

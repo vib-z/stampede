@@ -90,7 +90,7 @@ def phone(title, text, error=False):
     if os.environ.get('FLEET_WATCH_NOTIFY') != '1' or not shutil.which('moshi-hook'):
         return
     try:
-        subprocess.run(['moshi-hook', 'notify', '--source', 'herdr-fleet', '--label', 'herdr fleet', *(['--error'] if error else []),
+        subprocess.run(['moshi-hook', 'notify', '--source', 'herdr-fleet', '--label', 'stampede fleet', *(['--error'] if error else []),
                         '--title', title, text], capture_output=True, timeout=30)
     except (subprocess.TimeoutExpired, OSError):
         pass

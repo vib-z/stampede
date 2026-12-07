@@ -257,7 +257,7 @@ def claude_session_file(session):
 
 
 def pointer(agent, brief):
-    return f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'
+    return f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'
 
 
 def review_step(job):

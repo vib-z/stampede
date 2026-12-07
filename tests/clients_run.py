@@ -214,6 +214,9 @@ class Job:
     def block_of(self, agent):
         return json.loads((self.job / 'rex.json').read_text())['agents'][agent]['block']
 
+    def worker_pointer(self, agent):
+        return f'You are {agent} in a stampede fleet. Read {self.job / "briefs" / (agent + ".md")} and do everything it says.'
+
     def rex_block(self, agent, **change):
         """An agent's block in the fake Rex, changed first by change."""
         state, block = self.rex_state(), self.block_of(agent)

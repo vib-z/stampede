@@ -309,6 +309,7 @@ class Outcomes(unittest.TestCase):
                 elif job.on_rex:
                     self.ok(job, 'start ' + kind, f'STARTED {agent} (Rex pane block:', ', tab build)')
                     self.assertIn(kind, [Path(a).name for a in job.rex_block(agent)['argv']])
+                    self.assertEqual(job.rex_block(agent)['argv'][-1], job.worker_pointer(agent))
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
