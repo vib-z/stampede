@@ -1,6 +1,6 @@
 id = "stampede"
 name = "stampede"
-version = "0.2.6"
+version = "0.3.0"
 min_herdr_version = "0.9.4"
 description = "Hand one big task to a Claude Code lead in Herdr. It plans the work, adds Codex or Cursor panes only when that helps, and comes back only with real questions. By default, a merge, a push to main, a deploy, a message or a spend waits for your yes. Works from your phone through a bot, or without one."
 platforms = ["macos", "linux"]
