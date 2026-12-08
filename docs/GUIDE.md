@@ -193,7 +193,7 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 These are the steps of the [diagram above](#how-it-flows). They are the same for every front door.
 
 1. **You ask once,** in plain words, in a [front door](#front-doors). It writes your ask to a file and runs `stampede new --file <ask.md>`. Then it tells you the lead's name and steps back.
-2. **One lead plans, then goes.** The lead, named `lead-<slug>`, starts in auto mode in a tab named `lead`.
+2. **One lead plans, then goes.** The lead, named `lead-<slug>`, starts in auto mode. On Rex and the Herdr TUI its tab is called `lead`. Rex workers split there by default. Native Core groups the lead and workers in `main`. On the Herdr TUI the lead splits beside the last agent and passes the pane to the worker. Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
    - By default it runs on Claude (Opus 5.5) at extra high effort (`xhigh`). With `--lead codex` it runs on Codex (GPT-6.2 Sol), also at `xhigh`.
    - Every worker's role defaults to `medium` effort, whatever its model. A worker moved to another CLI with `--kind` may get another effort, and Cursor takes no effort setting.
    - You can change both, for one job, one worker or every job: [Configure](CONFIGURE.md#effort-the-default-and-how-to-change-it).

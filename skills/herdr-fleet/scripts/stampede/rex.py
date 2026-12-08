@@ -169,11 +169,11 @@ def open_pane(job, agent, tab, cwd, argv):
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))
         made = None
-        if tab in data['tabs'] and beside:
-            # ponytail: the tab's last agent anchors the split; only a pane the owner closed (exit 3) falls back to a new
-            # tab, since a timeout says nothing of whether the split was made
+        for anchor in reversed(beside):
+            # A closed pane (exit 3) lets us try the previous agent. A timeout may have made the split.
             try:
-                made = rex('split', '-s', session, '-b', beside[-1], '--split', 'right', *place, as_json=True)
+                made = rex('split', '-s', session, '-b', anchor, '--split', 'right', *place, as_json=True)
+                break
             except RexError as error:
                 if error.code != 3:
                     raise
@@ -182,6 +182,7 @@ def open_pane(job, agent, tab, cwd, argv):
             made = rex('run', '-s', session, *place, as_json=True)
             data['tabs'][tab] = made['window_id']
         block = made['block_ids'][0]
+        data['agents'].pop(agent, None)  # a restarted agent is now the newest split target
         data['agents'][agent] = {'block': block, 'tab': tab}
     if new_tab:  # named once the agent is on record, so a failed rename never loses it
         rex('window', 'rename', '-s', session, made['window_id'], tab)

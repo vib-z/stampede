@@ -75,7 +75,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         out_.emit('BLOCKED', f'BLOCKED {agent}: clear the startup dialog, then stampede tell {job} {agent} "Read {brief}"',
                   agent=agent, pane=pane, retry=f'stampede tell {job} {agent} "Read {brief}"')
         return
-    pointer = f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'
+    pointer = agents_.pointer(agent, brief)
     if lead and kind == 'codex':
         return tui_.type_pointer(job, agent, agent, brief, pointer)
     owner_.tell(job, agent, pointer)
@@ -95,7 +95,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
         raise PermissionError(f'--yolo-in {yolo_in} and --cwd {cwd} differ: a yolo worker starts in its own worktree')
     if not folder.is_dir():
         raise ValueError(f'{folder} is not a folder: --cwd takes the folder the agent starts in')
-    tab = tab or ('lead' if lead else 'main')
+    tab = tab or 'lead'
     rex_.free(job, agent)  # before cli_args, which rewrites the agent's hooks: a refused start leaves a live one as it was
     args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
     session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
@@ -456,7 +456,7 @@ def parse_and_run(argv):
     p.add_argument('--pane', help='the Herdr TUI pane (required on the TUI; in a --core --relay job, the pane a cursor, hermes or kimi '
                    'agent is handed to)')
     p.add_argument('--brief', help='its brief file (a worker\'s needs the sections of skills/herdr-fleet/references/brief.md)')
-    p.add_argument('--tab', help='a native job: the workstream tab (default main)')
+    p.add_argument('--tab', help='workstream tab (default: lead on Rex, main on native Core)')
     p.add_argument('--parent', help='a native job: the agent it runs under (default: the caller, else the lead)')
     p.add_argument('--outlive-parent', action='store_true', help='a native job: keep it running when its parent ends')
     p.add_argument('--cwd', help='a Herdr Core job: the folder the agent starts in (default: the repo)')

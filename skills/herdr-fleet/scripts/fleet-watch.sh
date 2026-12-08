@@ -34,7 +34,7 @@ once() { grep -qxF "$1" "$SEEN" || { echo "$1" >> "$SEEN"; emit "$2"; }; }
 # Phone push for what Moshi can't see by itself. Never fails the watch.
 phone() {
   [ "${FLEET_WATCH_NOTIFY:-1}" = 1 ] && command -v moshi-hook >/dev/null || return 0
-  moshi-hook notify --source herdr-fleet --label "herdr fleet" "$@" >/dev/null 2>&1 || true
+  moshi-hook notify --source herdr-fleet --label "stampede fleet" "$@" >/dev/null 2>&1 || true
 }
 
 # Session log for a Claude or Codex session id; prints nothing when not found.

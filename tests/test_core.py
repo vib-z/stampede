@@ -533,7 +533,7 @@ class CoreStart(CoreCase):
         self.assertEqual(program[0], str(self.bin / 'claude'))
         self.assertIn('--settings', program)
         session = program[program.index('--session-id') + 1]
-        self.assertEqual(program[-1], f'You are build-api in a herdr fleet. Read {job / "briefs/build-api.md"} and do everything it says.')
+        self.assertEqual(program[-1], f'You are build-api in a stampede fleet. Read {job / "briefs/build-api.md"} and do everything it says.')
         self.assertEqual(self.entries(job)['build-api']['address'], 't1')
         row = next(r.split('\t') for r in (job / 'agents.tsv').read_text().splitlines() if r.startswith('build-api'))
         self.assertEqual(row[2], session)
@@ -815,7 +815,7 @@ class CoreReopen(CoreCase):
         self.prepare()
         self.gone('review-api')
         self.reopen(prompt=True)
-        self.assertTrue(self.new_runs()['review-api'][-1].startswith('You are review-api in a herdr fleet. Read '))
+        self.assertTrue(self.new_runs()['review-api'][-1].startswith('You are review-api in a stampede fleet. Read '))
 
     def test_lead_only_restarts_the_relay_and_the_lead(self):
         self.prepare()
@@ -969,7 +969,7 @@ class ReviewBrief(CoreCase):
         self.assertEqual(code, 0)
         run = self.calls('run')[0]
         self.assertEqual(self.option(run, '--cwd'), str(tree))
-        self.assertEqual(self.program(run)[-1], f'You are review-api in a herdr fleet. Read {brief} and do everything it says.')
+        self.assertEqual(self.program(run)[-1], f'You are review-api in a stampede fleet. Read {brief} and do everything it says.')
         self.assertEqual(job_.agent_rows(job)['review-api']['brief'], str(brief))
 
 
@@ -1348,9 +1348,9 @@ class ReviewReopenParity(CoreCase):
             new = program[program.index('--session-id') + 1]
             self.assertNotEqual(new, before[agent]['session'])
             self.assertEqual(after[agent]['session'], new)
-            self.assertTrue(program[-1].startswith(f'You are {agent} in a herdr fleet. Read '))
+            self.assertTrue(program[-1].startswith(f'You are {agent} in a stampede fleet. Read '))
         self.assertNotIn('resume', runs['review-api'])
-        self.assertTrue(runs['review-api'][-1].startswith('You are review-api in a herdr fleet. Read '))
+        self.assertTrue(runs['review-api'][-1].startswith('You are review-api in a stampede fleet. Read '))
 
 
     def test_a_codex_worker_resumes_the_session_its_notify_recorded(self):  # parity W4
@@ -1377,7 +1377,7 @@ class ReviewReopenParity(CoreCase):
         self.assertEqual(program[1], 'resume')
         self.assertIn('--no-daemon', program)
         self.assertEqual(program[-2], thread)
-        self.assertTrue(program[-1].startswith('You are review-api in a herdr fleet. Read '))
+        self.assertTrue(program[-1].startswith('You are review-api in a stampede fleet. Read '))
 
 
 

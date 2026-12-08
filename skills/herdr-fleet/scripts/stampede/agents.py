@@ -257,7 +257,7 @@ def claude_session_file(session):
 
 
 def pointer(agent, brief):
-    return f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'
+    return f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'
 
 
 def review_step(job):
@@ -287,7 +287,9 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
                 'but the lead, so write what it agreed into plan.md rather than planning again. ' + gate)
     ask_gate_cmd = f'fleet-job ask {job} --gate [--kind merge|push_default_branch] --sha <commit> [--pr <n>] "<the exact action>" (--kind merge for a merge, --kind push_default_branch for a push to the default branch; a gate for anything else has no kind)'
     gate_ok_cmd = f'fleet-job gate-ok {job} <gate> --sha <the commit you act on>'
-    layout, workers = 'the layout (workspace, tabs, panes with app and model)', 'Start a worker with: fleet-job start. '
+    layout = 'the layout (workspace, tabs, panes with app and model)'
+    tabs = 'Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.'
+    workers = f'{tabs} Split beside the last agent in that tab and pass the new pane to fleet-job start with --pane. '
     if key:
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
                       f'ask it with {ask_gate_cmd} (a phone card). ')
@@ -307,8 +309,8 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
         layout = 'the layout (tabs and panes, with app and model)'
         workers = (f'This job runs on Rex, in the session {rex}: {base_.SCRIPTS.parent / "references/rex.md"} says how to look at '
                    f'a pane and what differs from Herdr. Start a worker with: fleet-job start {job} <agent> --kind claude|codex '
-                   '--brief <file> [--tab <workstream>] [--cwd <dir>]: stampede opens its pane in this session, the first agent '
-                   'of a tab in a new tab and the next beside it (cursor, hermes and kimi are not built for Rex jobs). ')
+                   '--brief <file> [--tab <workstream>] [--cwd <dir>]. By default each worker splits beside the last agent in '
+                   f'the lead tab. {tabs} Rex starts Claude and Codex workers. ')
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
                       f'ask it with {ask_gate_cmd}, one exact action per gate; it goes to the front door, which asks the owner. '
                       if front else 'ask the owner in your own pane: a Rex job started locally has no phone, so fleet-job ask '

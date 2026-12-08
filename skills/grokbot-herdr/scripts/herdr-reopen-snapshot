@@ -261,7 +261,7 @@ def reopen_sh(ws, owner, tabs, when, job):
         '  "$H" agent start "$n" --kind "$k" --pane "$p" --timeout 90000 -- ${r[@]+"${r[@]}"} "$@" >/dev/null \\',
         '    || echo "WARN $n: agent start did not confirm; read its pane" >&2',
         '  "$H" agent read "$n" --source visible --lines 30 || true   # clear any startup dialog first (herdr-fleet failure-modes)',
-        '  if [ "$PROMPT" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a herdr fleet. Read $b and do everything it says."; fi',
+        '  if [ "$PROMPT" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a stampede fleet. Read $b and do everything it says."; fi',
         '}',
     ]
     k = 0

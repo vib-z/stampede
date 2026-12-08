@@ -25,10 +25,10 @@ herdr agent list | jq -r '.result.agents[] | "\(.pane_id) \(.name // "-") \(.age
 
 - **Workspace = project.** Reuse the project's workspace, else `herdr workspace create --cwd <repo> --label <project> --no-focus`.
 - **Tab = workstream:** `herdr tab create --workspace <ws> --cwd <dir> --label <name> --no-focus`. `stampede new` gives the lead a tab `lead`, or the `--pane` it was given.
-- **First tab:** `workspace create` makes tab 1 with a root pane: rename it for the first workstream (`herdr tab rename` on `.result.tab.tab_id`) and use `.result.root_pane.pane_id`. In an existing workspace, list tabs and reuse an empty one.
+- **First tab:** Split beside the last agent in the lead tab. Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
 - **Pane = one agent,** named `<role>-<scope>` (`build-api`, `review-api`), matching `[a-z][a-z0-9_-]{0,31}`, unique. `stampede start` renames the pane and gives Claude the same `-n` name.
 - **Geometry:** the pane's own rect is `herdr pane layout --pane <id> | jq '.result.layout.panes[] | select(.pane_id=="<id>") | .rect'` (`.result.layout.area` is the tab). Split right while both halves keep 80 columns, else down while both keep 15 rows. Always `--no-focus` and an explicit `--cwd`.
-- **Limits:** at most 4 panes per tab on a laptop, 6 on a big monitor (open a tab rather than shrink panes); at most 4 parallel pieces, and 6 copies of a repeated task at once. A sub-lead only past 10 items, or for a workstream of 3 or more parallel pieces.
+- **Limits:** at most 4 parallel pieces, and 6 copies of a repeated task at once. A sub-lead only past 10 items, or for a workstream of 3 or more parallel pieces.
 
 ## Where agents work
 
@@ -41,8 +41,8 @@ herdr agent list | jq -r '.result.agents[] | "\(.pane_id) \(.name // "-") \(.age
 
 ```bash
 W=<abs work dir>; B=<abs job folder>
-P=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$W" --label research --no-focus | jq -r .result.root_pane.pane_id)
-Q=$(herdr pane split --pane "$P" --direction right --cwd "$W" --no-focus | jq -r .result.pane.pane_id)
+# Set LAST to the pane ID of the last agent in this tab.
+P=$(herdr pane split --pane "$LAST" --direction right --cwd "$W" --no-focus | jq -r .result.pane.pane_id)
 stampede start "$B" research-web --pane "$P" --brief "$B/briefs/research-web.md" --report reports/research-web.md
 herdr agent read research-web --source visible --lines 30
 herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
