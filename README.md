@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/vib-z/stampede/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vib-z/stampede/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.2.6" src="https://img.shields.io/badge/version-0.2.6-black"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-black"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-black"></a>
 </p>
 
@@ -39,7 +39,7 @@ Open a terminal (the app where you type commands), with Herdr open, and run thes
 ```bash
 herdr plugin install vib-z/stampede    # shows a preview and asks y/N
 export PATH="$HOME/.local/bin:$PATH"   # add this line to your shell profile too
-stampede --version                     # 0.2.6
+stampede --version                     # 0.3.0
 stampede doctor
 ```
 

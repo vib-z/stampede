@@ -12,7 +12,7 @@
   apply();
   system.addEventListener('change', () => { if (choice === 'system') apply(); });
 
-  const PROMPT = 'Install stampede from https://github.com/vib-z/stampede using its README. Clone it to ~/stampede (if that path exists, inspect it and preserve existing files). In that folder, run ./install.sh --dry-run, then ./install.sh. Ensure ~/.local/bin is on my PATH and check that stampede --version prints 0.2.6. Run stampede doctor and report each PROBLEM line with its fix, and any missing prerequisites: Herdr (or the Rex app for Rex jobs), signed-in Claude Code, Python 3, git, jq and curl. Explain the optional tools, including Moshi for phone questions, and any remaining owner-run setup. Ask which project to trust before running herdr-trust. Stop before starting the first job.';
+  const PROMPT = 'Install stampede from https://github.com/vib-z/stampede using its README. Clone it to ~/stampede (if that path exists, inspect it and preserve existing files). In that folder, run ./install.sh --dry-run, then ./install.sh. Ensure ~/.local/bin is on my PATH and check that stampede --version prints 0.3.0. Run stampede doctor and report each PROBLEM line with its fix, and any missing prerequisites: Herdr (or the Rex app for Rex jobs), signed-in Claude Code, Python 3, git, jq and curl. Explain the optional tools, including Moshi for phone questions, and any remaining owner-run setup. Ask which project to trust before running herdr-trust. Stop before starting the first job.';
 
   addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.theme-toggle');
