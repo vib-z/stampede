@@ -10,3 +10,7 @@ html{scroll-padding-top:96px;scroll-behavior:smooth}.guide-shell{max-width:1440p
 .genre-grid figure:last-child img{object-position:center bottom}
 
 .columns{gap:24px}@media(min-width:701px) and (max-width:1000px){.columns{grid-template-columns:repeat(8,1fr);gap:16px}.columns i:nth-child(n+9){display:none}}@media(max-width:700px){.columns{gap:12px}}
+
+.painted-specimen{margin:20px 0 8px;font-size:clamp(36px,5vw,64px);font-weight:600;line-height:1;letter-spacing:-.05em;max-width:none;color:transparent!important;-webkit-text-fill-color:transparent;background:linear-gradient(100deg,#c27410 0%,#d4572a 28%,#c13f7d 56%,#6f55c8 80%,#3a6fd8 100%),url('imagery/valley.webp') center top/100% auto;background-blend-mode:multiply;-webkit-background-clip:text;background-clip:text}
+[data-theme="dark"] .painted-specimen{background:linear-gradient(100deg,#f3c36a 0%,#f2915f 30%,#de8fc4 60%,#a3acf6 86%,#8ec5ff 100%);-webkit-background-clip:text;background-clip:text}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .painted-specimen{background:linear-gradient(100deg,#f3c36a 0%,#f2915f 30%,#de8fc4 60%,#a3acf6 86%,#8ec5ff 100%);-webkit-background-clip:text;background-clip:text}}

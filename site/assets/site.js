@@ -1,4 +1,4 @@
-/* Theme before first paint, then the header, the theme toggle and the Get started copy. Storage is optional. */
+/* Theme before first paint; then the theme toggle, the mark's run, copy buttons, the star count and cards rising into view. Storage is optional. */
 (() => {
   const root = document.documentElement, system = matchMedia('(prefers-color-scheme: dark)');
   let choice = 'system';
@@ -12,6 +12,8 @@
   apply();
   system.addEventListener('change', () => { if (choice === 'system') apply(); });
 
+  const PROMPT = 'Install stampede from https://github.com/vib-z/stampede using its README. Clone it to ~/stampede (if that path exists, inspect it and preserve existing files). In that folder, run ./install.sh --dry-run, then ./install.sh. Ensure ~/.local/bin is on my PATH and check that stampede --version prints 0.2.6. Run stampede doctor and report each PROBLEM line with its fix, and any missing prerequisites: Herdr (or the Rex app for Rex jobs), signed-in Claude Code, Python 3, git, jq and curl. Explain the optional tools, including Moshi for phone questions, and any remaining owner-run setup. Ask which project to trust before running herdr-trust. Stop before starting the first job.';
+
   addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('.theme-toggle');
     const label = () => toggle.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
@@ -24,65 +26,58 @@
       label();
     });
 
-    // The Open gate run: once on load, again on hover or tap, and when Get started copies. Still under reduced motion.
+    // The Open gate run: once on load, again on hover or tap, and after a copy. Still under reduced motion.
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const replay = svg => {
-      if (reduce.matches || performance.now() - (svg.ranAt || -9999) < 2600) return;
-      svg.ranAt = performance.now();
-      svg.classList.remove('is-running'); svg.getBoundingClientRect(); svg.classList.add('is-running');
+    const mark = document.querySelector('.hero .stp-logo');
+    const replay = () => {
+      if (reduce.matches || performance.now() - (mark.ranAt || -9999) < 2600) return;
+      mark.ranAt = performance.now();
+      mark.classList.remove('is-running'); mark.getBoundingClientRect(); mark.classList.add('is-running');
     };
-    const heroMark = document.querySelector('.hero .stp-logo');
-    heroMark.ranAt = 0;
-    document.querySelectorAll('.stp-logo').forEach(svg => svg.addEventListener('pointerenter', () => replay(svg)));
-    heroMark.addEventListener('click', () => replay(heroMark));
+    mark.ranAt = 0;
+    mark.addEventListener('pointerenter', replay);
+    mark.addEventListener('click', replay);
 
-    const header = document.querySelector('.site-header');
-    let last = scrollY;
-    const onScroll = () => {
-      const y = scrollY;
-      header.toggleAttribute('data-scrolled', y > 4);
-      if (y > 96 && y > last + 2) header.toggleAttribute('data-hidden', true);
-      else if (y < last - 2 || y <= 96) header.toggleAttribute('data-hidden', false);
-      last = y;
-    };
-    addEventListener('scroll', onScroll, {passive: true});
-    onScroll();
-
-    const prompt = 'Install stampede from https://github.com/vib-z/stampede using its README. Clone it to ~/stampede (if that path exists, inspect it and preserve existing files). In that folder, run ./install.sh --dry-run, then ./install.sh. Ensure ~/.local/bin is on my PATH and check that stampede --version prints 0.2.6. Report any skipped links and missing prerequisites: Herdr, signed-in Claude Code, Python 3, git, jq and curl. Explain the optional tools, including Moshi for phone questions, and any remaining owner-run setup. Ask which project to trust before running herdr-trust. Stop before starting the first job.';
-    const go = document.querySelector('.go'), status = document.querySelector('.go-status');
-    const panel = document.querySelector('#install-prompt'), text = panel.querySelector('textarea');
-    text.value = prompt;
-    // The href stays usable without this script; with it, the link behaves as a button.
-    go.setAttribute('role', 'button');
-    go.setAttribute('aria-label', 'Get started: copy the install prompt');
+    // Copy: the install line in the hero, and the install prompt in the last section.
+    const status = document.querySelector('.copy-status');
+    const write = text => { try { return Promise.resolve(navigator.clipboard.writeText(text)); } catch { return Promise.reject(); } };
     let timer = 0;
-    const copied = () => {
-      go.classList.add('is-copied');
-      replay(heroMark);
-      status.textContent = 'Copied. Paste it into Claude Code, Codex or Cursor.';
+    const done = (el, message) => {
+      el.classList.add('is-copied');
+      replay();
+      if (status && el.closest('.hero')) status.textContent = message;
       clearTimeout(timer);
-      timer = setTimeout(() => { go.classList.remove('is-copied'); status.textContent = ''; }, 5000);
+      timer = setTimeout(() => { el.classList.remove('is-copied'); if (status) status.textContent = ''; }, 3200);
     };
-    const open = () => {
-      if (panel.showPopover) { if (!panel.matches(':popover-open')) panel.showPopover(); }
-      else panel.classList.add('is-open');
-      text.focus({preventScroll: true});
-      text.select();
-    };
-    const close = () => {
-      if (panel.hidePopover) panel.hidePopover(); else panel.classList.remove('is-open');
-      go.focus({preventScroll: true});
-    };
-    const copy = done => {
-      // Call the clipboard directly in the click handler to keep the browser's user activation.
-      let write;
-      try { write = navigator.clipboard.writeText(prompt); } catch { write = Promise.reject(); }
-      Promise.resolve(write).then(() => done(true), () => done(false));
-    };
-    go.addEventListener('click', event => { event.preventDefault(); copy(ok => ok ? copied() : open()); });
-    go.addEventListener('keydown', event => { if (event.key === ' ') { event.preventDefault(); go.click(); } });
-    panel.querySelector('.prompt-copy').addEventListener('click', () => copy(ok => { if (ok) { close(); copied(); } else { text.focus(); text.select(); } }));
+    document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => {
+      write(btn.dataset.copy).then(() => done(btn, 'Copied. Run it in a terminal, with Herdr open.'), () => { if (status) status.textContent = btn.dataset.copy; });
+    }));
+
+    const panel = document.querySelector('#install-prompt'), text = panel.querySelector('textarea'), ask = document.querySelector('.copy-prompt');
+    text.value = PROMPT;
+    const open = () => { if (panel.showPopover) { if (!panel.matches(':popover-open')) panel.showPopover(); } else panel.classList.add('is-open'); text.focus({preventScroll: true}); text.select(); };
+    const close = () => { if (panel.hidePopover) panel.hidePopover(); else panel.classList.remove('is-open'); ask.focus({preventScroll: true}); };
+    // Call the clipboard inside the click handler, to keep the browser's user activation.
+    ask.addEventListener('click', () => write(PROMPT).then(() => { ask.textContent = 'Copied. Paste it into Claude Code, Codex or Cursor.'; setTimeout(() => { ask.textContent = 'Copy a prompt that installs it for you'; }, 4000); }, open));
+    panel.querySelector('.prompt-copy').addEventListener('click', () => write(PROMPT).then(close, () => { text.focus(); text.select(); }));
     panel.querySelector('.prompt-close').addEventListener('click', close);
     addEventListener('keydown', event => { if (event.key === 'Escape' && panel.classList.contains('is-open')) close(); });
+
+    // The star count, from GitHub's public API, kept for the session. Without it the button just says GitHub.
+    const stars = document.querySelector('.stars'), count = stars.querySelector('.star-count');
+    const show = n => { if (!Number.isFinite(n)) return; count.textContent = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); stars.hidden = false; stars.closest('a').setAttribute('aria-label', `stampede on GitHub, ${n} stars`); };
+    let cached = NaN;
+    try { cached = Number(sessionStorage.getItem('stampede:stars') ?? NaN); } catch { /* Optional. */ }
+    if (Number.isFinite(cached)) show(cached);
+    else fetch('https://api.github.com/repos/vib-z/stampede').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      show(d.stargazers_count);
+      try { sessionStorage.setItem('stampede:stars', String(d.stargazers_count)); } catch { /* Optional. */ }
+    }).catch(() => {});
+
+    // Cards rise once as they come into view.
+    const cards = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window) || reduce.matches) { cards.forEach(c => c.classList.add('in')); return; }
+    const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
+    cards.forEach(c => io.observe(c));
   });
 })();

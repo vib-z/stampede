@@ -61,7 +61,7 @@ docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TR
                         CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), superpowers/specs/ (the design),
                         superpowers/plans/ (the build plans), images/
 assets/                 the poster, the teaser and the demo GIF
-site/                   the hero site: index.html, assets/
+site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
 site/brand/             the identity assets and the brand guide
 tests/                  python3 -m unittest discover tests; fake_hc.py (a fake Herdr Core),
                         fake_herdr.py (a fake Herdr TUI, for mixed jobs), fake_rex.py (a fake Rex),
