@@ -3,8 +3,8 @@
 [The landing page](index.html) is one page, laid out after the brand guide's Identity 0.2 ([brand/GUIDE.md](brand/GUIDE.md)):
 
 1. A floating pill nav: the lockup, four links, the theme switch and a GitHub button with the star count.
-2. The hero: the Open gate mark, a badge for Rex jobs, the heading with its painted second line, one paragraph, Get started, and the install command with a copy button.
-3. The job demo: one stampede job in Rex, drawn in HTML (`assets/demo.js`, `assets/demo.css`). Its caption says it is a mock-up and names the real run it follows.
+2. The hero: the Open gate mark, a Herdr plugin badge linking to the Rex preview, the heading with its painted second line, one paragraph, Get started, and the install command with a copy button.
+3. The job demo: one stampede job in Herdr with Claude Code, Codex and Cursor, drawn in HTML (`assets/demo.js`, `assets/demo.css`). Its caption says it is a mock-up and links to [a real Herdr walkthrough](../docs/GUIDE.md#use-one-job-start-to-finish).
 4. How it works: a bento of eight cards, each a lead phrase over one piece of product UI.
 5. The foundation: Herdr by default, Rex when you ask, and four short points.
 6. The last card: five command lines, a link to the install guide, and a button that copies a prompt that installs stampede for you.

@@ -1,37 +1,37 @@
-/* The job demo: one stampede job in Rex, as a timeline of events. render(t) is deterministic, so __demo.seek(t) draws any
+/* The job demo: one stampede job in Herdr, as a timeline of events. render(t) is deterministic, so __demo.seek(t) draws any
    moment (the README GIF and the launch images are captured that way). It plays while in view and holds its last frame
-   under reduced motion. A made-up job, not a recording; docs/REX.md has a real Rex run. */
+   under reduced motion. A made-up job, not a recording; docs/GUIDE.md walks through a real Herdr job. */
 (() => {
   const ASK = 'Add a pricing page with three plans. Have a second agent review it and a third write the tests.';
-  const L = 'lead', W = 'claude-w', R = 'codex-w', T = 'claude-t';
+  const L = 'lead', W = 'claude-w', R = 'codex-w', T = 'cursor-t';
   const E = [
     [0.4, 'type', 'ask', ASK, 2.6],
     [3.3, 'sent'],
     [3.4, 'status', L, 'working'],
-    [3.6, 'line', L, '$ stampede new --rex --file ask.md', 'cmd'],
-    [4.0, 'line', L, 'on Rex (--rex), repo ~/code/shop', 'dim'],
-    [4.4, 'line', L, 'in the Rex session stampede-pricing', 'dim'],
+    [3.6, 'line', L, '$ stampede new --name pricing --file ask.md', 'cmd'],
+    [4.4, 'line', L, 'DELIVERED lead-pricing (inbox file)', 'dim'],
+    [4.7, 'line', L, 'lead-pricing ~/code/herdr-jobs/jobs/2026-12-08-local-pricing', 'dim'],
     [5.0, 'line', L, '● Reading the ask.'],
-    [5.7, 'line', L, '● Plan: claude-w builds, codex-w reviews, claude-t tests, in tab build.'],
+    [5.7, 'line', L, '● Plan: claude-w builds, codex-w reviews, cursor-t tests, in tab build.'],
     [6.3, 'line', L, '? Approve the plan?', 'ask'],
     [6.3, 'status', L, 'asks you'],
     [7.3, 'line', L, '› yes', 'you'],
     [7.4, 'status', L, 'working'],
-    [7.7, 'line', L, 'STARTED claude-w (tab build)', 'ok'],
+    [7.7, 'line', L, 'DELIVERED claude-w (inbox file)', 'ok'],
     [7.8, 'status', W, 'working'],
     [8.0, 'line', W, 'reading briefs/claude-w.md', 'dim'],
-    [8.0, 'line', L, 'STARTED codex-w (tab build)', 'ok'],
+    [8.0, 'line', L, 'SUBMITTED codex-w', 'ok'],
     [8.1, 'status', R, 'idle'],
     [8.1, 'line', R, 'waiting for a commit to review', 'dim'],
-    [8.3, 'line', L, 'STARTED claude-t (tab build)', 'ok'],
+    [8.3, 'line', L, 'SUBMITTED cursor-t', 'ok'],
     [8.4, 'status', T, 'working'],
-    [8.6, 'line', T, 'reading briefs/claude-t.md', 'dim'],
+    [8.6, 'line', T, 'reading briefs/cursor-t.md', 'dim'],
     [9.0, 'line', W, 'editing app/pricing/page.tsx'],
     [9.6, 'line', T, 'writing tests/pricing.test.ts'],
     [10.1, 'line', W, 'editing app/pricing/plans.ts'],
     [10.6, 'line', T, 'which plan is the default?', 'ask'],
     [10.6, 'status', T, 'blocked'],
-    [11.1, 'line', L, '● claude-t asks which plan is the default. The ask names Team.'],
+    [11.1, 'line', L, '● cursor-t asks which plan is the default. The ask names Team.'],
     [11.3, 'line', W, 'committed 4f2a91c on feat/pricing', 'ok'],
     [11.3, 'status', W, 'idle'],
     [11.5, 'status', T, 'working'],
@@ -55,16 +55,16 @@
     [18.2, 'gate', 'approved'],
     [18.3, 'line', L, '› yes', 'you'],
     [18.4, 'status', L, 'working'],
-    [19.0, 'gate', 'hide'],
+    [19.0, 'gate', 'hidden'],
     [19.2, 'line', L, 'APPROVED 7c1e0b2: merged feat/pricing into main', 'ok'],
     [19.9, 'line', L, '● Report written. Close the job? Your call.'],
     [19.9, 'status', L, 'done'],
   ];
   const DURATION = 23.5;
-  const PANES = [[L, 'lead', 'claude', 'tab lead'], [W, 'claude-w', 'claude', 'builds'], [R, 'codex-w', 'codex', 'reviews'], [T, 'claude-t', 'claude', 'tests']];
+  const PANES = [[L, 'lead', 'claude', 'tab lead'], [W, 'claude-w', 'claude', 'builds'], [R, 'codex-w', 'codex', 'reviews'], [T, 'cursor-t', 'cursor', 'tests']];
 
   const html = `
-    <div class="jd-chrome"><span class="jd-lights"><i></i><i></i><i></i></span><span class="jd-title">stampede-pricing</span><span class="jd-app"><img src="assets/logos/rex.svg" alt="" width="12" height="12"> Rex</span></div>
+    <div class="jd-chrome"><span class="jd-lights"><i></i><i></i><i></i></span><span class="jd-title">stampede-pricing</span><span class="jd-app"><img src="assets/logos/herdr.svg" alt="" width="12" height="12"> Herdr</span></div>
     <div class="jd-ask"><span class="jd-ask-pr">›</span><span class="jd-ask-text"></span><span class="jd-caret"></span><span class="jd-ask-sent">sent to stampede</span></div>
     <div class="jd-grid">
       ${PANES.map(([id, name, kind, role]) => `
@@ -94,7 +94,10 @@
         p.textContent = b; if (c) p.className = c;
         log.append(p);
         while (log.children.length > 14) log.firstChild.remove();
-      } else if (kind === 'gate') $('.jd-gate').dataset.gate = a;
+      } else if (kind === 'gate') {
+        $('.jd-gate').dataset.gate = a;
+        $('.jd-gate-state').textContent = a === 'approved' ? 'approved' : 'waiting for you';
+      }
     };
     const render = t => {
       if (t < last) reset();

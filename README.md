@@ -8,9 +8,9 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-black"></a>
 </p>
 
-<p align="center"><img src="assets/demo.gif" alt="Demo, a drawn mock-up: one ask, add a pricing page with three plans, goes to stampede in Rex. A Claude Code lead plans it and starts three workers in panes beside it: claude-w builds, codex-w reviews, claude-t writes the tests. claude-t asks which plan is the default and the lead answers. The review passes, then a gate asks before the merge, the owner says yes, and the lead reports back." width="760"></p>
+<p align="center"><img src="assets/demo.gif" alt="Demo, a drawn mock-up: one ask, add a pricing page with three plans, goes to stampede in Herdr. A Claude Code lead plans it and starts three workers in panes beside it: claude-w builds, codex-w reviews, cursor-t writes the tests. cursor-t asks which plan is the default and the lead answers. The review passes, then a gate asks before the merge, the owner says yes, and the lead reports back." width="760"></p>
 
-<p align="center"><sub>A mock-up, not a recording: a made-up job in Rex, drawn in HTML, 7 Dec 2026. <a href="docs/REX.md#one-rex-job-start-to-finish">A real Rex run</a>.</sub></p>
+<p align="center"><sub>A mock-up of a job in Herdr, drawn in HTML, 8 Dec 2026. <a href="docs/GUIDE.md#use-one-job-start-to-finish">Follow a real Herdr job, command by command</a>.</sub></p>
 
 ## What it is
 

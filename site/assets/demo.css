@@ -19,6 +19,7 @@
 .jd-lead{grid-row:1/4}
 .jd-pane header{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-bottom:1px solid var(--jd-line);font:12.5px Geist,sans-serif;color:var(--jd-dim)}
 .jd-pane header img{border-radius:3px}
+[data-pane="cursor-t"] header img{filter:invert(1)}
 .jd-pane header b{font-weight:600;color:#eceef4}
 .jd-role{color:var(--jd-dim)}
 .jd-st{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:2px 9px;border-radius:999px;background:#1d1d22;font-size:11.5px;color:#a9acb8}
@@ -50,7 +51,6 @@
 .jd-gate[data-gate="press"] .jd-yes{transform:scale(.94);background:#e9e9e9}
 .jd-gate[data-gate="approved"]{border-color:#24503a}
 .jd-gate[data-gate="approved"] .jd-gate-state{color:var(--jd-ok)}
-.jd-gate[data-gate="approved"] .jd-gate-state::before{content:"approved · "}
 .jd-gate[data-gate="approved"] .jd-yes{background:var(--jd-ok);color:#06200f}
 @media(max-width:720px){
 .job-demo{aspect-ratio:auto;min-height:0;font-size:11.5px}
