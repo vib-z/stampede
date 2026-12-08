@@ -63,7 +63,7 @@ class New(NativeCase):
     def test_the_lead_brief_names_the_native_commands_and_only_the_recorded_yes(self):
         brief = (self.started() / 'briefs' / (LEAD + '.md')).read_text()
         for said in ('hc wait --children any', 'next', 'tree', 'hc send', 'reports', 'hc run --bg', 'At most 12 helpers',
-                     'Only the owner', 'gate-ok', 'A typed yes does not count on Core', 'finish'):
+                     'Helpers share your main tab', 'Only the owner', 'gate-ok', 'A typed yes does not count on Core', 'finish'):
             self.assertIn(said, brief)
         self.assertFalse({chr(0x2013), chr(0x2014)} & set(brief))
 

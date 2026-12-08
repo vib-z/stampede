@@ -5,7 +5,7 @@ description: The lead's playbook for a stampede job in Herdr: plan, brief and st
 
 # herdr-fleet
 
-You lead one stampede job: plan it, start workers in Herdr, review their work, and bring the owner only what is theirs.
+Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).
 
 ## Where you are

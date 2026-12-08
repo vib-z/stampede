@@ -352,7 +352,7 @@ def start_core(job, agent, kind, brief, model, effort, reports, yolo_in, cwd, le
         session = str(uuid.uuid4()) if kind == 'claude' else ''
         program = [agents_.cli(kind)] + args + (['--session-id', session] if session else [])
         job_.record(job, agent, kind, brief, args, session)
-        pointer = f'You are {agent} in a herdr fleet. Read {brief} and do everything it says.'
+        pointer = f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'
         try:
             address = core_run(job, agent, 'lead' if lead else 'worker', program + [pointer], cwd, session or None)
         except hcapi_.CoreUnknown as error:
@@ -486,7 +486,7 @@ def reopen_agent(job, agent, row, prompt, lead, pending=None, fresh=False, proof
     if kind in handed_.HANDED:  # never on Core, whatever its entry says
         print(f'UNKNOWN {agent}: Herdr Core cannot run {kind}, and it has no handed entry: start it with fleet-job start --pane')
         return 'unknown'
-    pointer = f'You are {agent} in a herdr fleet. Read {row.get("brief")} and do everything it says.'
+    pointer = f'You are {agent} in a stampede fleet. Read {row.get("brief")} and do everything it says.'
     if fresh:  # a new session, the recorded flags and the brief; nothing resumed
         if kind == 'claude':
             session = str(uuid.uuid4())

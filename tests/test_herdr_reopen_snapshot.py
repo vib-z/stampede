@@ -263,7 +263,7 @@ class ReopenSnapshot(unittest.TestCase):
         r, calls = self.reopen('--fresh', '--prompt')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn('resume', calls)
-        self.assertIn(f'herdr-send lead-demo You are lead-demo in a herdr fleet. Read {self.job}/lead.md and do everything it says.', calls)
+        self.assertIn(f'herdr-send lead-demo You are lead-demo in a stampede fleet. Read {self.job}/lead.md and do everything it says.', calls)
         self.assertEqual(calls.count('herdr-send'), 2)    # review-api has no brief recorded
 
     def test_refuses_when_label_is_open(self):

@@ -214,6 +214,9 @@ class Job:
     def block_of(self, agent):
         return json.loads((self.job / 'rex.json').read_text())['agents'][agent]['block']
 
+    def worker_pointer(self, agent):
+        return f'You are {agent} in a stampede fleet. Read {self.job / "briefs" / (agent + ".md")} and do everything it says.'
+
     def rex_block(self, agent, **change):
         """An agent's block in the fake Rex, changed first by change."""
         state, block = self.rex_state(), self.block_of(agent)
@@ -413,10 +416,10 @@ class Job:
                               '--pane', f'{self.WS}:p{n}')
             self.lead('start program', 'start', self.job, 'watch-ci', '--', 'sleep', '60')
             return
-        if self.on_rex:  # each in the tab build: the first opens it, the next splits beside it
+        if self.on_rex:  # both workers share the lead tab
             for kind in self.kinds:
                 self.lead('start ' + kind, 'start', self.job, 'build-' + kind, '--kind', kind, '--brief',
-                          valid_brief(self.job, 'build-' + kind), '--tab', 'build')
+                          valid_brief(self.job, 'build-' + kind))
             return
         for n, kind in enumerate(self.kinds, 2):
             brief = valid_brief(self.job, 'build-' + kind)
