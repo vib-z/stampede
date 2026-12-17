@@ -36,18 +36,31 @@ class RexCase(CoreCase):
         self.kicked = mock.patch.object(tui_, 'deliver_soon').start()  # a deliverer runs detached: tests play it themselves
         self.addCleanup(mock.patch.stopall)
 
-    def rex_state(self):
-        path = self.rexdir / 'state.json'
+    @contextlib.contextmanager
+    def rex_file(self):
+        """The fake's state file, under the fake's own lock: every fake call reads the whole file and writes it back under
+        that lock, so a test that reads or changes it while a thread calls the fake would otherwise read half a file, or
+        have its change written over."""
+        self.rexdir.mkdir(exist_ok=True)
+        with (self.rexdir / 'lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield self.rexdir / 'state.json'
+
+    def rex_state(self, path=None):
+        if path is None:
+            with self.rex_file() as path:
+                return self.rex_state(path)
         return json.loads(path.read_text()) if path.is_file() else {'sessions': {}, 'blocks': {}}
 
     def rex_shape(self, **fields):
-        self.rexdir.mkdir(exist_ok=True)
-        (self.rexdir / 'state.json').write_text(json.dumps({**self.rex_state(), **fields}))
+        with self.rex_file() as path:
+            path.write_text(json.dumps({**self.rex_state(path), **fields}))
 
     def block(self, block, **fields):
-        state = self.rex_state()
-        state['blocks'][block].update(fields)
-        self.rex_shape(**state)
+        with self.rex_file() as path:
+            state = self.rex_state(path)
+            state['blocks'][block].update(fields)
+            path.write_text(json.dumps(state))
 
     def rex_calls(self, verb=None):
         path = self.rexdir / 'calls'
