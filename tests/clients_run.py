@@ -7,9 +7,9 @@ did in `steps`; test_clients.py asserts them. The client's commands run with its
 Herdr (the pane's ids), outside it (an app's command: no Herdr ids, no Herdr process above it), over ssh (the same,
 under a process named sshd), or in a Rex pane (REX_BLOCK, under a process named rex). The lead's commands run with the
 lead's own environment. Nothing touches a real Herdr, Herdr Core, Rex or agent CLI: the fake Herdr of
-test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, and tests/fake_rex.py as a Rex pane finds
-it (REX_BIN_DIR, for a chat in Rex and a Rex job's lead) or as any other shell does: through the REX line install.sh saves
-in the settings file, with no REX in the environment (docs/REX.md#the-rex-cli).
+test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, and tests/fake_rex.py as a real Rex CLI
+is found (docs/REX.md#the-rex-cli): first on PATH, its folder in REX_BIN_DIR, as in a Rex pane (a chat in Rex, a Rex job's
+lead), and through the REX line install.sh saves in every other client's settings file, with no REX in the environment.
 tests/test_json.py plays the same steps plain and with --json.
 """
 from datetime import datetime
@@ -136,8 +136,9 @@ class Job:
         rex_bin = self.root / 'rex-bin'   # the folder a Rex pane's REX_BIN_DIR names
         rex_bin.mkdir()
         (rex_bin / 'rex').symlink_to(FAKE_REX)
-        self.rex_pane = {'REX_SERVER': 'unix:///fake/server.sock', 'REX_BIN_DIR': str(rex_bin)}  # what Rex sets in its panes, REX_BLOCK aside
-        if self.row['where'] != 'rex':   # a chat in Rex has no saved REX: Rex's own REX_BIN_DIR finds it
+        self.rex_pane = {'REX_SERVER': 'unix:///fake/server.sock', 'REX_BIN_DIR': str(rex_bin),   # what Rex sets in its panes,
+                         'PATH': f'{rex_bin}:' + self.base['PATH']}                              # REX_BLOCK aside: the fake first
+        if self.row['where'] != 'rex':   # a chat in Rex has no saved REX: its PATH finds the fake
             settings = self.home / '.config/stampede/config'
             settings.parent.mkdir(parents=True)
             settings.write_text(f"REX='{FAKE_REX}'  # the Rex CLI, saved by install.sh\n")

@@ -116,6 +116,19 @@ class Install(unittest.TestCase):
         self.assertIn(f'skip saving REX: its path {quoted}/rex cannot be written as a setting', result.stdout)
         self.assertFalse(settings.exists())
 
+    @unittest.skipIf(os.geteuid() == 0, 'root writes a read-only file')
+    def test_a_settings_file_it_cannot_write_is_a_skip_not_a_failed_install(self):
+        settings = self.home / '.config/stampede/config'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('HC=hc\n')
+        settings.chmod(0o444)   # as a home-manager or Nix setup leaves it
+        self.addCleanup(settings.chmod, 0o644)
+        pane = self.rex_bin_dir()
+        result = self.run_install(env={**self.env, 'REX_BIN_DIR': str(pane)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"skip saving REX: could not write {settings}; add REX='{pane}/rex' there yourself\n", result.stdout)
+        self.assertEqual(settings.read_text(), 'HC=hc\n')
+
     def test_a_line_without_its_newline_gets_one_before_rex(self):
         settings = self.home / '.config/stampede/config'
         settings.parent.mkdir(parents=True)

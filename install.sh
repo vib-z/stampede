@@ -256,7 +256,8 @@ WantedBy=timers.target' && n=$((n+1))
 linux_timers
 # REX in the settings file (docs/REX.md#the-rex-cli): the Rex CLI herdr_rex_cli finds, saved so a shell without it on
 # PATH, such as a non-interactive ssh shell or a service, finds the same one. A file that sets REX already is left as it
-# is, and so is one the line would push past what the relay scripts read (4 KB, 100 lines). Delete the line to undo it.
+# is, and so is one it cannot write or the line would push past what the relay scripts read (4 KB, 100 lines): a REX it
+# cannot save is a skip line, never a failed install. Delete the line to undo it.
 save_rex() {
   local file=$herdr_settings_file line lead="" size=0 lines=0
   herdr_rex_cli || { echo "skip saving REX: $herdr_rex_fix"; return 0; }
@@ -277,7 +278,9 @@ save_rex() {
     echo "skip saving REX: $file would pass 100 lines or 4 KB, and then nothing reads it; add REX='$herdr_rex' there yourself"; return 0
   fi
   if [ "$DRY" = 1 ]; then echo "would save REX=$herdr_rex in $file (from $herdr_rex_from)"; return 0; fi
-  mkdir -p "$(dirname "$file")" && printf '%s%s\n' "$lead" "$line" >>"$file" || stopped "could not write $file"
+  if ! { mkdir -p "$(dirname "$file")" && printf '%s%s\n' "$lead" "$line" >>"$file"; } 2>/dev/null; then
+    echo "skip saving REX: could not write $file; add REX='$herdr_rex' there yourself"; return 0
+  fi
   echo "saved REX=$herdr_rex in $file (from $herdr_rex_from)"
 }
 save_rex
