@@ -324,7 +324,7 @@ class New(JobCase):
             self.assertEqual((record['label'], record['agents'][f'lead-{name}']['tab']), (f'stampede-{name}', 'lead'))
             self.assertEqual(job_.roster(job), ({f'lead-{name}': 'claude'}, f'lead-{name}'))
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
-        self.assertTrue(all(c[0] in ('ls', 'new', 'block', 'do') for c in self.rex_calls()), self.rex_calls())
+        self.assertTrue(all(c[0] in ('ls', 'new', 'block', 'do', 'capture') for c in self.rex_calls()), self.rex_calls())
 
     def test_the_lead_brief_is_in_rex_terms(self):
         brief = (self.made() / 'briefs/lead-demo.md').read_text()

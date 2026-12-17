@@ -1,0 +1,13 @@
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  2 new MCP servers found in this project
+  Select any you wish to enable.
+
+  MCP servers may execute code or access system resources. All tool calls require approval. Learn more in the MCP
+  documentation.
+
+  ❯ [✔] shadcn
+    [✔] scratch-echo
+       Enable selected
+
+  space to select · esc to reject all

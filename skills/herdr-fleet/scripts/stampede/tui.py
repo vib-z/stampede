@@ -316,17 +316,61 @@ def mark_read(job, agent, path, end, lines, ack=True):
         os.replace(temporary, ack_path)  # reopen reads it without the wake lock
 
 
+MCP_ONE = re.compile(r'New MCP server found in (this project|\.mcp\.json): \S')
+MCP_SAFE = 'Continue without using this MCP server'
+MCP_FOOTER = re.compile(r'enter to confirm · esc to reject', re.I)
+MCP_SKIPPED = f'Claude asked about a new project MCP server: stampede pressed Enter on its default, "{MCP_SAFE}"'
+
+
+def claude_mcp_prompt(screen):
+    """True only when the screen ends in Claude's prompt about one new project MCP server with its safe choice selected,
+    so Enter turns no server on: 'New MCP server found in this project: <name>', the marker ❯ on 'Continue without
+    using this MCP server', and 'enter to confirm · esc to reject' as the last row. A narrow pane wraps the rows, so
+    they are read joined. Claude asks about two or more servers with a checklist that has every server ticked, where
+    Enter turns them all on: never matched, nor any other dialog. Read live from Claude Code 2.1.352 on 17 Dec 2026:
+    tests/fixtures/claude-2.1.352."""
+    rows = [row for row in (' '.join(ESCAPE.sub('', row).split()) for row in screen.splitlines()) if row]
+    marks = [i for i, row in enumerate(rows) if row.startswith('❯')]
+    if not marks or not MCP_FOOTER.fullmatch(rows[-1]):
+        return False
+    chosen = ' '.join(rows[marks[-1]:-1])[1:].strip()
+    return chosen == MCP_SAFE and bool(MCP_ONE.search(' '.join(rows[:marks[-1]])))
+
+
+def mcp_skipped(agent):
+    """Enter for a Claude agent whose screen shows its MCP prompt with the safe choice selected (claude_mcp_prompt);
+    True when it was pressed. A screen Herdr does not give is no prompt."""
+    try:
+        if not claude_mcp_prompt(screen_of(agent)):
+            return False
+    except ValueError:
+        return False
+    herdrapi_.herdr('agent', 'send-keys', agent, 'enter')
+    print(MCP_SKIPPED)
+    return True
+
+
 def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
-    when a dialog is up during start (the name stays usable), or reports blocked once it is up."""
+    when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call
+    Claude's MCP prompt any of these, idle too, so a Claude agent's screen is read as well: on that prompt stampede
+    presses Enter once (mcp_skipped) and waits again. A second press is never blind: one more prompt stays held."""
     try:
         herdrapi_.herdr('agent', 'start', agent, '--kind', kind, '--pane', pane, '--timeout', '90000', '--', *args)
+        held = False
     except herdrapi_.HerdrError as error:
         if error.code != 'agent_not_ready':
             raise
-        return True
-    ready = herdrapi_.herdr('agent', 'wait', agent, '--until', 'idle', '--until', 'done', '--until', 'blocked', '--timeout', '30000')
-    return ready.get('agent', {}).get('agent_status') == 'blocked'
+        held = True
+    pressed = False
+    while True:
+        if not held:
+            ready = herdrapi_.herdr('agent', 'wait', agent, '--until', 'idle', '--until', 'done', '--until', 'blocked',
+                                    '--timeout', '30000')
+            held = ready.get('agent', {}).get('agent_status') == 'blocked'
+        if kind != 'claude' or pressed or not mcp_skipped(agent):
+            return held
+        pressed, held = True, False
 
 
 def pane_yolo(pane, yolo_in, lead):

@@ -574,6 +574,7 @@ def parse_and_run(argv):
     sub.add_parser('_deliver').add_argument('job')
     sub.add_parser('_wake').add_argument('job')
     sub.add_parser('_autoclose').add_argument('job')
+    p = sub.add_parser('_mcp-skip'); p.add_argument('job'); p.add_argument('address')  # native.launch: a new Claude helper
     sub.add_parser('_rex-event')  # rex-watch.lua hands it one event as JSON on stdin
     sub.add_parser('_rex-watch')  # herdr-event-rex: the watcher of every open Rex job
     p = sub.add_parser('_ask'); p.add_argument('job'); p.add_argument('--command'); p.add_argument('--option', action='append', default=[])
@@ -818,6 +819,9 @@ def run(a):
         return tui_.deliver(a.job)
     if a.cmd == '_autoclose':
         return autoclose_.run(a.job)
+    if a.cmd == '_mcp-skip':
+        hcapi_.target(a.job)
+        return native_.settle(a.job, a.address) or 0
     if a.cmd == '_rex-event':
         return rex_.hear(json.loads(sys.stdin.read() or '{}'))
     if a.cmd == '_rex-watch':
