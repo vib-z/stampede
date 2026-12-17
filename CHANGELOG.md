@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1 (17 Dec 2026)
+
+stampede finds the Rex CLI in any shell, even where `rex` is not on `PATH`. To update: `stampede update`, or `herdr plugin update stampede --yes` in a plugin install.
+
 - **stampede finds the Rex CLI in any shell.** Before, `stampede new --rex`, the Rex watcher, `herdr-doctor --rex` and `install.sh` each looked only at `REX`, else `rex` on `PATH`, so a command over `ssh` or a service, where `rex` is not on `PATH`, needed `REX` set by hand, and `stampede new --rex` never read the `REX` in your settings file. Now they share one lookup: `REX` (from the environment, else the settings file), then `rex` on `PATH`, `$REX_BIN_DIR/rex`, the macOS app's own place, and on Linux `~/.local/bin`, `/usr/local/bin` and `/usr/bin`. A `REX` that names no program is an error, never skipped. `install.sh` saves the CLI it finds as `REX` in `~/.config/stampede/config` when the file does not set it (`--dry-run` says `would save`), and `doctor --rex` prints `ok rex at <path> (from <where>)`, or each place it looked ([docs/REX.md](docs/REX.md#the-rex-cli)).
 
 ## 0.3.0 (8 Dec 2026)
