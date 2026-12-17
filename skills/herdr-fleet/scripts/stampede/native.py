@@ -563,6 +563,7 @@ def launch(job, key, request, parent, terminals, existing=None, checked=False):
                     + (['--session-id', session] if session else []) + [prompt])
         if existing:
             adopt(job, request, existing, argv)
+            check_mcp(job, kind, existing['address'])
             return existing
         shown = run(job, name, tags, request['cwd'], argv, parent['address'], request['outlive'])
     except ValueError as error:

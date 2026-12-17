@@ -124,12 +124,13 @@ class Rex(RexCase):
             started, out, keys = self.wait(screen=screen, records=[{'state': 'blocked'}])
             self.assertEqual((started, out, keys), ('blocked', '', []), name)
 
-    def test_the_status_read_before_the_key_is_not_taken_for_a_new_dialog(self):
-        before = {'state': 'blocked', 'updated_at': '1'}
-        for after, then in (({'state': 'working', 'updated_at': '2'}, 'started'), ({'state': 'blocked', 'updated_at': '2'}, 'blocked')):
-            with mock.patch.object(rex_, 'status', side_effect=[before, before, after]):
-                started, out, keys = self.wait(records=[before])
-            self.assertEqual((started, out, keys), (then, SKIPPED, ['esc']), after)
+    def test_after_the_key_blocked_is_the_answer_only_at_the_timeout(self):
+        blocked, working = {'state': 'blocked'}, {'state': 'working'}
+        for reads, then in (([blocked, blocked], 'started'), ([{}, blocked], 'started'), ([blocked], 'blocked')):
+            later = reads[-1] if then == 'blocked' else working  # the prompt's own blocked, read before or after the key
+            with mock.patch.object(rex_, 'status', side_effect=lambda *a, seen=iter(reads): next(seen, later)):
+                started, out, keys = self.wait(records=[blocked])
+            self.assertEqual((started, out, keys), (then, SKIPPED, ['esc']), reads)
 
     def test_a_screen_rex_does_not_give_is_no_prompt(self):
         with mock.patch.object(rex_, 'screen', side_effect=rex_.RexError('rex capture did not answer')):
@@ -163,6 +164,17 @@ class Core(NativeCase):
         self.shape(run_error={'build-api': 'timeout'}, spawn_also=True)
         with mock.patch.object(native_.base_, 'detach') as detach:
             self.assertEqual(self.start('build-api')[0], 0)
+        (argv, log), = [call.args for call in detach.call_args_list]
+        self.assertEqual(argv[-3:], ['_mcp-skip', self.job, self.addresses()['build-api']])
+
+    def test_a_claude_helper_adopted_by_a_later_next_gets_the_check_too(self):
+        self.started()
+        self.shape(run_error={'build-api': 'timeout'}, spawn_also=True, lookup_error='timeout')
+        with mock.patch.object(native_.base_, 'detach') as detach:
+            self.assertEqual(self.start('build-api')[0], 1)  # UNKNOWN: Core answered neither the run nor the look
+            self.shape(lookup_error=None, ls_error=None)  # Core answers again
+            code, out = self.quiet(native_.next_, self.job)
+        self.assertIn('STARTED build-api', out)
         (argv, log), = [call.args for call in detach.call_args_list]
         self.assertEqual(argv[-3:], ['_mcp-skip', self.job, self.addresses()['build-api']])
 
