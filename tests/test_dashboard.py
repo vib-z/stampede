@@ -91,12 +91,16 @@ class Dashboard(unittest.TestCase):
         locked = self.job('2026-01-06-local-locked', now - 5 * DAY, {'finished': 'shipped', 'scratch/x': ''}) / 'scratch'
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o700)
+        unlisted = self.job('2026-01-07-local-unlisted', now - 6 * DAY, {'finished': 'shipped', 'scratch/x': ''}) / 'scratch'
+        unlisted.chmod(0o400)
+        self.addCleanup(unlisted.chmod, 0o700)
         (self.jobs / 'not-a-job').mkdir()
         rows, order = self.rows()
         self.assertEqual(order, ['2026-01-03-local-runs', '2026-01-02-local-waits', '2026-01-01-local-done', '2026-01-04-local-stale',
-                                 '2026-01-05-local-report', '2026-01-06-local-locked'], 'newest start first; a folder with no lead or ask.md is no job')
-        runs, waits, done, stale, report, locked = (rows[n] for n in order)
-        self.assertEqual(locked['state'], 'done', 'a folder inside it that cannot be listed leaves the job on the board')
+                                 '2026-01-05-local-report', '2026-01-06-local-locked', '2026-01-07-local-unlisted'],
+                         'newest start first; a folder with no lead or ask.md is no job')
+        runs, waits, done, stale, report, locked, unlisted = (rows[n] for n in order)
+        self.assertEqual((locked['state'], unlisted['state']), ('done', 'done'), 'what it cannot read never hides the job')
         self.assertEqual((done['state'], done['gates_open'], done['msg'], done['summary'], done['owner']),
                          ('done', 0, 'PR 12 merged; report in reports/lead.md', 'PR 12 merged; report in reports/lead.md', 'sample-bot'),
                          'a finished job waits on nobody, whatever gates it left')
@@ -134,8 +138,8 @@ class Dashboard(unittest.TestCase):
         del self.env['FLEET_JOBS_ROOT']
         self.settings(f'jobs_root = "{self.home / "jobs-root"}"\n')
         subprocess.run([str(STAMPEDE), 'dashboard'], env=self.env, cwd=self.home, capture_output=True, timeout=30)
-        self.assertEqual(called.read_text().splitlines()[:2], ['dash', str(ROOT / 'dashboards/stampede.toml')],
-                         'a root from the config file reaches a new Rex pane: the board opens beside yours')
+        self.assertEqual(called.read_text().splitlines()[:2], ['dash', '--inline'],
+                         'a new Rex pane would not see a config folder set only here either: the board stays in your pane')
 
     def test_the_board_setting_names_another_board_and_text_needs_no_faceplate(self):
         called = self.faceplate()

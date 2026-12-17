@@ -26,7 +26,7 @@ stampede dashboard
 ```
 
 - **The first time,** Faceplate shows the exact command its source runs, `stampede dashboard --json`, and asks y or N. Press `y`. It asks again when the command, the path of the program it runs or the folder the board lives in changes, as it does once after you save the board in Faceplate's library ([below](#settings)).
-- **Where it opens:** in the current terminal. Inside Rex it opens in a new pane beside yours, except when `FLEET_JOBS_ROOT` is set in your environment or `jobs_root` is a relative path: a new Rex pane would not carry that, so the board opens in your pane (`faceplate dash --inline`). With its output piped, Faceplate prints the board once as text; until you have said yes, its panels say `not confirmed`.
+- **Where it opens:** in the current terminal. Inside Rex too it opens in your own pane (`faceplate dash --inline`): a new Rex pane would get only part of your environment, such as no `FLEET_JOBS_ROOT` or `XDG_CONFIG_HOME`, and could show another jobs folder. `faceplate dash <board>`, run by hand, still opens beside yours. With its output piped, Faceplate prints the board once as text; until you have said yes, its panels say `not confirmed`.
 - **It refreshes** every 10 seconds while it is open.
 
 This is the board on three scratch jobs, read from a Herdr pane on 17 Dec 2026, with Faceplate 0.1.3 (the job folders' paths cut short):

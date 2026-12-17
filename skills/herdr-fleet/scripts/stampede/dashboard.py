@@ -39,14 +39,19 @@ def open_gates(folder):
 
 
 def last_change(folder):
-    """The newest change in the folder, one level down too: a worker that rewrites reports/<lane>.md counts."""
+    """The newest change in the folder, one level down too: a worker that rewrites reports/<lane>.md counts. An entry it
+    cannot read is left out, never the job."""
     paths = [folder]
     for child in folder.iterdir():
         paths.append(child)
         if child.is_dir() and not child.is_symlink():
-            with contextlib.suppress(OSError):  # a folder it may not list still leaves the job on the board
+            with contextlib.suppress(OSError):
                 paths.extend(child.iterdir())
-    return max(path.lstat().st_mtime for path in paths)
+    times = []
+    for path in paths:
+        with contextlib.suppress(OSError):
+            times.append(path.lstat().st_mtime)
+    return max(times)
 
 
 def row(folder, now):
@@ -107,9 +112,8 @@ def main(as_text=False, as_json=False):
     board_wanted, faceplate = not as_text and settings.get('dashboard.app') == 'faceplate', shutil.which('faceplate')
     if board_wanted and faceplate:
         board = settings.get('dashboard.board')
-        # Faceplate runs the source from the board's folder, and a new Rex pane gets no FLEET_JOBS_ROOT: keep the board here then
-        inline = ['--inline'] if os.environ.get('REX_BLOCK') and ('FLEET_JOBS_ROOT' in os.environ or root != Path(
-            os.path.expanduser(settings.get('jobs_root')))) else []
+        # Faceplate runs the source from the board's folder, and a new Rex pane gets only part of this environment
+        inline = ['--inline'] if os.environ.get('REX_BLOCK') else []
         os.environ['FLEET_JOBS_ROOT'] = str(root)
         sys.stdout.flush()
         try:
