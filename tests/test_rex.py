@@ -124,6 +124,10 @@ class FindsTheCli(CoreCase):
         self.assertEqual(self.found(REX=str(mine)), (str(mine), 'REX in the environment'))
         self.assertEqual(self.found(), (str(saved), f'REX in {self.settings}'))
 
+    def test_a_rex_path_with_a_newline_in_it_still_runs(self):
+        odd = self.place(self.root / 'two\nlines/rex')   # 0.3.0 ran it; nothing saves such a REX, but one exported works
+        self.assertEqual(self.found(REX=str(odd)), (str(odd), 'REX in the environment'))
+
     def test_a_rex_that_names_no_program_is_an_error_and_never_falls_through(self):
         self.place(self.bin / 'rex')
         for value in (str(self.root / 'gone/rex'), 'no-such-rex'):

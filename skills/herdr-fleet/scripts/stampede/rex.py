@@ -12,7 +12,7 @@ START_WAIT = 60  # seconds new and start wait for an agent's first status
 SEND_WAIT = 15  # seconds a typed line has to move the agent's status
 STATUS = 'com.superlogical.terminal.program_status'
 PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
-FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\n%s\\n" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'
+FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
 
 
 class RexError(RuntimeError):
@@ -28,9 +28,9 @@ def cli():
         done = subprocess.run(['/bin/bash', '-c', FIND, 'herdr_rex_cli', str(PLATFORM)], capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RexError(f'could not look for the Rex CLI ({base_.line(error)})') from None
-    found = done.stdout.splitlines()
-    if done.returncode or len(found) != 2:
-        raise RexError(found[0] if found else f'could not look for the Rex CLI ({base_.line(done.stderr) or "exit " + str(done.returncode)})')
+    found = done.stdout.split('\0')
+    if done.returncode or len(found) != 3:
+        raise RexError(done.stdout.strip() or f'could not look for the Rex CLI ({base_.line(done.stderr) or "exit " + str(done.returncode)})')
     return found[0], found[1]
 
 
