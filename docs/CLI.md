@@ -126,7 +126,7 @@ A Core job's commands, one by one (what each does: [CORE-NATIVE.md](CORE-NATIVE.
 | `reopen` | only `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `NOT TOLD` | any `FAILED` restart | policy refusal, wrong backend, or `--fresh` or `--rerun-programs` on a finished job |
 | `close` | every `CLOSED` | any `FAILED`; the rest still closed | from inside the subtree, no such agent, not a native job |
 
-Before its result line, `new` or `start` may print `Claude asked about a new project MCP server: stampede pressed Enter on its default, "Continue without using this MCP server"`: the new Claude agent showed that prompt with its safe choice selected, and stampede pressed Enter once ([SAFETY.md](SAFETY.md#always-true)). On a native job a Claude helper's start leaves that check to the hidden `_mcp-skip <job> <address>`, run in the background; it logs to `<job>/mcp-skip.log`.
+Before its result line, `new` or `start` may print `Claude asked about a new project MCP server: stampede pressed Esc, which leaves it off as "Continue without using this MCP server" does`: the new Claude agent showed that prompt with its safe choice selected, and stampede pressed Esc once ([SAFETY.md](SAFETY.md#always-true)). On a native job a Claude helper's start leaves that check to the hidden `_mcp-skip <job> <address>`, run in the background; it logs to `<job>/mcp-skip.log`.
 
 `hook`, `_deliver` and `_wake` exit 0 and do nothing on a Core job; `_reopen` exits 2 there and names `stampede reopen`.
 

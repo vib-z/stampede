@@ -79,7 +79,7 @@ Herdr reports most of these as `idle`, not `blocked`: read the screen (`herdr ag
 | Codex "Hooks need review" (after trust, and again in a fresh worktree) | `herdr agent rename <pane> <name>` if the name is missing, then `down down enter`: continue without trusting |
 | Codex "Update available" (start returns `agent_not_ready`) | `esc` skips it. Never Enter: "Update now" runs npm and Codex exits |
 | Kimi or Gemini folder trust | `enter` on the highlighted trust option. Gemini then asks how to sign in: stop and tell the owner |
-| Claude "New MCP server found in this project" (one server) | Nothing: `stampede new` and `start` press `enter` on it themselves, only while the default, "Continue without using this MCP server", is selected |
+| Claude "New MCP server found in this project" (one server) | Nothing: `stampede new` and `start` press `esc` on it themselves, only while the default, "Continue without using this MCP server", is selected |
 | Claude "2 new MCP servers found in this project" (a checklist, every server ticked) | `esc` rejects them all. Never Enter: it turns on every ticked server |
 
 - Use `herdr agent send-keys`, not `pane send-keys`: only the former is allowed.
