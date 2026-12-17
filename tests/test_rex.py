@@ -89,7 +89,85 @@ class FakeRex(RexCase):
     def test_a_missing_cli_names_rex(self):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'nowhere/rex')}), self.assertRaises(rex_.RexError) as raised:
             rex_.rex('ls')
-        self.assertIn('set REX to it', str(raised.exception))
+        self.assertEqual(str(raised.exception), f'{self.root}/nowhere/rex not found: REX in the environment names no program; set it '
+                                                "to the Rex CLI's full path, or remove it to look on PATH and where Rex installs it")
+
+
+SYSTEM_REX = ('/usr/local/bin/rex', '/usr/bin/rex')  # Rex's Linux tarball and package: a test cannot place or hide them
+MAC_APP = 'Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex'
+
+
+class FindsTheCli(CoreCase):
+    """rex.cli(): herdr_rex_cli in herdr-platform, the one resolver of the Rex CLI (docs/REX.md#the-rex-cli). Its order:
+    REX (the environment, else the settings file), rex on PATH, $REX_BIN_DIR/rex, the macOS app, Rex's Linux installs."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = Path(os.environ['HOME'])
+        self.settings = self.home / '.config/stampede/config'
+
+    def place(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(FAKE_REX)
+        return path
+
+    def found(self, **env):
+        with mock.patch.dict(os.environ, env):
+            return rex_.cli()
+
+    def test_rex_from_the_environment_wins_over_the_settings_file_and_path(self):
+        mine, saved = self.place(self.root / 'mine/rex'), self.place(self.root / 'saved dir/rex')
+        self.place(self.bin / 'rex')
+        self.settings.parent.mkdir(parents=True)
+        self.settings.write_text(f"REX='{saved}'  # the Rex CLI\n")
+        self.assertEqual(self.found(REX=str(mine)), (str(mine), 'REX in the environment'))
+        self.assertEqual(self.found(), (str(saved), f'REX in {self.settings}'))
+
+    def test_a_rex_path_with_a_newline_in_it_still_runs(self):
+        odd = self.place(self.root / 'two\nlines/rex')   # 0.3.0 ran it; nothing saves such a REX, but one exported works
+        self.assertEqual(self.found(REX=str(odd)), (str(odd), 'REX in the environment'))
+
+    def test_a_rex_that_names_no_program_is_an_error_and_never_falls_through(self):
+        self.place(self.bin / 'rex')
+        for value in (str(self.root / 'gone/rex'), 'no-such-rex'):
+            with self.subTest(value), self.assertRaises(rex_.RexError) as raised:
+                self.found(REX=value)
+            self.assertTrue(str(raised.exception).startswith(f'{value} not found: REX in the environment names no program'))
+
+    def test_then_rex_on_path_then_rex_bin_dir_then_the_macos_app_then_the_linux_user_install(self):
+        linux = self.place(self.home / '.local/bin/rex')
+        self.assertEqual(self.found(), (str(linux), "Rex's user install on Linux"))
+        mac = self.place(self.home / MAC_APP)
+        self.assertEqual(self.found(), (str(mac), "the Rex app's place on macOS"))
+        pane = self.place(self.root / 'pane-bin/rex')
+        self.assertEqual(self.found(REX_BIN_DIR=str(pane.parent)), (str(pane), 'REX_BIN_DIR'))
+        on_path = self.place(self.bin / 'rex')
+        self.assertEqual(self.found(REX_BIN_DIR=str(pane.parent)), (str(on_path), 'PATH'))
+
+    def test_a_file_that_is_not_executable_is_passed_over(self):
+        mac = self.home / MAC_APP
+        mac.parent.mkdir(parents=True)
+        mac.write_text('not a program')
+        linux = self.place(self.home / '.local/bin/rex')
+        self.assertEqual(self.found(), (str(linux), "Rex's user install on Linux"))
+
+    @unittest.skipIf(any(os.path.exists(p) for p in SYSTEM_REX), 'Rex is installed here for Linux: a lookup finds it')
+    def test_none_found_names_every_place_it_looked_and_runs_nothing(self):
+        with self.assertRaises(rex_.RexError) as raised:
+            self.found(REX_BIN_DIR=str(self.root / 'pane-bin'))
+        self.assertEqual(str(raised.exception), (
+            f'no Rex CLI found: not on PATH, nor at {self.root}/pane-bin/rex, {self.home}/{MAC_APP}, {self.home}/.local/bin/rex, '
+            f'/usr/local/bin/rex or /usr/bin/rex; install Rex, or set REX in {self.settings} to its full path'))
+
+    def test_rex_runs_the_cli_it_found_and_the_lookup_never_runs_it(self):
+        mac = self.place(self.home / MAC_APP)
+        fake = self.root / 'fake-rex'
+        with mock.patch.dict(os.environ, {'FAKE_REX': str(fake)}):
+            self.assertEqual(rex_.cli(), (str(mac), "the Rex app's place on macOS"))
+            self.assertFalse((fake / 'calls').exists(), 'the lookup runs nothing')
+            rex_.rex('ls')
+        self.assertEqual([json.loads(row)[1:] for row in (fake / 'calls').read_text().splitlines()], [['ls']])
 
 
 class Send(RexCase):
@@ -1221,8 +1299,9 @@ class Watch(JobCase):
         stub.chmod(0o755)
         return stub, Path(str(stub) + '.calls')
 
-    def watched(self, stub, looks):
-        """rex_.watch() with REX=stub; looks(n) runs at the n-th pause between looks, and may raise KeyboardInterrupt."""
+    def watched(self, stub, looks, env=None):
+        """rex_.watch() with REX=stub (or env instead); looks(n) runs at the n-th pause between looks, and may raise
+        KeyboardInterrupt."""
         home, count, sleep = self.root / 'events-home', [], time.sleep
 
         def look(seconds):
@@ -1230,7 +1309,7 @@ class Watch(JobCase):
                 return sleep(seconds)
             count.append(seconds)
             looks(len(count), home)
-        with mock.patch.dict(os.environ, {'REX': str(stub), 'HERDR_EVENTS_HOME': str(home)}), \
+        with mock.patch.dict(os.environ, {**({'REX': str(stub)} if env is None else env), 'HERDR_EVENTS_HOME': str(home)}), \
                 mock.patch.object(rex_.time, 'sleep', look), self.assertRaises(KeyboardInterrupt), \
                 contextlib.redirect_stdout(io.StringIO()) as said:
             rex_.watch()
@@ -1249,8 +1328,25 @@ class Watch(JobCase):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'no-rex'), 'HERDR_EVENTS_HOME': str(self.root / 'events-home')}), \
                 contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(rex_.watch(), 1)
-        self.assertEqual(said.getvalue(), f'herdr-event-rex: cannot run {self.root / "no-rex"} (No such file or directory): set REX in '
-                                          '~/.config/stampede/config to the Rex CLI\n')
+        self.assertEqual(said.getvalue(), f'herdr-event-rex: {self.root / "no-rex"} not found: REX in the environment names no program; '
+                                          "set it to the Rex CLI's full path, or remove it to look on PATH and where Rex installs it\n")
+
+    def test_with_rex_unset_it_runs_the_cli_the_resolver_finds(self):
+        job = self.made()
+        stub, _ = self.stub('exec sleep 60\n')
+        pane = self.root / 'pane-bin'
+        pane.mkdir()
+        (pane / 'rex').symlink_to(stub)
+        calls = pane / 'rex.calls'   # the stub logs beside the name it ran as
+
+        def looks(n, home):
+            self.until(calls.is_file)
+            raise KeyboardInterrupt
+        (self.bin / 'rex').unlink()   # RexCase's fake, on PATH and named by REX
+        with mock.patch.dict(os.environ):
+            del os.environ['REX']
+            self.watched(stub, looks, env={'REX_BIN_DIR': str(pane)})
+        self.assertEqual(calls.read_text().split('|')[0], f'--autostart=false do -s {rex_.load(job)["session"]} {rex_.WATCH}')
 
     def test_one_rex_do_per_open_job_naming_its_session_until_finish_and_a_heartbeat_per_job(self):
         job = self.made()

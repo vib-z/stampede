@@ -6,6 +6,7 @@ A job runs here only when you ask for it. The default is the Herdr TUI.
 - [When a job runs on Rex](#when-a-job-runs-on-rex)
 - [The parts of a Rex job](#the-parts-of-a-rex-job)
 - [Check the computer first](#check-the-computer-first)
+- [The Rex CLI](#the-rex-cli)
 - [One Rex job, start to finish](#one-rex-job-start-to-finish)
 - [Telling an agent](#telling-an-agent)
 - [Questions and gates](#questions-and-gates)
@@ -46,19 +47,35 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 
 ## Check the computer first
 
-Install and open the Rex app (on Linux, start its server), then run `stampede doctor --rex` ([Setup](SETUP.md#rex)). Outside a Rex pane the CLI may not be on `PATH`: set `REX` to it (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints its path).
+Install and open the Rex app (on Linux, start its server), then run `stampede doctor --rex` ([Setup](SETUP.md#rex)). It finds the `rex` CLI even where it is not on `PATH` ([The Rex CLI](#the-rex-cli)).
 
 ```text
 $ stampede doctor --rex
 ...
-ok rex on PATH
-ok rex 0.1.0-preview.25 (API revision 24)
+ok rex at ~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex (from the Rex app's place on macOS)
+ok rex 1.0.2-snapshot.3291 (API revision 47)
 ok Rex server answers
 ok backend rex
 ...
 ```
 
-The real output, 2 Dec 2026, in a Rex pane, cropped to the Rex lines. Outside a Rex pane, with `REX` set, the first line is `ok rex at <its path>`. With the Rex app closed it is `PROBLEM Rex server not running: open the Rex app (this check never starts it)`, exit 1.
+The real output, 17 Dec 2026, on macOS, from a shell with only `/usr/bin:/bin` on `PATH`, no `REX` and no settings file, cropped to the Rex lines. With the Rex app closed the third line is `PROBLEM Rex server not running: open the Rex app (this check never starts it)`, exit 1.
+
+## The Rex CLI
+
+stampede finds the `rex` CLI one way everywhere: `stampede new --rex`, the Rex watcher, `stampede doctor --rex` and `install.sh` share one lookup (`herdr_rex_cli` in `herdr-platform`). It takes the first of these:
+
+1. `REX`, from the environment, else from your settings file (`~/.config/stampede/config`). When `REX` holds a value it is the only place looked, so a `REX` that names no program is an error and a wrong setting shows. An empty `REX` in the environment counts as unset, and hides the settings file's.
+2. `rex` on `PATH`.
+3. `$REX_BIN_DIR/rex`. Rex sets `REX_BIN_DIR` in each of its panes.
+4. Where the Rex app keeps it on macOS: `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`.
+5. Where Rex installs it on Linux ([Rex's install page](https://www.superlogical.com/rex/docs/linux/installation)): `~/.local/bin/rex` (`--user`), then `/usr/local/bin/rex` (`--tarball`), then `/usr/bin/rex` (a package).
+
+It only looks. It never runs the CLI, so it never starts the Rex server or app. A shell that does not read your profile, such as a command over `ssh` or a service, still finds one. With `REX` saved (below), every caller finds that same one unless its environment sets `REX`. Without it the Rex watcher, which puts `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` first on its `PATH`, may pick another copy than your shell does.
+
+`install.sh` saves the CLI it finds as `REX` in the settings file, as one line: `REX='<path>'  # the Rex CLI, saved by install.sh`. So every later shell finds that one first, unless its environment sets `REX`. It prints one line about it, in this order. `skip saving REX: <why>` when the lookup finds no CLI, for example because `REX` names no program. Else `ok REX: <file> sets it already; left as is` when the file has a `REX` line, whatever it holds. Else `saved REX=<path> in <file> (from <where>)`, or `skip saving REX: <why>` when it cannot, for example when it cannot write the file or the line would take it past what the scripts read (4 KB or 100 lines). With `--dry-run`, `would save REX=<path> in <file> (from <where>)` takes the place of `saved`, and it writes nothing. A skip or `ok` leaves the file as it is. To undo it, delete the line.
+
+`stampede doctor --rex` says which CLI it used and where from: `ok rex at <path> (from <where>)`. It looks with your own `PATH`, as `stampede new --rex` does. With none found it prints `PROBLEM no Rex CLI found: not on PATH, nor at <each place it looked>; install Rex, or set REX in <your settings file> to its full path; Rex 0.1.0-preview.25 or later`. When `REX` names no program it prints `PROBLEM <REX> not found: REX in <where> names no program; ...`.
 
 ## One Rex job, start to finish
 

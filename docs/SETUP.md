@@ -57,6 +57,7 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 - It links `scripts/stampede` (also as `fleet-job`, its first name) and every `skills/grokbot-herdr/scripts/herdr-*` helper into `~/.local/bin`.
 - Your PATH (the list of folders your terminal looks in for commands) must hold `~/.local/bin`. If a bot will run stampede over SSH, set it for non-interactive SSH shells too.
 - On Linux, when the machine supports it, it sets up the event relay's schedule for its watchdog and flusher: two systemd timers, or one loop; and, for Rex jobs, the Rex watcher's systemd user service ([LINUX](LINUX.md#the-rex-watcher)). When `--replace` first saves an older unit file of stampede's, it prints `replaced <unit> (stampede's own unit; the old one is in <backup>)`. The rest: [LINUX, the event timers](LINUX.md#the-event-timers). On macOS you load them by hand ([watchdogs](../remote/watchdogs.md)).
+- When it finds the [Rex](REX.md) CLI and your settings file does not set `REX`, it adds one line, `REX='<path>'`, to `~/.config/stampede/config`, so any shell finds Rex ([The Rex CLI](REX.md#the-rex-cli)). It prints `saved REX=<path> in <file> (from <where>)`, or `skip saving REX: <why>` when it cannot (the file cannot be written, or would grow past what the scripts read); with `--dry-run`, `would save ...` takes the place of `saved ...`.
 - It never installs Herdr or an agent CLI. Start each agent CLI once by hand to sign in.
 - Its last two lines are `New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core` and `Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)`. A `--replace` run that recorded changes in its journal prints its rollback line after them.
 
@@ -167,7 +168,7 @@ It checks your settings files too. While you have none of your own, one `ok` lin
 It also says whether [pstack](#pstack) is installed for the agent program that leads your jobs: `ok` when it is found or switched off, a `warn` with the install line when it is missing, never a `PROBLEM`.
 Then it passes on the lines of `herdr-doctor`. You can run `herdr-doctor` alone too; `stampede doctor` passes `--core`, `--tui` and `--rex` on to it.
 
-`herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), Herdr Core when `hc` is on PATH, and [Rex](#rex) when its CLI is found (`REX`, default `rex` on PATH).
+`herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), Herdr Core when `hc` is on PATH, and [Rex](#rex) when its CLI is found ([how](REX.md#the-rex-cli)).
 One usable backend is enough, and the last backend line names each usable one, such as `ok backend tui,rex`. While one is usable, the others' gaps are only `warn` lines.
 `--tui`, `--core` or `--rex` checks only that one, and each gap there is a `PROBLEM`; a bot runs that before a job on that backend. It also checks:
 - `herdr`, `jq`, `git` and `python3`, and the Herdr client and server versions;
@@ -371,14 +372,14 @@ Rex is a terminal app with sessions, tabs and panes, driven by its `rex` CLI. It
 A job runs on it only when you ask: with `stampede new --rex`, or with `backend = "rex"` in your config (`stampede config set backend rex` writes it). `auto` never picks Rex.
 
 1. Install the Rex app, 0.1.0-preview.25 or later, and open it (on Linux, start its server): stampede never starts its server.
-2. Inside a Rex pane, `rex` is on PATH. Outside one it may not be: set `REX` to the CLI's full path (inside a Rex pane, `echo $REX_BIN_DIR/rex` prints it).
+2. Run `install.sh` again. It finds the `rex` CLI, even where it is not on `PATH`, and saves it as `REX` in `~/.config/stampede/config` when that file sets none, so a shell over `ssh` and the Rex watcher find it too ([The Rex CLI](REX.md#the-rex-cli)). To pick another one, set `REX` there to its full path.
 3. Run `herdr-doctor --rex` (or `stampede doctor --rex`). It reads:
-   - `ok rex at <path>`, or `ok rex on PATH`: the CLI is there. Else `PROBLEM <rex> not found: set REX to the Rex CLI ...`.
+   - `ok rex at <path> (from <where>)`: the CLI it used, and where it found it (`REX in the environment`, `REX in <file>`, `PATH`, `REX_BIN_DIR`, or one of Rex's install places). Else `PROBLEM no Rex CLI found: ...` naming every place it looked, or `PROBLEM <REX> not found: REX in <where> names no program; ...`.
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
    - `ok backend rex` when all three pass.
    - The Rex watcher: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)` (on Linux, `herdr-event-rex`), then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, on Linux a service masked, disabled or not active (a disabled one that runs is a `warn`), a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
-4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)) when it finds the Rex CLI (`REX`, else `rex` on `PATH`), and writes its full path into the unit. On macOS set `REX` in `~/.config/stampede/config` when `rex` is not on `PATH` outside Rex.
+4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)) when it finds the Rex CLI, and writes its full path into the unit. On macOS the watcher reads the `REX` that `install.sh` saved.
 5. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
 
 ## Uninstall

@@ -1,8 +1,8 @@
 #!/bin/bash
 # herdr-doctor: read-only health check of this machine for stampede, plus the optional event relay when installed or --relay.
 # It checks each backend that is installed: the Herdr TUI when herdr is on PATH, Herdr Core when hc is, Rex when its CLI
-# is (REX, default rex). With more than one, a backend that is not usable is a warn while another one is, and the last
-# backend line says which a job can run on:
+# is found (herdr_rex_cli in herdr-platform, with the caller's PATH; it says which path, and where from). With more than
+# one, a backend that is not usable is a warn while another one is, and the last backend line says which a job can run on:
 #   ok backend tui,core,rex
 # --tui, --core or --rex checks that one only, and there each gap is a PROBLEM. With none installed it checks the TUI.
 # Herdr Core: hc, the selected core (asked on its socket), Claude's and Codex's status support, and what Herdr Core
@@ -43,7 +43,7 @@ found(){ local p; p=$(command -v "$1"); if (PATH=$CALLER_PATH; hash -r; command 
 tui=0; core=0; rex=0
 case "$only" in
   tui) tui=1;; core) core=1;; rex) rex=1;;
-  *) command -v herdr >/dev/null && tui=1; command -v "${HC:-hc}" >/dev/null && core=1; command -v "${REX:-rex}" >/dev/null && rex=1
+  *) command -v herdr >/dev/null && tui=1; command -v "${HC:-hc}" >/dev/null && core=1; PATH=$CALLER_PATH herdr_rex_cli && rex=1
      [ "$tui$core$rex" = 000 ] && tui=1;;
 esac
 for t in jq git python3; do
@@ -138,11 +138,10 @@ if system == 'Darwin' and os.path.lexists(bundle):
 PY
 }
 rex_checks(){   # the Rex CLI, its API revision, and a running server (asked with --autostart=false: never started)
-  local r=${REX:-rex} v api
-  if ! command -v "$r" >/dev/null; then
-    gap "$r not found: set REX to the Rex CLI (in a Rex pane it is \$REX_BIN_DIR/rex), Rex $REX_MIN or later"; return
-  fi
-  case $r in */*) ok "rex at $r";; *) ok "$(found "$r")";; esac
+  local r v api
+  PATH=$CALLER_PATH herdr_rex_cli || { gap "$herdr_rex_fix; Rex $REX_MIN or later"; return; }   # as stampede new --rex finds it
+  r=$herdr_rex
+  ok "rex at $r (from $herdr_rex_from)"
   read -r v api < <("$r" --autostart=false version --json 2>/dev/null | jq -r '"\(.rex_version // "") \(.api_revision // "")"' 2>/dev/null)
   if [ -z "$v" ]; then gap "rex version printed no version: reinstall Rex $REX_MIN or later"
   elif ! [ "$api" -ge "$REX_API_MIN" ] 2>/dev/null; then gap "Rex $v (API revision ${api:-none}) is older than $REX_MIN (API revision $REX_API_MIN): update Rex"

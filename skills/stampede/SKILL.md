@@ -14,7 +14,7 @@ Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). G
 1. **Size it** by herdr-fleet's sizing rule ([SKILL.md](../herdr-fleet/SKILL.md)). Small: do it here, or in one tagged Herdr pane, with no job. Big: go on.
 2. **Check:** `stampede doctor`. A `PROBLEM` stops you; a `warn` is the owner's to fix.
 3. **Repo:** `R=$(git rev-parse --show-toplevel)`, unless the owner names another. It must sit under the trust root (`stampede config show`). Then `herdr-trust "$R"`.
-4. **Ask file**, outside the repo (`ASK=$(mktemp)`): the owner's words and, when the plan was worked out here, the agreed plan and every fact the lead must not miss. It is the source of truth: a fork's transcript can miss replies.
+4. **Ask file**, outside the repo (`ASK=$(mktemp)`): the owner's words and, when the plan was worked out here, the agreed plan and every fact the lead must not miss. It is the source of truth.
 5. **Start the lead**, one line of these:
 
 ```bash
@@ -24,7 +24,7 @@ stampede new --file "$ASK" --pane "$P" --name <job> --front-door            # ou
 stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # outside Herdr, on Herdr Core
 ```
 
-   - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md)), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
+   - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md): it finds `rex` off PATH too), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
    - `--lead codex` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
    - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).

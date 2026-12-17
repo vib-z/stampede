@@ -11,6 +11,8 @@ READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
 SEND_WAIT = 15  # seconds a typed line has to move the agent's status
 STATUS = 'com.superlogical.terminal.program_status'
+PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
+FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
 
 
 class RexError(RuntimeError):
@@ -19,14 +21,23 @@ class RexError(RuntimeError):
         self.code = code  # the rex CLI's exit status: 3 not found, 4 no server
 
 
+def cli():
+    """(path, where it came from) of the Rex CLI, as herdr_rex_cli in herdr-platform finds it, the one lookup the shell
+    scripts and install.sh share; it reads REX from the settings file too. RexError with its fix when there is none."""
+    try:
+        done = subprocess.run(['/bin/bash', '-c', FIND, 'herdr_rex_cli', str(PLATFORM)], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RexError(f'could not look for the Rex CLI ({base_.line(error)})') from None
+    found = done.stdout.split('\0')
+    if done.returncode or len(found) != 3:
+        raise RexError(done.stdout.strip() or f'could not look for the Rex CLI ({base_.line(done.stderr) or "exit " + str(done.returncode)})')
+    return found[0], found[1]
+
+
 def rex(*args, as_json=False, timeout=15):
     """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status."""
     try:
-        done = subprocess.run([os.environ.get('REX', 'rex'), '--autostart=false', *args], capture_output=True, text=True,
-                              timeout=timeout)
-    except FileNotFoundError:
-        raise RexError('the Rex CLI was not found (REX, default rex on PATH): inside a Rex pane it is $REX_BIN_DIR/rex; '
-                       'set REX to it') from None
+        done = subprocess.run([cli()[0], '--autostart=false', *args], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RexError(f'rex {args[0]} did not answer ({base_.line(error)})') from None
     if done.returncode == 4:
@@ -378,16 +389,21 @@ def watch():
                 for name, (job, session) in jobs.items():
                     if name not in children:
                         print(f'{time.strftime("%Y-%m-%dT%H:%M:%S%z")} watching {session} for {job}', flush=True)
-                        cli, started = os.environ.get('REX', 'rex'), started + 1
+                        try:
+                            program = cli()[0]
+                        except RexError as error:
+                            print(f'herdr-event-rex: {error}', file=sys.stderr, flush=True)
+                            return 1
+                        started += 1
                         token = f'{os.getpid()}.{started}.{time.time_ns()}'
                         keep(state / 'listener' / name, token)  # the one listener whose attach can make the job watched
                         try:
                             children[name] = [session, subprocess.Popen(
-                                [cli, '--autostart=false', 'do', '-s', session, str(WATCH)],
+                                [program, '--autostart=false', 'do', '-s', session, str(WATCH)],
                                 env={**env, 'STAMPEDE_REX_SESSION': session, 'STAMPEDE_REX_LISTENER': token}, stdin=subprocess.DEVNULL),
                                 token, None]
                         except OSError as error:
-                            print(f'herdr-event-rex: cannot run {cli} ({error.strerror}): set REX in ~/.config/stampede/config '
+                            print(f'herdr-event-rex: cannot run {program} ({error.strerror}): set REX in ~/.config/stampede/config '
                                   'to the Rex CLI', file=sys.stderr, flush=True)
                             return 1
                 rows = [str(int(time.time()))] + [

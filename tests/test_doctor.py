@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_platform import fake_loop
 
 ROOT = Path(__file__).resolve().parents[1]
+MAC_APP = 'Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex'
+SYSTEM_REX = ('/usr/local/bin/rex', '/usr/bin/rex')  # Rex's Linux tarball and package: a test cannot place or hide them
 
 
 class Doctor(unittest.TestCase):
@@ -411,7 +413,7 @@ echo disabled; exit 1
     def test_a_usable_rex_joins_the_backend_line(self):
         result = self.doctor(**self.rex())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f'ok rex at {ROOT}/tests/fake_rex.py\n', result.stdout)
+        self.assertIn(f'ok rex at {ROOT}/tests/fake_rex.py (from REX in the environment)\n', result.stdout)
         self.assertIn('ok rex 0.1.0-preview.25 (API revision 24)\nok Rex server answers\n', result.stdout)
         self.assertIn('ok backend tui,rex\n', result.stdout)
         alone = self.doctor('--rex', **self.rex())
@@ -429,8 +431,34 @@ echo disabled; exit 1
         self.assert_problem(self.doctor('--rex', **self.rex(version=['0.1.0-preview.20', 19])),
                             'Rex 0.1.0-preview.20 (API revision 19) is older than 0.1.0-preview.25 (API revision 24): update Rex')
         self.assert_problem(self.doctor('--rex', REX=str(self.home / 'no-rex')),
-                            f'{self.home}/no-rex not found: set REX to the Rex CLI (in a Rex pane it is $REX_BIN_DIR/rex)')
+                            f'{self.home}/no-rex not found: REX in the environment names no program; set it to the Rex CLI\'s full path, '
+                            'or remove it to look on PATH and where Rex installs it; Rex 0.1.0-preview.25 or later')
         self.assertIn('PROBLEM no usable backend', self.doctor(TEST_SERVER_STATE='stopped', **down).stdout)
+
+    def test_rex_says_which_cli_it_used_and_where_it_came_from_with_the_caller_s_path(self):
+        fake = {'FAKE_REX': self.rex()['FAKE_REX']}
+        cli = ROOT / 'tests/fake_rex.py'
+        mine = self.bin / 'rex'   # ~/.local/bin, on the caller's PATH here
+        mine.symlink_to(cli)
+        self.assertIn(f'ok rex at {mine} (from PATH)\n', self.doctor('--rex', **fake).stdout)
+        self.assertIn(f"ok rex at {mine} (from Rex's user install on Linux)\n", self.doctor('--rex', PATH='/usr/bin:/bin', **fake).stdout)
+        mine.unlink()
+        mac = self.home / MAC_APP
+        mac.parent.mkdir(parents=True)
+        mac.symlink_to(cli)
+        result = self.doctor(**fake)
+        self.assertIn(f"ok rex at {mac} (from the Rex app's place on macOS)\nok rex 0.1.0-preview.25", result.stdout)
+        self.assertIn('ok backend tui,rex\n', result.stdout, 'found off PATH, Rex is still checked')
+        settings = self.home / '.config/stampede/config'
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text(f"REX='{cli}'\n")
+        self.assertIn(f'ok rex at {cli} (from REX in {settings})\n', self.doctor('--rex', **fake).stdout)
+
+    @unittest.skipIf(any(os.path.exists(p) for p in SYSTEM_REX), 'Rex is installed here for Linux: a lookup finds it')
+    def test_no_rex_cli_names_every_place_it_looked_and_the_fix(self):
+        self.assert_problem(self.doctor('--rex'), (
+            f'no Rex CLI found: not on PATH, nor at {self.home}/{MAC_APP}, {self.home}/.local/bin/rex, /usr/local/bin/rex or '
+            f'/usr/bin/rex; install Rex, or set REX in {self.home}/.config/stampede/config to its full path; Rex 0.1.0-preview.25 or later'))
 
     @unittest.skipUnless(platform.system() == 'Darwin', 'the Rex watcher runs under launchd, on macOS')
     def test_the_rex_watcher_says_whether_it_runs_its_heartbeat_age_each_open_jobs_watch_and_the_fix(self):
