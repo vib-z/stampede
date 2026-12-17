@@ -638,8 +638,9 @@ class Job:
         self.run('blocked', (post, f'source={source}', 'state=blocked', f'pane={where}'), self.base)
 
     def finish(self):
-        """O7: the lead finishes the job twice; one done event, and the marker is gone."""
+        """O7: the lead finishes the job twice; one done event, the marker is gone, and the dashboard reads it done."""
         self.marker = self.events / 'jobs' / self.key
         self.marked = self.marker.read_text().strip() if self.marker.is_file() else None  # the job path, while open
         self.lead('finish', 'finish', self.job, SUMMARY)
         self.lead('finish again', 'finish', self.job, SUMMARY)
+        self.run('dashboard', (STAMPEDE, 'dashboard', '--json'), self.base)  # the owner's view of every job, on this machine

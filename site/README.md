@@ -6,8 +6,9 @@
 2. The hero: the Open gate mark, a Herdr plugin badge linking to the Rex preview, the heading with its painted second line, one paragraph, Get started, and the install command with a copy button.
 3. The job demo: one stampede job in Herdr with Claude Code, Codex and Cursor, drawn in HTML (`assets/demo.js`, `assets/demo.css`). Its caption says it is a mock-up and links to [a real Herdr walkthrough](../docs/GUIDE.md#use-one-job-start-to-finish).
 4. How it works: a bento of eight cards, each a lead phrase over one piece of product UI.
-5. The foundation: Herdr by default, Rex when you ask, and four short points.
+5. The foundation: Herdr by default, Rex when you ask, one line on `stampede dashboard` and Faceplate, and four short points.
 6. The last card: five command lines, a link to the install guide, and a button that copies a prompt that installs stampede for you.
+7. The footer: the credit to vib-z with links to faceplate, tremor and herdr-layouts, then the footer links.
 
 Agent chips group workers by availability. Each backend tile uses its product mark, and the phone examples use the Moshi icon. The roster puts the task below the worker name on narrow screens.
 

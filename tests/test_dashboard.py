@@ -1,0 +1,152 @@
+"""stampede dashboard: the jobs it reads from the job folders, the Faceplate board it opens, and the text it prints when
+Faceplate is not there or the setting says text. Each test runs the real command in a scratch HOME and jobs root."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+STAMPEDE = ROOT / 'scripts/stampede'
+sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
+from stampede import doctor as doctor_  # noqa: E402
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python before 3.11
+    tomllib = None
+
+DAY = 86400
+
+
+class Dashboard(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name).resolve()
+        self.bin = self.home / 'bin'
+        self.bin.mkdir()
+        self.jobs = self.home / 'jobs-root' / 'jobs'
+        self.jobs.mkdir(parents=True)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_', 'XDG_'))}
+        self.env.update(HOME=str(self.home), PATH=f'{self.bin}:{Path(sys.executable).parent}:/usr/bin:/bin',
+                        FLEET_JOBS_ROOT=str(self.home / 'jobs-root'), STAMPEDE_NO_UPDATE_CHECK='1')
+
+    def job(self, name, started, files=(), changed=None):
+        folder = self.jobs / name
+        folder.mkdir()
+        for rel, text in {'lead': 'lead-' + name.split('-')[-1], 'ask.md': 'the ask', **dict(files)}.items():
+            path = folder / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        for path in [*folder.rglob('*'), folder]:
+            os.utime(path, (started, changed or started))
+        os.utime(folder / 'ask.md', (started, started))
+        os.utime(folder / 'lead', (started, started))
+        return folder
+
+    def settings(self, text):
+        path = self.home / '.config/stampede/config.toml'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def faceplate(self):
+        """A faceplate on PATH that records how it was called."""
+        fake = self.bin / 'faceplate'
+        fake.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/faceplate-args"\necho drawn\n')
+        fake.chmod(0o755)
+        return self.home / 'faceplate-args'
+
+    def run_stampede(self, *args):
+        return subprocess.run([str(STAMPEDE), 'dashboard', *args], env=self.env, capture_output=True, text=True, timeout=30)
+
+    def rows(self):
+        result = self.run_stampede('--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        doc = json.loads(result.stdout)
+        self.assertEqual(doc['jobs_root'], str(self.home / 'jobs-root'))
+        return {r['name']: r for r in doc['jobs']}, [r['name'] for r in doc['jobs']]
+
+    def test_each_job_folder_reads_as_one_row_with_faceplates_state_words(self):
+        now = time.time()
+        gate = {'gate': 'aaaaaaaaaaaa', 'action': 'merge PR 12', 'pr': 12, 'sha': 'a' * 40, 'route': 'local', 'kind': 'merge'}
+        answered = {**gate, 'gate': 'bbbbbbbbbbbb'}
+        self.job('2026-01-01-local-done', now - 3 * 3600, {'finished': 'PR 12 merged; report in reports/lead.md\n', 'owner': 'sample-bot'})
+        self.job('2026-01-02-local-waits', now - 2 * 3600, {'gates/aaaaaaaaaaaa.json': json.dumps(gate), 'finished': 'stuck'})
+        self.job('2026-01-03-local-runs', now - 3600, {'gates/bbbbbbbbbbbb.json': json.dumps(answered),
+                                                        'gates/bbbbbbbbbbbb.approved': '{}', 'gates/cccccccccccc.json': '{not json',
+                                                        'inbox.log': 'REPORT reports/build-api.md\nTURN build-api DONE\n\n',
+                                                        'backend': 'native'}, changed=now - 60)
+        self.job('2026-01-04-local-stale', now - 3 * DAY, {'inbox.log': 'TURN lead\n'})
+        (self.jobs / 'not-a-job').mkdir()
+        rows, order = self.rows()
+        self.assertEqual(order, ['2026-01-03-local-runs', '2026-01-02-local-waits', '2026-01-01-local-done', '2026-01-04-local-stale'],
+                         'newest start first; a folder with no lead or ask.md is no job')
+        runs, waits, done, stale = (rows[n] for n in order)
+        self.assertEqual((done['state'], done['msg'], done['summary'], done['owner']),
+                         ('done', 'PR 12 merged; report in reports/lead.md', 'PR 12 merged; report in reports/lead.md', 'sample-bot'))
+        self.assertEqual((waits['state'], waits['gates_open']), ('blocked', 1), 'a gate with no yes waits on you, finished or not')
+        self.assertEqual(waits['question'], 'Gate aaaaaaaaaaaa (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?')
+        self.assertEqual(waits['msg'], waits['question'])
+        self.assertEqual((runs['state'], runs['gates_open'], runs['msg'], runs['backend'], runs['owner'], runs['lead']),
+                         ('working', 0, 'TURN build-api DONE', 'native', 'local', 'lead-runs'),
+                         'an approved gate and an unreadable one wait on nobody; msg is the newest inbox line')
+        self.assertEqual(stale['state'], 'idle', 'unfinished and untouched for a day')
+        self.assertTrue(stale['age'].startswith('3d '), stale['age'])
+        self.assertLess(abs(runs['since'] - (now - 60)), 2)
+
+    def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):
+        self.job('2026-01-01-local-one', time.time() - 600, {'finished': 'all done'})
+        result = self.run_stampede()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r'^done +2026-01-01-local-one +10m +all done\n$')
+        self.assertIn('faceplate is not on PATH', result.stderr)
+        self.assertIn('brew install vib-z/tap/faceplate', result.stderr)
+
+    def test_with_faceplate_it_opens_the_board_this_checkout_ships(self):
+        called = self.faceplate()
+        result = self.run_stampede()
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, 'drawn\n', ''))
+        self.assertEqual(called.read_text().splitlines(), ['dash', str(ROOT / 'dashboards/stampede.toml')])
+
+    def test_the_board_setting_names_another_board_and_text_needs_no_faceplate(self):
+        called = self.faceplate()
+        self.settings('[dashboard]\nboard = "~/boards/mine.toml"\n')
+        self.run_stampede()
+        self.assertEqual(called.read_text().splitlines(), ['dash', str(self.home / 'boards/mine.toml')])
+        called.unlink()
+        self.settings('[dashboard]\napp = "text"\n')
+        result = self.run_stampede()
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, f'no jobs yet in {self.jobs}\n', ''))
+        self.assertFalse(called.exists(), 'app = "text" never starts faceplate')
+        self.settings('')
+        self.assertEqual(self.run_stampede('--text').stdout, f'no jobs yet in {self.jobs}\n')
+        self.assertFalse(called.exists(), '--text never starts faceplate')
+
+    def test_doctor_names_faceplate_or_warns_with_the_install_line_never_a_problem(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.assertEqual([(c['level'], c['text']) for c in doctor_.faceplate()],
+                             [('warn', 'faceplate is not on PATH, so stampede dashboard prints your jobs as text')])
+            (self.bin / 'faceplate').write_text('#!/bin/bash\necho "faceplate 9.9.9"\n')
+            (self.bin / 'faceplate').chmod(0o755)
+            self.assertEqual([(c['level'], c['text']) for c in doctor_.faceplate()],
+                             [('ok', f'faceplate 9.9.9 for stampede dashboard ({self.bin / "faceplate"})')])
+
+    @unittest.skipUnless(tomllib, 'tomllib needs Python 3.11')
+    def test_the_board_reads_only_stampede_dashboard_json_and_names_fields_each_row_has(self):
+        board = tomllib.loads((ROOT / 'dashboards/stampede.toml').read_text())
+        self.assertEqual([s.get('exec') for s in board['source']], [['stampede', 'dashboard', '--json']])
+        self.assertNotIn('action', board, 'the board only reads: a gate takes the yes where the job asked it')
+        self.job('2026-01-01-local-one', time.time())
+        row = next(iter(self.rows()[0].values()))
+        for panel in board['panel']:
+            paths = list(panel.get('fields', {}).values()) + [c['path'].split('[].', 1)[1] for c in panel.get('columns', [])]
+            self.assertTrue(paths and set(paths) <= set(row), f'{panel["title"]}: {set(paths) - set(row)}')
+
+
+if __name__ == '__main__':
+    unittest.main()

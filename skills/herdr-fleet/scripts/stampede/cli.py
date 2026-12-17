@@ -4,7 +4,7 @@ import json, os, shlex, subprocess, sys
 from pathlib import Path
 
 from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, leads as leads_, owner as owner_, hooks as hooks_, tui as tui_, native as native_, \
-    doctor as doctor_, check as check_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
+    doctor as doctor_, check as check_, dashboard as dashboard_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
     rex as rex_, room as room_, update as update_
 
 
@@ -396,6 +396,7 @@ GROUPS = (  # the top-level help, in the order an agent meets the commands; hook
                         ('snapshot', 'a native job: save how to reopen it'),
                         ('reopen', 'a native job: start again what is not live'),
                         ('close', "a native job: end an agent's subtree, or the whole job"))),
+    ('watch your jobs', (('dashboard', 'your jobs on a live Faceplate board, or as text'),)),
     ('settings', (('setup', 'ask your default preferences for new jobs, and save them'),
                   ('config', 'config show: every setting, and the layer that set it; config set backend: your default'))),
     ('the machine', (('doctor', 'check this machine and this checkout, with the fix for each problem'),
@@ -454,6 +455,10 @@ EXAMPLES = {
     'snapshot': 'example:\n  stampede snapshot <job>',
     'reopen': 'examples:\n  stampede reopen <job>\n  stampede reopen <job> --fresh',
     'close': 'examples:\n  stampede close <job> build-api\n  stampede close <job>     # the whole job',
+    'dashboard': '''examples:
+  stampede dashboard            # the live board in Faceplate; without it, the jobs as text
+  stampede dashboard --text     # the jobs as text, one line each
+  stampede dashboard --json     # the document the board reads''',
     'doctor': 'examples:\n  stampede doctor\n  stampede doctor --core --json',
     'check': 'examples:\n  stampede check\n  stampede check --full',
     'setup': '''examples:
@@ -635,6 +640,12 @@ def parse_and_run(argv):
     p = command('finish', 'Tell the owner where the job ended, in one line: one done event, sent once. Questions still\n'
                           'waiting on the phone are cancelled.')
     p.add_argument('job', help=JOB); p.add_argument('summary', nargs='+', help='one line on where the job ended')
+    p = command('dashboard', 'Your stampede jobs on a live Faceplate board (dashboards/stampede.toml in this checkout): the jobs\n'
+                             'waiting on your yes, then each recent job with its state and newest line. Without faceplate on PATH,\n'
+                             'or with the setting dashboard.app = "text", the same jobs print as text. It only reads the job\n'
+                             'folders under jobs_root. Exit 0.')
+    p.add_argument('--text', action='store_true', help='print the jobs as text, one line each, and never open the board')
+    json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}: the document the board reads (docs/DASHBOARD.md)')
     p = command('doctor', 'Check this machine and this checkout: one line per check, ok, warn or PROBLEM with its fix.\n'
                           'Exit 1 when any line is a PROBLEM.')
     p.add_argument('--core', action='store_true', help='check Herdr Core only (passed to herdr-doctor)')
@@ -807,6 +818,8 @@ def run(a):
         return doctor_.main(a.core, a.tui, a.json, a.rex)
     if a.cmd == 'check':
         return check_.main(a.full, a.json)
+    if a.cmd == 'dashboard':
+        return dashboard_.main(a.text, a.json)
     for pair in getattr(a, 'set', None) or []:
         settings_.parse_set(pair)  # a bad pair is refused before anything runs
     settings_.SETS[:] = getattr(a, 'set', None) or []

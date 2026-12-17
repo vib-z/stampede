@@ -557,6 +557,10 @@ class Outcomes(unittest.TestCase):
             self.ok(job, 'finish again', f'FINISHED {job.job}')
             self.assertFalse(job.marker.exists(), 'finish cleared the marker')
             self.assertEqual((job.job / 'finished').read_text().strip(), SUMMARY)
+            code, out, _ = self.step(job, 'dashboard')
+            row = next(r for r in json.loads(out)['jobs'] if r['folder'] == str(job.job)) if code == 0 else None
+            self.assertEqual(row and (row['state'], row['summary'], row['backend'], row['owner']),
+                             ('done', SUMMARY, job.backend, job.bot or 'local'), 'stampede dashboard reads the finished job')
             done = self.events(job, 'done')
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')

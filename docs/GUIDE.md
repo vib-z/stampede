@@ -198,6 +198,8 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 - **Switch it off** for every job with `stampede setup --pstack no`, for one project with `pstack = false` under `[dev]` in its `.stampede.toml`, or for one job with `stampede new --file ask.md --set dev.pstack=false`. The setting is [`dev.pstack`](CONFIGURE.md#every-key-with-its-default).
 - **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/herdr-fleet/references/pstack.md).
 
+**Faceplate.** [Faceplate](https://github.com/vib-z/faceplate) is the live board you and your agents both work from, made by the same author as stampede. `stampede dashboard` opens your jobs on it: the ones waiting for your yes first, then every recent job with its state and newest line. The board only reads and never answers a gate. Without Faceplate, the same list prints as text. More: [the dashboard](DASHBOARD.md).
+
 ## See it
 
 ![The build tab of a fleet in Herdr: four panes side by side. build-steps-plan and build-steps-run are Claude Code agents that have just finished; build-scripts and build-app are Codex agents still working.](images/fleet-build-tab.png)

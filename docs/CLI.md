@@ -12,7 +12,7 @@ Four kinds of job, chosen at `new`, decide what some commands do:
 
 ## JSON output
 
-Every command an agent runs takes `--json`: one JSON object on stdout, `{"ok", "command", "status", ...facts}`, with the same exit code, and the lines below unchanged without it. A refusal is `{"ok": false, "error": "<the line>", "retry": "<the command to run, or null>"}`. The shape, the facts and each command's status values: [CLI-JSON.md](CLI-JSON.md). `tree`, `doctor`, `check` and `config show` have their own `--json` documents, named below.
+Every command an agent runs takes `--json`: one JSON object on stdout, `{"ok", "command", "status", ...facts}`, with the same exit code, and the lines below unchanged without it. A refusal is `{"ok": false, "error": "<the line>", "retry": "<the command to run, or null>"}`. The shape, the facts and each command's status values: [CLI-JSON.md](CLI-JSON.md). `tree`, `dashboard`, `doctor`, `check` and `config show` have their own `--json` documents, named below.
 
 ## Start a job
 
@@ -63,6 +63,12 @@ Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=fa
 | `snapshot <job>` (a Core job) | | the record's path, or `FAILED snapshot (<why>)` |
 | `reopen <job>` (a Core job) | `--fresh`, `--prompt`, `--rerun-programs` | per agent: `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `NOT TOLD` or `FAILED`. On policy refusal, one `REFUSED` line, exit 2, and nothing starts |
 | `close <job> [<agent>]` (a Core job) | | `CLOSED <agent> (<address>)` per agent, deepest first; no agent closes the whole job; `SKIPPED <name> (<address>): ...` for a terminal of another job under it, its branch and the terminals above it, then exit 1 |
+
+## Watch your jobs
+
+| command | flags | prints |
+|---|---|---|
+| `dashboard` | `--text`, `--json` | with the setting `dashboard.app` at `faceplate` (the default) and `faceplate` on PATH, it hands over to `faceplate dash <board>`: the setting `dashboard.board`, else `dashboards/stampede.toml` in this checkout, a live board of your jobs ([Dashboard](DASHBOARD.md)). Otherwise the 20 jobs that started last, newest first, one line each, `<state> <job> <how long since it changed> <its newest line>` (`no jobs yet in <root>/jobs` when there are none); then, only when Faceplate is missing, on stderr `faceplate is not on PATH, so these are your jobs as text. For the live board: brew install vib-z/tap/faceplate (docs/DASHBOARD.md)`. `--text` prints the lines and never opens the board. `--json`: `{"ok": true, "jobs_root", "jobs": [{"name", "folder", "owner", "backend", "lead", "state", "since", "age", "gates_open", "question", "msg", "summary"}]}`, the document the board reads. It only reads the job folders under `jobs_root`. Exit 0 |
 
 ## Settings
 

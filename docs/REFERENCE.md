@@ -43,7 +43,8 @@ skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; cor
                         herdrapi (Herdr), agents (per CLI), leads (one row per CLI that can lead: its flags, first prompt,
                         prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
-                        room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check), gates (stampede merge, the
+                        room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check),
+                        dashboard (stampede dashboard: the job folders as rows, Faceplate or text), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml
                         (every key and its default), setup (stampede setup), pstack (pstack for coding jobs:
@@ -57,10 +58,12 @@ skills/stampede/        the front door: "use stampede" in any chat starts a lead
 scripts/stampede        the command (also linked as fleet-job); answers --version and update
 scripts/stampede_update.py   the daily release check and stampede update
 scripts/herdr-plugin-event   the Herdr plugin's event hook
+dashboards/stampede.toml     the Faceplate board stampede dashboard opens (docs/DASHBOARD.md)
 remote/                 front-door guides
 docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TROUBLESHOOT.md, REFERENCE.md,
                         STATUS.md, LINUX.md, RUNS.md, CLIENTS.md, CLI.md (every command), CLI-JSON.md (--json),
-                        CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), superpowers/specs/ (the design),
+                        CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), DASHBOARD.md (the Faceplate board),
+                        superpowers/specs/ (the design),
                         superpowers/plans/ (the build plans), images/
 assets/                 the poster, the teaser and the demo GIF
 site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
@@ -82,6 +85,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/SETUP.md](SETUP.md) | the full setup: installer, unattended agents, the event relay, uninstall |
 | [docs/CORE.md](CORE.md) | running a job on Herdr Core: the tree and the roles, one Core job start to finish, reopen and close |
 | [docs/REX.md](REX.md) | running a job on Rex, a preview: when, its parts, one Rex job start to finish, tell, questions and gates, what is not built yet |
+| [docs/DASHBOARD.md](DASHBOARD.md) | `stampede dashboard`: your jobs on a live Faceplate board, how stampede and Faceplate work together, the text it prints without Faceplate, its settings and its JSON |
 | [docs/SAFETY.md](SAFETY.md) | every gate that needs your yes, who records it, and what code holds |
 | [docs/CONFIGURE.md](CONFIGURE.md) | the layers, every key with its default, and the environment-only variables |
 | [docs/TROUBLESHOOT.md](TROUBLESHOOT.md) | each message you may see with its fix, and the FAQ |
@@ -108,6 +112,8 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 ## Credits and license
 
 Built on [Herdr](https://herdr.dev) and its agent automation, with [Moshi](https://getmoshi.app/docs/herdr) for the phone. A stream of many small, independent coding tasks fits [herdr-projects](https://github.com/eliasstravik/herdr-projects) better. [tests/fixtures/hc-schema-0.1.20.json](../tests/fixtures/hc-schema-0.1.20.json) is the output of `hc schema` from Herdr Core 0.1.20, which names its licence as Apache-2.0; it is kept unchanged, for the tests only.
+
+The dashboard is drawn by [Faceplate](https://github.com/vib-z/faceplate) (MIT), stampede's companion project by the same maker, [vib-z](https://github.com/vib-z). stampede ships a board for it and runs it only when `stampede dashboard` finds it on PATH.
 
 Product marks: [docs/images/logos/SOURCES.md](images/logos/SOURCES.md). The brand kit, in [site/brand](../site/brand/README.md) with its [visual guide](../site/brand/guide.html), holds the Open gate logo, the Star link, the painterly grounds and the brand guide.
 
