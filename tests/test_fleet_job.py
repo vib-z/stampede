@@ -1861,10 +1861,10 @@ class Deliver(unittest.TestCase):
         self.assertEqual(self.deliver(), 0)
         self.assertEqual(self.ready.call_args.args, ('lead-demo', 'hermes'))
         self.assertEqual(self.send.call_args.args[2], '[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: REPORT reports/build-x.md')
-        with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle'}}), \
-                mock.patch.object(tui_, 'screen_of') as screen:   # no screen read: no draft can be seen in its prompt
-            self.assertTrue(REAL_READY('lead-demo', 'hermes'))
-        screen.assert_not_called()
+        for screens, want in ((['hermes ready', 'hermes ready'], True), (['thinking .', 'thinking ..'], False)):
+            with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle'}}), \
+                    mock.patch.object(tui_, 'SETTLE', 0), mock.patch.object(tui_, 'screen_of', side_effect=screens):
+                self.assertEqual(REAL_READY('lead-demo', 'hermes'), want, screens)   # no draft to see: a still screen
         with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle', 'focused': True}}):
             self.assertFalse(REAL_READY('lead-demo', 'hermes'))
 

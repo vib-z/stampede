@@ -5,8 +5,6 @@ A bad value, an unknown key or a file that does not parse is skipped and named i
 import copy, difflib, json, os, re, socket, sys, tempfile
 from pathlib import Path
 
-from . import base as base_
-
 try:
     import tomllib
 except ImportError:  # Python 3.9 and 3.10
@@ -41,7 +39,8 @@ ENV_ONLY = (  # read by other programs too, so they stay environment variables: 
 KEY = re.compile(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*')
 ROLE = re.compile(r'roles\.[a-z0-9_]+\.(kind|model|effort)')  # a role of the user's own is a setting too: strings only
 # A lead of any kind has its model and effort (strings, empty for the CLI's own default) and its own flags (a list).
-LEAD_KEY = re.compile(r'lead\.' + base_.NAME.pattern + r'\.(model|effort|args)')
+AGENT = re.compile(r'[a-z][a-z0-9_-]{0,31}')  # an agent's name, as base.NAME (settings imports nothing of the package)
+LEAD_KEY = re.compile(r'lead\.[a-z][a-z0-9_-]{0,31}\.(model|effort|args)')
 LEAD_DEFAULT = {'model': '', 'effort': '', 'args': []}
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')
 CHOICES = {'backend': ('auto', 'tui', 'core', 'rex'), 'helpers.layout': ('grid', 'columns', 'rows'), 'review.step': ('end', 'each', 'none'),
@@ -377,7 +376,7 @@ def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
             problems.append(f'{where}: {key} must be a str, not {value!r}; skipped')
         elif LEAD_KEY.fullmatch(key) and not fits(value, LEAD_DEFAULT[key.rpartition('.')[2]]):
             problems.append(f'{where}: {key} must be {"a list of str" if key.endswith(".args") else "a str"}, not {value!r}; skipped')
-        elif key == 'lead.kind' and not (isinstance(value, str) and base_.NAME.fullmatch(value)):
+        elif key == 'lead.kind' and not (isinstance(value, str) and AGENT.fullmatch(value)):
             problems.append(f'{where}: lead.kind must be an agent\'s name in lowercase, such as claude, codex or hermes, not {value!r}; skipped')
         elif key not in DEFAULTS and not ROLE.fullmatch(key) and not LEAD_KEY.fullmatch(key):
             close = difflib.get_close_matches(key, DEFAULTS, n=1)

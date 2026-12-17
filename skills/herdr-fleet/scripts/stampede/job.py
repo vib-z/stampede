@@ -21,9 +21,15 @@ def roster(job):
 
 
 def lead_kind(job):
-    """The lead's CLI, from agents.tsv: 'claude' or 'codex'."""
+    """The lead's CLI, from agents.tsv: claude, codex or any agent Herdr starts."""
     people, lead = roster(job)
     return people.get(lead, 'claude')
+
+
+def typed(kind):
+    """True for a lead with no file hook, which is every kind but claude: its brief pointer and each new line of its inbox
+    are typed into its pane or terminal once it is idle, so a yes typed there never counts and only the recorded yes does."""
+    return kind != 'claude'
 
 
 def job_owner(job):

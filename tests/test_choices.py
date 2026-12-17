@@ -120,17 +120,17 @@ class Backend(Choices):
         self.assertEqual(json.loads(out)['repo'], str(self.repo.resolve()))
 
     def test_config_show_and_doctor_catch_a_bad_value_as_new_does(self):
-        self.config('[lead]\nkind = "claud"\n[merge]\nmethod = "fast"\n[roles.review]\nkind = "gemini"\n[roles.mine]\nkind = "x"\n')
+        self.config('[lead]\nkind = "Claude"\n[merge]\nmethod = "fast"\n[roles.review]\nkind = "gemini"\n[roles.mine]\nkind = "x"\n')
         code, out, _ = self.main('config', 'show')
         self.assertEqual(code, 1)
-        for text in ("lead.kind must be one of claude, codex, not 'claud'", "merge.method must be one of squash, merge, rebase",
+        for text in ("lead.kind must be an agent's name in lowercase, such as claude, codex or hermes, not 'Claude'", "merge.method must be one of squash, merge, rebase",
                      "roles.review.kind must be one of claude, codex, cursor, hermes, kimi, not 'gemini'", "roles.mine.kind must be one of"):
             self.assertIn(text, out)
         found = doctor_.config()
-        self.assertTrue(any(c['level'] == 'PROBLEM' and "not 'claud'" in c['text'] for c in found), found)
+        self.assertTrue(any(c['level'] == 'PROBLEM' and "not 'Claude'" in c['text'] for c in found), found)
         code, _, err = self.new('--core')
         self.assertEqual(code, 2)
-        self.assertIn("lead.kind must be one of claude, codex, not 'claud'", err)
+        self.assertIn("lead.kind must be an agent's name in lowercase, such as claude, codex or hermes, not 'Claude'", err)
 
     def test_core_not_answering_says_what_to_start_or_pass(self):
         self.config('backend = "auto"\n')
@@ -479,12 +479,12 @@ class Lead(Choices):
         self.assertIn('--model claude-fable-5-2 --effort max', ' '.join(self.lead_run()))
         saved = json.loads((self.job / 'settings.json').read_text())
         self.assertEqual((saved['values']['lead.claude.model'], saved['sources']['lead.claude.model']), ('claude-fable-5-2', 'flag'))
-        self.assertEqual(saved['values']['lead.codex.model'], 'gpt-6.2-sol', 'the other CLI keeps its own')
+        self.assertEqual(saved['values']['lead.codex.model'], 'gpt-6.3-astra', 'the other CLI keeps its own')
 
     def test_a_codex_lead_takes_them_too(self):
         code, out, err = self.new('--core', '--lead', 'codex', '--lead-effort', 'high')
         self.assertEqual(code, 0, err)
-        self.assertIn('-m gpt-6.2-sol -c model_reasoning_effort="high"', ' '.join(self.lead_run()))
+        self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="high"', ' '.join(self.lead_run()))
 
 
     def test_a_forbidden_lead_model_is_refused_before_anything_is_made(self):
@@ -494,7 +494,7 @@ class Lead(Choices):
                  ('the environment', '', {'FLEET_LEAD_MODEL': 'claude-fable-5-2'}, ()),
                  ('a codex lead', '', {}, ('--lead', 'codex')))
         for how, user, env, flags in cases:
-            model = 'gpt-6.2-sol' if 'codex' in flags else 'claude-opus-5-5' if how == 'the default' else 'claude-fable-5-2'
+            model = 'gpt-6.3-astra' if 'codex' in flags else 'claude-opus-5-5' if how == 'the default' else 'claude-fable-5-2'
             for forbid in (f'[lead]\nforbid = ["{model}"]\n', None):
                 with self.subTest(how=how, forbid=forbid):
                     self.config(user + (forbid or ''))
@@ -513,7 +513,7 @@ class Lead(Choices):
 
     def test_a_lead_model_off_lead_allow_is_refused_before_anything_is_made(self):
         root = job_.jobs_root() / 'jobs'
-        allow = '[lead]\nallow = ["claude-opus-5-5", "gpt-6.2-sol"]\n'
+        allow = '[lead]\nallow = ["claude-opus-5-5", "gpt-6.3-astra"]\n'
         for how, user, env, flags in (('--lead-model', '', {}, ('--lead-model', 'claude-sonnet-5-5')),
                                       ('the environment', '', {'FLEET_LEAD_MODEL': 'claude-sonnet-5-5'}, ())):
             with self.subTest(how=how):
@@ -543,7 +543,7 @@ class Lead(Choices):
                 ('[lead.codex]\nmodel = "gpt-6.2-astra"\n', '', ('--lead', 'codex'), 'gpt-6.2-astra'),
                 ('', sonnet, (), 'claude-sonnet-5-5'),
                 ('', '', ('--set', 'lead.claude.model=claude-sonnet-5-5'), 'claude-sonnet-5-5'),
-                ('', '', ('--lead', 'codex'), 'gpt-6.2-sol')):
+                ('', '', ('--lead', 'codex'), 'gpt-6.3-astra')):
             with self.subTest(user=user, repo=repo, flags=flags):
                 self.config(allow + user)
                 (self.repo / '.stampede.toml').write_text(repo)

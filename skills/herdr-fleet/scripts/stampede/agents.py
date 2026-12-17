@@ -47,10 +47,7 @@ def check_lead_flags(kind, model, effort):
                              f'[lead.{kind}] args = ["--{what}", "{given}"] in your config.toml')
 
 
-def typed(kind):
-    """True for a lead with no file hook, which is every kind but claude: its brief pointer and each new line of its inbox
-    are typed into its pane or terminal once it is idle, so a yes typed there never counts and only the recorded yes does."""
-    return kind != 'claude'
+typed = job_.typed  # the contract's name for it; tui reads it from job, below agents
 
 
 def cli_args(job, agent, kind, model, effort, reports, lead=False, yolo_in=None):

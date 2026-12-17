@@ -31,7 +31,7 @@ CARD = 'Which db?\nEnter to select'  # a Claude question card on screen
 BOT_SCRIPTS = ROOT / 'skills/grokbot-herdr/scripts'
 OTHER_SHA = 'b' * 40
 LEAD_MODEL = 'test-lead-model'  # FLEET_LEAD_MODEL, as a front door sets it
-CODEX_LEAD_MODEL = 'gpt-6.2-sol'  # the built-in Codex lead, even when the front door sets a Claude model
+CODEX_LEAD_MODEL = 'gpt-6.3-astra'  # the built-in Codex lead, even when the front door sets a Claude model
 QUESTION, ANSWER, GATE, SUMMARY = 'Keep hello in the repo root?', 'yes, the root', 'Merge PR #3 into main', 'hello written'
 POST = 'PLAN READY: one worker writes hello'
 # a recorder in place of Moshi (FLEET_ASK_CMD): logs each card; answers a question with its first option, and a gate
@@ -305,7 +305,8 @@ class Job:
 
     def opening(self):
         """Only O2's start, for a job with its own --lead, on a machine that has pstack for that lead's CLI."""
-        self.base['FLEET_LEAD_ALLOW'] = f'{LEAD_MODEL},{CODEX_LEAD_MODEL}'
+        if self.lead_kind in ('claude', 'codex'):  # another kind leads on its CLI's own default model, which no list names
+            self.base['FLEET_LEAD_ALLOW'] = f'{LEAD_MODEL},{CODEX_LEAD_MODEL}'
         self.plant_pstack()
         if self.lead_kind == 'codex':
             self.base['XDG_CONFIG_HOME'] = str(self.root / 'custom config')

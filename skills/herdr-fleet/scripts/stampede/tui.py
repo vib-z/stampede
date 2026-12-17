@@ -3,7 +3,7 @@ import fcntl, json, os, re, signal, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from . import agents as agents_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_
+from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_
 
 HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
@@ -63,6 +63,7 @@ def deliver_soon(job):
 
 DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 1500  # seconds between looks, seconds one deliverer waits, characters per prompt
 DELIVER_CALL, DELIVER_SEND = 15, 120  # seconds a Herdr look and a herdr-send may take before the deliverer stops waiting
+SETTLE = 1.5  # seconds the screen of a lead with no draft check must stay the same before a line is typed
 HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line before the deliverer types it
 
 
@@ -71,7 +72,7 @@ def wakes(job):
     on the Herdr TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on
     24 Nov 2026)."""
     kind = job_.lead_kind(job)
-    return agents_.typed(kind) or job_.backend(job) in ('tui', 'rex')
+    return job_.typed(kind) or job_.backend(job) in ('tui', 'rex')
 
 
 def wake_lead(job):
@@ -257,15 +258,21 @@ def claude_prompt_empty(screen):
 def ready(agent, kind='codex'):
     """True when Herdr shows the agent idle or done, nobody focused on its pane and nothing typed in its prompt (herdr-send
     would clear a draft the owner left there). A draft is seen only in Claude's prompt and Codex's composer: for any other
-    kind stampede cannot read one, so idle or done and not focused is ready, and a line may be typed after a draft the
-    owner left (herdr-send never clears it with ctrl+c there). A ValueError when Herdr does not answer in DELIVER_CALL
-    seconds; False when it has no such agent."""
+    kind stampede cannot read one, so it takes a screen unchanged over SETTLE seconds (an agent can look idle to Herdr
+    while it still works), and a line may be typed after a draft the owner left (herdr-send never clears it with ctrl+c
+    there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when it has no such agent."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
         return False
+    if shown.get('agent_status') not in ('idle', 'done') or shown.get('focused'):
+        return False
     empty = {'claude': claude_prompt_empty, 'codex': composer_empty}.get(kind)
-    return shown.get('agent_status') in ('idle', 'done') and not shown.get('focused') and (not empty or empty(screen_of(agent)))
+    if empty:
+        return empty(screen_of(agent))
+    before = screen_of(agent)
+    time.sleep(SETTLE)
+    return screen_of(agent) == before
 
 
 def unread(job, agent):

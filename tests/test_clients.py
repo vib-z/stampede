@@ -40,9 +40,11 @@ CLIENTS = {
 WORKERS = {'tui': ('claude', 'codex', 'cursor'), 'core': ('claude', 'codex', 'cursor', 'hermes', 'kimi'), 'native': ('claude', 'codex'),
            'rex': ('claude', 'codex')}
 HANDED = ('cursor', 'hermes', 'kimi')
-# the leads new takes on each backend (--lead; none given is claude), and why a backend refuses one, before making anything
-LEADS = {'tui': ('claude', 'codex'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude',)}
-LEAD_REFUSED = {'rex': 'a Rex job runs a Claude lead'}
+# the leads new takes on each backend (--lead; none given is claude), and why a backend refuses one, before making anything.
+# The Herdr TUI takes any agent Herdr starts: hermes stands for them all (a typed lead, its pointer and inbox typed).
+LEADS = {'tui': ('claude', 'codex', 'hermes'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude',)}
+CORE_LEAD = 'the lead runs on claude or codex on Herdr Core, not hermes: Core tracks no other agent'
+LEAD_REFUSED = {'rex': 'a Rex job runs a Claude lead', 'core': CORE_LEAD, 'native': CORE_LEAD}
 KINDS = tuple(dict.fromkeys(kind for kinds in WORKERS.values() for kind in kinds))  # O3 starts each on every backend
 REFUSED = {'tui': {kind: kind + ' runs only as a handed agent of a Herdr Core job' for kind in ('hermes', 'kimi')},
            'native': {kind: f'a native job starts claude or codex helpers; run {kind} as a program' for kind in HANDED},
@@ -120,7 +122,7 @@ class Outcomes(unittest.TestCase):
         cls.doctor.fake('codex', 'echo "--no-daemon"')
         cls.jobs = [Job(name, row, backend, cls.root, WORKERS, HANDED) for name, row in CLIENTS.items() for backend in row['backends']]
         cls.leads = [Job(name, row, backend, cls.root, WORKERS, HANDED, lead=kind) for name, row in CLIENTS.items()
-                     for backend in row['backends'] for kind in ('claude', 'codex')]  # a refused kind must be refused
+                     for backend in row['backends'] for kind in ('claude', 'codex', 'hermes')]  # a refused kind must be refused
         cls.doors = [Job(name, row, backend, cls.root, WORKERS, HANDED, door=True) for name, row in CLIENTS.items()
                      if row['where'] == 'outside' for backend in row['backends']]  # a chat outside Herdr: --front-door
         with ThreadPoolExecutor(8) as pool:  # each job has its own folders, fakes and environment
@@ -240,10 +242,19 @@ class Outcomes(unittest.TestCase):
                 out = self.ok(job, 'new')
                 self.assertEqual(out.strip().splitlines()[-1], f'{Job.LEAD} {job.job}')
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
-                command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
-                self.assertIn(f'If this job is coding work (a feature, a fix, a refactor or a code review), load it first with {command} ',
-                              (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
+                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
+                if job.lead_kind == 'hermes':  # any agent Herdr starts: no flags of stampede's own, typed like a Codex lead
+                    (lead,) = [c for c in job.herdr_calls() if c.startswith(f'agent start {Job.LEAD} --kind hermes ')]
+                    self.assertTrue(lead.endswith(' --timeout 90000 --'), lead)
+                    self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed at once')
+                    self.assertEqual(job.inbox(), '', 'never left in its inbox')
+                    self.assertIn('fleet-job types each new line of', brief)
+                    self.assertIn('whose playbook is', brief)
+                    self.assertNotIn('poteto-mode', brief, 'pstack is for Claude and Codex')
+                    continue
+                command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
+                self.assertIn(f'If this job is coding work (a feature, a fix, a refactor or a code review), load it first with {command} ', brief)
                 if job.on_rex:
                     self.assertIn(f'--model {LEAD_MODEL} --effort low', ' '.join(job.rex_block(Job.LEAD)['argv']))
                     continue
@@ -258,8 +269,8 @@ class Outcomes(unittest.TestCase):
                     self.assertTrue(lead[-1].startswith(pointer), 'the brief pointer is the first prompt')
                     lead = ' '.join(lead)
                     self.assertIn('/codex ', lead)
-                    self.assertIn('-m gpt-6.2-sol -c model_reasoning_effort="xhigh" --no-daemon', lead)
-                    self.assertIn('FLEET_LEAD_ALLOW=test-lead-model,gpt-6.2-sol', lead)
+                    self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh" --no-daemon', lead)
+                    self.assertIn('FLEET_LEAD_ALLOW=test-lead-model,gpt-6.3-astra', lead)
                     self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                     self.assertNotIn('--session-id', lead, 'Codex names its own session')
                     brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
@@ -278,7 +289,7 @@ class Outcomes(unittest.TestCase):
                     self.assertIn(f'--model {LEAD_MODEL} --effort low', lead)
                     self.assertIn(pointer, job.inbox())
                     continue
-                self.assertIn('-m gpt-6.2-sol -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
+                self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
                 self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                 self.assertIn('codex-notify', lead)
                 self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed at once')

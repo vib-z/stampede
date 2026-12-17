@@ -207,7 +207,8 @@ class NoTerminal(Case):
 
     def test_an_answer_it_does_not_take_is_refused_by_its_flag(self):
         for argv, why in ((('--pstack', 'maybe'), "--pstack: it takes yes or no, not 'maybe'"),
-                          (('--lead', 'cursor'), "--lead: it takes claude or codex, not 'cursor'"),
+                          (('--lead', 'Cursor'), "--lead: it takes an agent's name in lowercase, such as claude, codex or hermes, not 'Cursor'"),
+                          (('--lead', 'opencode', '--lead-model', 'x/big'), "--lead-model: stampede has no model flag for a opencode lead"),
                           (('--lead-model', 'two words'), "--lead-model: a model is one word, such as claude-opus-5-5, not 'two words'"),
                           (('--lead-effort', 'fast'), "--lead-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),
                           (('--worker-effort', 'fast'), "--worker-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),
@@ -215,13 +216,22 @@ class NoTerminal(Case):
                           (('--review', 'twice'), "--review: it takes end, each or none, not 'twice'")):
             with self.subTest(argv=argv):
                 code, out, err = self.setup(*argv, '--yes')
-                self.assertEqual((code, out, err), (2, '', f'stampede setup: {why}\n'))
+                self.assertEqual((code, out), (2, ''))
+                self.assertTrue(err.startswith(f'stampede setup: {why}'), err)
                 self.assertFalse(self.user.exists())
+
+    def test_any_agent_herdr_starts_may_lead(self):
+        code, out, err = self.setup('--lead', 'hermes', '--lead-model', 'hermes-4', '--lead-effort', 'high')
+        self.assertEqual(code, 0, err)
+        found = settings_.parse(self.user.read_text())
+        self.assertEqual((found['lead']['kind'], found['lead']['hermes']), ('hermes', {'model': 'hermes-4', 'effort': 'high'}))
+        self.assertIn('  lead.hermes.model = "hermes-4"  (user)', out.splitlines())
+        self.assertIn('pstack is for a Claude or Codex lead: a hermes lead runs coding jobs without it', out)
 
     def test_the_lead_and_worker_rules_are_honoured(self):
         self.config('[lead]\nforbid = ["claude-opus-5-5"]\nallow = ["claude-opus-5-5", "claude-fable-5-2"]\n[workers]\nmax_effort = "medium"\n')
         before = self.user.read_text()
-        for argv, why in ((('--lead', 'codex'), 'the lead may not run on gpt-6.2-sol (lead.allow: claude-opus-5-5, claude-fable-5-2): '
+        for argv, why in ((('--lead', 'codex'), 'the lead may not run on gpt-6.3-astra (lead.allow: claude-opus-5-5, claude-fable-5-2): '
                                                 'name another with --lead-model'),
                           (('--lead-model', 'claude-sonnet-5-5'), '--lead-model: the lead may not run on claude-sonnet-5-5 '
                                                                   '(lead.allow: claude-opus-5-5, claude-fable-5-2)'),
@@ -297,7 +307,7 @@ class Terminal(Case):
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(self.asked(out), [
             '1 of 7  Use pstack for coding jobs? It is a set of working rules for a coding agent. yes or no [yes]: ',
-            '2 of 7  Which agent leads a job? claude or codex [claude]: ',
+            '2 of 7  Which agent leads a job? claude or codex (recommended), or any agent Herdr starts, such as hermes [claude]: ',
             "3 of 7  The lead's model [claude-opus-5-5]: ",
             "4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]: ",
             "5 of 7  Every worker's effort [medium]: ",
@@ -312,10 +322,10 @@ class Terminal(Case):
         self.assertIn("5 of 7  Every worker's effort [medium]:         it takes none, minimal, low, medium, high, xhigh, max or ultra, "
                       "not 'fast'\n5 of 7  Every worker's effort [medium]: 6 of 7", out)
         self.assertEqual(len(self.asked(out)), 8)
-        self.assertIn("3 of 7  The lead's model [gpt-6.2-sol]: ", out, 'the model asked is the chosen CLI\'s')
+        self.assertIn("3 of 7  The lead's model [gpt-6.3-astra]: ", out, 'the model asked is the chosen CLI\'s')
         found = self.values()
         self.assertEqual([found.get(key) for key in ('dev.pstack', 'lead.kind', 'lead.codex.model', 'lead.codex.effort', 'roles.qa.effort',
-                                                     'backend', 'review.step')], [False, 'codex', 'gpt-6.2-sol', 'high', 'low', 'tui', 'each'])
+                                                     'backend', 'review.step')], [False, 'codex', 'gpt-6.3-astra', 'high', 'low', 'tui', 'each'])
         self.assertEqual(found.source('lead.codex.model'), 'default', 'Enter wrote nothing for it')
 
     def test_with_every_flag_given_a_file_you_have_still_waits_for_a_typed_yes(self):
@@ -363,8 +373,8 @@ class Terminal(Case):
         self.config('[lead]\nallow = ["claude-opus-5-5", "gpt-6.2-astra"]\n')
         code, out, _ = self.setup(typed='\ncodex\n\ngpt-6.2-astra\n\n\n\n\nyes\n')
         self.assertEqual(code, 0)
-        self.assertIn("3 of 7  The lead's model [gpt-6.2-sol]:         the lead may not run on gpt-6.2-sol (lead.allow: claude-opus-5-5, "
-                      "gpt-6.2-astra)\n3 of 7  The lead's model [gpt-6.2-sol]: 4 of 7", out)
+        self.assertIn("3 of 7  The lead's model [gpt-6.3-astra]:         the lead may not run on gpt-6.3-astra (lead.allow: claude-opus-5-5, "
+                      "gpt-6.2-astra)\n3 of 7  The lead's model [gpt-6.3-astra]: 4 of 7", out)
         found = self.values()
         self.assertEqual((found.get('lead.kind'), found.get('lead.codex.model')), ('codex', 'gpt-6.2-astra'))
 
