@@ -80,7 +80,7 @@ def deliver(job):
         hcapi_.target(job)
         return relay_.deliver_core(job, lead)
     if job_.backend(job) == 'rex':
-        return deliver_rex(job, lead)
+        return deliver_rex(job, lead) if kind == 'claude' else deliver_rex_typed(job, lead)
     if kind == 'claude':  # only a live Claude agent in the lead's name: anything else is not this deliverer's to type into
         try:
             if herdrapi_.herdr('agent', 'get', lead, timeout=DELIVER_CALL).get('agent', {}).get('agent') != 'claude':
@@ -135,6 +135,35 @@ def deliver_rex(job, lead):
                                        f'in {path.name}; they come with it')
                     print(f'{datetime.now():%Y-%m-%d %H:%M} UNREAD {lead} {path.name} {len(lines)}')
     return 0
+
+
+def deliver_rex_typed(job, lead):
+    """A typed lead on Rex (Codex): deliver's loop, with rex.send in place of herdr-send. Its pane is its session's focused
+    pane, so it types there past the focus rule (rex.TYPE_INTO_FOCUSED_LEAD) and under every other rule of send: only
+    while the lead is idle or done with an empty prompt, never over a draft. Exit 3 after DELIVER_FOR seconds unsent,
+    4 at once when Rex does not answer."""
+    from . import rex as rex_
+    deadline = time.monotonic() + DELIVER_FOR
+    while True:
+        with (job / 'hooks' / '.deliver.lock').open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return 0  # the deliverer running sees this line once it lets go
+            while unread(job, lead):
+                if time.monotonic() > deadline:
+                    print(f'{datetime.now():%Y-%m-%d %H:%M} GAVE UP after {DELIVER_FOR}s: {lead} stayed busy, drafting or gone')
+                    gave_up(job, lead)
+                    return 3
+                try:
+                    if type_unread(job, lead):
+                        continue
+                except (rex_.RexError, ValueError) as error:
+                    print(f'{datetime.now():%Y-%m-%d %H:%M} CANNOT REACH REX ({base_.line(error)}): left for the next deliverer')
+                    return 4
+                time.sleep(DELIVER_EVERY)
+        if not unread(job, lead):
+            return 0
 
 
 def gave_up(job, lead):
@@ -259,7 +288,7 @@ def type_unread(job, lead, limit=None):
     On Herdr Core a send can end with no answer (None): the lines may have been typed or not, so they are never typed
     again. Their offsets move, with no acknowledgement of a reopen's line among them, and the lead is owed a pointer to
     them (point_owed), which says where to read them."""
-    from . import relay as relay_
+    from . import relay as relay_, rex as rex_
     found = unread(job, lead)
     text = f'[fleet-job inbox for {lead}, not typed by the owner] ' + ' '.join(
         f'{path.name}: ' + ' | '.join(lines) for path, lines, _ in found)
@@ -267,7 +296,8 @@ def type_unread(job, lead, limit=None):
         text = text[:DELIVER_MAX - 120].rstrip() + ' ... (cut: read the rest at the end of ' + ' and '.join(
             str(path) for path, _, _ in found) + ')'
     text = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', text)  # typed into a prompt: no control characters
-    submitted, said = relay_.send_core(job, lead, text, limit) if job_.backend(job) == 'core' else herdr_send(job, lead, text)
+    submitted, said = (relay_.send_core(job, lead, text, limit) if job_.backend(job) == 'core' else
+                       rex_.send(job, lead, text, job_.lead_kind(job), lead=True) if job_.backend(job) == 'rex' else herdr_send(job, lead, text))
     print(f'{datetime.now():%Y-%m-%d %H:%M} {said}')
     if submitted is not False:
         with (Path(job) / 'hooks/.wake.lock').open('a') as lock:

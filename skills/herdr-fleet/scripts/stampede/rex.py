@@ -10,6 +10,9 @@ from . import base as base_, hcapi as hcapi_, job as job_, tui as tui_
 READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
 SEND_WAIT = 15  # seconds a typed line has to move the agent's status
+# A typed lead (Codex) is its session's focused pane, so the deliverer types its inbox there past the focus rule, under
+# every other rule of send. False: nothing is typed into it while its pane is focused, which on Rex is always.
+TYPE_INTO_FOCUSED_LEAD = True
 STATUS = 'com.superlogical.terminal.program_status'
 PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
 FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
@@ -215,17 +218,18 @@ def wait_started(session, block, timeout=None):
 
 
 # telling an agent: herdr-send's rules on Rex
-def send(job, name, text, kind):
+def send(job, name, text, kind, lead=False):
     """Type one line into an agent's pane and press Enter, under every rule of herdr-send: never into the pane the
     owner is focused on, a working agent, one held at a dialog or a pane with no agent; never over a draft (refused,
-    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line)."""
+    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line).
+    lead: the deliverer typing a typed lead's inbox, which alone may type into a focused pane (TYPE_INTO_FOCUSED_LEAD)."""
     session, block = where(job, name)
     with (Path(job) / f'.rex-send.{name}.lock').open('a') as lock:  # one tell at a time per agent: checks, line, Enter
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return send_locked(name, session, block, text, kind)
+        return send_locked(name, session, block, text, kind, lead and TYPE_INTO_FOCUSED_LEAD)
 
 
-def send_locked(name, session, block, text, kind):
+def send_locked(name, session, block, text, kind, past_focus=False):
     def failed(why):
         return False, f'FAILED {name} ({why})'
     try:
@@ -235,7 +239,7 @@ def send_locked(name, session, block, text, kind):
     state = before.get('state', '')
     if not state:
         return failed('not a live agent: nothing in its pane reports a status')
-    if focused(session, block):
+    if not past_focus and focused(session, block):
         return failed('the owner is focused on its pane')
     if state == 'working':
         return failed('working: tell it after its turn')
@@ -251,7 +255,7 @@ def send_locked(name, session, block, text, kind):
     rex('send', '-s', session, '-b', block, '--', line)
     rex('send-key', '-s', session, '-b', block, 'enter')
     moved, now = settle(session, block, before, exiting, SEND_WAIT)
-    if not moved and not exiting and now.get('state') in READY and not focused(session, block) and dropped(session, block, line):
+    if not moved and not exiting and now.get('state') in READY and (past_focus or not focused(session, block)) and dropped(session, block, line):
         rex('send-key', '-s', session, '-b', block, 'enter')  # the CLI dropped the Enter: once more
         moved, now = settle(session, block, before, exiting, 10)
     if moved == 'exited':
@@ -527,7 +531,8 @@ def heard(event):
     counts; prints what it did.
     - A worker's turn end (done, or idle right after working or blocked) or end (its CLI exited, or its pane closed):
       its TURN or GONE line, when its own hook wrote none within HOOK_WAIT seconds (claim).
-    - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes that hook fire again.
+    - The lead's turn end with inbox lines it was not given: a deliverer, which makes a Claude lead's file hook fire
+      again and types them into a Codex lead's pane.
     - In a bot's job, as Herdr's plugin and watchdog post them on the TUI: the notice of a done, a blocked or an idle
       right after a turn, and dead (it ended while busy, unless it exited 0 by itself), to that bot only: kept in the
       pane's record by episode until the relay takes it, and sent then, and at each later event of the job or attach

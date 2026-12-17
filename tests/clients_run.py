@@ -309,6 +309,10 @@ class Job:
         self.plant_pstack()
         if self.lead_kind == 'codex':
             self.base['XDG_CONFIG_HOME'] = str(self.root / 'custom config')
+            saved = self.home / '.config/stampede/config'
+            if saved.is_file():  # the settings file moves with XDG_CONFIG_HOME, and its REX line with it
+                (self.root / 'custom config/stampede').mkdir(parents=True)
+                (self.root / 'custom config/stampede/config').write_text(saved.read_text())
         try:
             self.start()
         except Exception:
