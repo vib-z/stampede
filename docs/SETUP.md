@@ -131,6 +131,20 @@ stampede 0.3.1 is out, this is 0.3.0: run stampede update
 - Any failure (offline, rate-limited, a malformed reply) prints nothing, and is kept too.
 - Turn the check off with `export STAMPEDE_NO_UPDATE_CHECK=1` ([Configure](CONFIGURE.md)). How a release is made: [RELEASING.md](../RELEASING.md).
 
+**At `new`.** The same check runs before `stampede new` makes anything. When a newer release is out, `new` prints a note on stderr, once per release, then starts the job all the same:
+
+```text
+stampede 0.3.2 is out, this is 0.3.1: run stampede update
+What is new in 0.3.2:
+  <the first 15 lines of the release's notes>
+  https://github.com/vib-z/stampede/releases/tag/v0.3.2
+The job starts on 0.3.1 all the same.
+```
+
+- The notes come from the same reply, and are kept beside it for the day. With no notes, the "What is new" lines are left out.
+- It never asks, never waits, never changes the exit code and never updates. stdout is as without it. With `--json` the object gains an `update` fact ([CLI-JSON](CLI-JSON.md#facts)).
+- Once per release: the tag goes in `${XDG_CACHE_HOME:-~/.cache}/stampede/noted-release`, and the note comes back only for a newer release. A front door passes it to you once ([Update note](../remote/README.md#update-note)).
+
 **`stampede update`** updates only a clean checkout on `main`, and never overwrites a file of yours.
 - It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.0 -> 0.3.1`.
 - It refuses, says why and changes no file when the checkout has local changes or untracked files, is on another branch, or holds an ignored file at a path the update adds.

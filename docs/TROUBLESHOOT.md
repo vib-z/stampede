@@ -39,6 +39,7 @@ PATH is the list of folders your terminal searches for commands. More: [Setup pr
 | `stampede` still works after `herdr plugin uninstall stampede` | Herdr keeps its checkout until its server next starts, and never removes the links: [Uninstall](SETUP.md#uninstall) |
 | `refused: ... has local changes or untracked files`, `... is on <branch>, not main` or `... the update adds <path>, already in ...` from `stampede update` | commit, stash or move the files it names, or `git switch main`, then run it again |
 | no update line, though a release is out | the check runs at most once a day and says nothing offline. Delete `~/.cache/stampede/latest-release` to check now, and make sure `STAMPEDE_NO_UPDATE_CHECK` is not `1` |
+| `new` printed `stampede <latest> is out, this is <mine>` | the job started all the same; nothing to fix. Update when you choose, between jobs. It comes once per release; delete `~/.cache/stampede/noted-release` to see it again |
 
 ## Starting and running a job
 

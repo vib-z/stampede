@@ -45,6 +45,7 @@ A Codex lead (`--lead codex`) is covered by the automated suite (O2, every clien
 
 In code, the clients differ in their environment and flags, not in the commands they run. The lead's side is the same for all of them.
 pstack for coding jobs is the same for all of them too: `stampede new` looks at the machine and at the lead's CLI, never at the client ([Setup](SETUP.md#pstack)).
+So is the note `new` prints when a newer release is out: it reads the release check's cache, never the client, and the job starts all the same ([Update](SETUP.md#update)). The plays run with the check off, so none reaches the network; [tests/test_update.py](../tests/test_update.py) plays it through the real `stampede new`.
 
 | | inside Herdr | outside Herdr | over SSH (a bot) | inside Rex |
 |---|---|---|---|---|

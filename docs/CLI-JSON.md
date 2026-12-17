@@ -36,6 +36,7 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 | `retry` | the command to run next, where the line names one |
 | `to` | who hears a post or a question: the bot, `front door`, or null |
 | `repo` | `new` on Herdr Core: the repo the job works on, absolute, or null outside a repo |
+| `update` | `new`, only when it noted a newer release: `{"latest", "current", "command", "notes": [lines], "url"}`; the note itself is under `notes` ([Update](SETUP.md#update)) |
 
 ## Per command
 
