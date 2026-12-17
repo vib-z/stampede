@@ -372,7 +372,7 @@ Rex is a terminal app with sessions, tabs and panes, driven by its `rex` CLI. It
 A job runs on it only when you ask: with `stampede new --rex`, or with `backend = "rex"` in your config (`stampede config set backend rex` writes it). `auto` never picks Rex.
 
 1. Install the Rex app, 0.1.0-preview.25 or later, and open it (on Linux, start its server): stampede never starts its server.
-2. Run `install.sh` again. It finds the `rex` CLI, even where it is not on `PATH`, and saves it as `REX` in `~/.config/stampede/config`, so a shell over `ssh` and the Rex watcher find it too ([The Rex CLI](REX.md#the-rex-cli)). To pick another one, set `REX` there to its full path.
+2. Run `install.sh` again. It finds the `rex` CLI, even where it is not on `PATH`, and saves it as `REX` in `~/.config/stampede/config` when that file sets none, so a shell over `ssh` and the Rex watcher find it too ([The Rex CLI](REX.md#the-rex-cli)). To pick another one, set `REX` there to its full path.
 3. Run `herdr-doctor --rex` (or `stampede doctor --rex`). It reads:
    - `ok rex at <path> (from <where>)`: the CLI it used, and where it found it (`REX in <file>`, `PATH`, `REX_BIN_DIR`, or one of Rex's install places). Else `PROBLEM no Rex CLI found: ...` naming every place it looked, or `PROBLEM <REX> not found: REX in <where> names no program; ...`.
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
