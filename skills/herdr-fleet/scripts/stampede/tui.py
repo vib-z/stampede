@@ -193,6 +193,7 @@ def screen_of(agent):
 ESCAPE = re.compile(r'\x1b(?:\[([0-9;:?]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)')  # CSI, OSC, or a two-byte escape
 # Codex's footer of hints, whole or cut to fit a narrow pane, with or without its warnings count: the row it hides
 # behind a draft, keeping only the count.
+CODEX_RULE = re.compile('─+')  # the row under the prompt line of Codex 0.177's composer
 CODEX_FOOTER = re.compile(r' *(← for agents( ·( \?( for( [a-z]*)?)?)?)?|\? for shortcuts)( +⚠ .*)?')
 SPARKLE = re.compile('[' + chr(0x2800) + '-' + chr(0x28ff) + ']')  # Codex's startup sparkles, braille dots: not text
 
@@ -227,7 +228,9 @@ def composer_empty(screen):
     be blank (a draft's next line sits there), and the prompt line must hold no scroll arrow. In a screen read with
     its styles (screen_of), the prompt line must also hold Codex's dim placeholder: typed text is never dim, so a
     draft that quotes the footer in a pane too short for the status rows is still a draft. Any other screen is a
-    draft. Live tests: tests/fixtures/codex-0.170."""
+    draft. Live tests: tests/fixtures/codex-0.170. Codex 0.177.3 (read live in tmux and in a Rex pane on 17 Dec 2026,
+    tests/fixtures/codex-0.177) draws a rule above and below its composer, so the row under the prompt line is that rule,
+    not a blank row; a draft's second line still sits between the two, and its footer reads 'tab to queue message'."""
     lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in cells(row)] for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     while rows and not rows[-1]:
@@ -236,7 +239,8 @@ def composer_empty(screen):
     if not prompts or prompts[-1] >= len(rows) - 2 or len([row for row in rows[prompts[-1]:] if row]) > 8:
         return False
     prompt = rows[prompts[-1]]
-    if rows[prompts[-1] + 1] or '↑' in prompt or '↓' in prompt or not CODEX_FOOTER.fullmatch(rows[-1]):
+    under = rows[prompts[-1] + 1]
+    if (under and not CODEX_RULE.fullmatch(under)) or '↑' in prompt or '↓' in prompt or not CODEX_FOOTER.fullmatch(rows[-1]):
         return False
     if '\x1b[' not in screen:  # plain text: a placeholder and a draft look alike
         return True

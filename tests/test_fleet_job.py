@@ -2001,6 +2001,19 @@ class Deliver(unittest.TestCase):
             with self.subTest(screen=path.name):
                 self.assertEqual(tui_.composer_empty(path.read_text()), path.name.startswith('empty-'))
 
+    def test_codex_177_screens_read_live(self):  # tmux 44 to 131 columns wide and a Rex pane, 17 Dec 2026
+        screens = sorted(CODEX_177.iterdir())
+        self.assertGreaterEqual(len(screens), 15)
+        for path in screens:
+            with self.subTest(screen=path.name):
+                self.assertEqual(tui_.composer_empty(path.read_text()), path.name.startswith('empty-'))
+        empty = (CODEX_177 / 'empty-w80.ansi').read_text()
+        self.assertFalse(tui_.composer_empty(empty.replace('\x1b[2m', '\x1b[22m')))  # the placeholder's text, typed
+        boxed = '────\n› {}\n{}────\n  GPT-6.3-Astra xhigh\n  {}\n'
+        self.assertTrue(tui_.composer_empty(boxed.format('Ask Codex to do anything', '', '← for agents · ? for shortcuts')))
+        self.assertFalse(tui_.composer_empty(boxed.format('a draft', '', 'tab to queue message')))
+        self.assertFalse(tui_.composer_empty(boxed.format('a draft', '  ← for agents\n', '← for agents · ? for shortcuts')))
+
     def test_codex_170_footer_must_be_the_last_row_below_a_blank_row_under_the_prompt(self):
         empty = (CODEX_170 / 'empty-w57-warnings.txt').read_text()
         footer = '  ← for agents                 ⚠ 2 warnings · f2 to view'
@@ -2090,6 +2103,7 @@ REAL_READY, REAL_SEND, REAL_GAVE_UP = tui_.ready, tui_.herdr_send, tui_.gave_up 
 # Codex 0.170.0's screens as Herdr read them live on 20 Nov 2026 (.txt as text, .ansi with --format ansi): empty-* is an
 # empty prompt, draft-* a typed draft; w<N> is the width Codex drew at, -warnings has the warnings count on the footer row.
 CODEX_170 = Path(__file__).resolve().parent / 'fixtures/codex-0.170'
+CODEX_177 = Path(__file__).resolve().parent / 'fixtures/codex-0.177'
 
 # Codex 0.167.1's screen as Herdr read it live on 11 Nov 2026 (path shortened): its footer row starts with an arrow,
 # and a draft hides that whole row.
