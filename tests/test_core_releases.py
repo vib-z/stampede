@@ -5,6 +5,7 @@ Each behaviour here was first measured on a real hc 0.1.20 in a scratch session;
 import contextlib, io, json, os, subprocess, sys, time, unittest, uuid
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 try:
     import tomllib  # noqa: F401: only to know whether this Python reads TOML

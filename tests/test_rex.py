@@ -3,6 +3,7 @@ to tests/fake_rex.py; nothing here starts a program or touches a real Rex."""
 import argparse, contextlib, fcntl, io, json, os, subprocess, sys, threading, time, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, ROOT, SHA, git  # noqa: E402

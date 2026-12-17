@@ -31,6 +31,14 @@ stampede approve <job dir> --item <n> --by "<front door>"   # only in a review j
 stampede approve-gate <job dir> <gate> --sha <commit> --digest <d> --by "owner in <bot> chat"   # a bot, outside Herdr: the gate event's approve line, after the owner's yes
 ```
 
+## Update note
+
+When a newer release is out, `stampede new` first prints, once per release on stderr, `stampede <latest> is out, this is <mine>: run <command>`, what is new in it, and `The job starts on <mine> all the same.` The job has started: go on as usual.
+- Pass the note to the owner once, with what is new.
+- Update only on the owner's yes, with the command it names, never by yourself and never in the middle of a job ([Update](../docs/SETUP.md#update)).
+
+## Every front door
+
 | front door | what it is | guide |
 |---|---|---|
 | a chat in Herdr | a Claude pane on the machine | [the guide, one job](../docs/GUIDE.md#use-one-job-start-to-finish) |

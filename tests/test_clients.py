@@ -6,9 +6,10 @@ one job per client and backend against the repo's fakes (tests/clients_run.py) a
 contract, O1 to O9, as subtests named "<client>/<backend> <outcome>". A gap between clients is a finding: a test
 marked as an expected failure, named after it. Stdlib only; nothing leaves the machine.
 """
-import json, re, shutil, sys, tempfile, unittest
+import json, os, re, shutil, sys, tempfile, unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))

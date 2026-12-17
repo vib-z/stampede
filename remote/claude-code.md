@@ -36,6 +36,7 @@ P=$(herdr workspace create --cwd <repo> --label <job> --no-focus | jq -r .result
 stampede new --file <ask.md> --pane "$P" --front-door --fork "$CLAUDE_CODE_SESSION_ID"
 ```
 
+- A note that a newer release is out: the job started ([Update note](README.md#update-note)).
 - The lead runs `claude --resume <id> --fork-session` with the lead's hooks, so it starts with the whole conversation, and writes the agreed plan into `plan.md` instead of planning again. Your chat is left as it was.
 - **The ask file stays the source of truth.** The fork carries the chat's saved transcript, which can miss some plain replies (tool calls and results are kept). Put the agreed plan and every fact the lead must not miss in the ask.
 - Claude Code sets `CLAUDE_CODE_SESSION_ID` in every session; the chat's folder can differ from the repo.

@@ -3,6 +3,7 @@ with a fake gh on PATH, and the pre-push hook in a real scratch repo with a scra
 import contextlib, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import ROOT, SCRIPTS, LEAD, git  # noqa: E402

@@ -24,4 +24,5 @@ Approve the plan                               # review jobs only; Codex runs: s
 - **Events:** a Codex session cannot be woken by another agent, so the lead's questions and gates reach you through Moshi.
 - **A Codex lead:** ask for one ("with a Codex lead"); Codex then adds `--lead codex` to `stampede new` (on the Herdr TUI or on Herdr Core). The setting `lead.kind` sets the default.
 - **On Herdr Core:** ask for it ("on Herdr Core"); Codex then runs `stampede new --core --file <ask.md> --cwd <repo>`, and passes the owner's words with `stampede tell <job dir> lead "..."` ([core.md](../skills/herdr-fleet/references/core.md)).
+- A note that a newer release is out: the job started ([Update note](README.md#update-note)).
 - The rules every remote follows: [README.md](README.md).

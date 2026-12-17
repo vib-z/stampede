@@ -4,6 +4,7 @@ import contextlib, io, json, os, subprocess, sys, unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, SCRIPTS, LEAD  # noqa: E402

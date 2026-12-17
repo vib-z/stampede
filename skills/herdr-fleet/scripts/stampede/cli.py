@@ -455,8 +455,6 @@ def parse_and_run(argv):
     p.add_argument('--max-helpers', type=int, help='with --core: helpers running at once (default: the setting helpers.max, 12)')
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='a setting for this job, above every '
                    'other layer, such as helpers.max=6 (repeatable; saved in <job>/settings.json; stampede config show lists them)')
-    p.add_argument('--skip-update', action='store_true', help='the owner said not now to the newer release new offered: start the '
-                   'job on this version, and do not offer that release again')
     p.add_argument('--no-gate', action='append', default=[], metavar='NAME', help='switch this gate off for this job only, as '
                    '--set gates.<name>=false (repeatable; logged in <job>/gates.log): ' + ', '.join(gates_.names()))
     p = start_parser = command('start', 'Start a worker in the job, or restart its lead: its brief pointer is its first message.\n'
@@ -727,9 +725,7 @@ def run(a):
         unknown = [name for name in a.no_gate if name not in gates_.names()]
         if unknown:
             raise ValueError(f'--no-gate {unknown[0]} is no gate: it takes ' + ', '.join(gates_.names()))
-        stop = update_.before_new(a.skip_update, a.json)  # before anything is made
-        if stop is not None:
-            return stop
+        update_.before_new()  # a note when a newer release is out; the job starts all the same
         rex, why = rex_for(a)
         if rex:
             out_.fact(backend='rex')

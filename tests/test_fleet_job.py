@@ -1,6 +1,7 @@
 """fleet-job: messages, background questions, approval and hooks, all with fakes."""
 import fcntl, json, os, re, shlex, stat, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'skills/herdr-fleet/scripts'

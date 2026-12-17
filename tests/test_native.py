@@ -3,6 +3,7 @@ and its queue, the tabs, the tree, tell, and the shared commands. Every Core cal
 import contextlib, json, os, shlex, subprocess, sys, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, SCRIPTS, SHA, LEAD  # noqa: E402

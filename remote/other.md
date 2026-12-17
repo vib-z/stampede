@@ -3,6 +3,7 @@
 **Cursor** on the machine is a front door like a Herdr chat: ask it to read stampede's `SKILL.md` and start the job; it writes the ask to a file and runs `stampede new --file <ask.md> --pane <id>` (or `--workspace <id>`) for the Herdr TUI, or the same with `--core --cwd <repo>` in place of the pane for Herdr Core.
 
 A Cursor chat runs outside Herdr, so on the Herdr TUI it passes `--workspace` or `--pane`: it creates a workspace for the job and passes its root pane ([skills/stampede](../skills/stampede/SKILL.md)). Cursor cannot be woken by another agent, so the lead's questions reach you through Moshi. Cursor works as a worker, not yet as the lead.
+A note that a newer release is out: the job started ([Update note](README.md#update-note)).
 
 Any bot that has a computer of its own can drive stampede the way Grok Bot does: it reaches your machine over SSH on a private network, and a webhook brings events back. Planned, not yet tested.
 

@@ -130,6 +130,6 @@ close_after = 600   # seconds the workspace stays open after every agent went id
 # HC_SOCKET=  # that core's socket; empty is Core's default path for the session
 # REX=rex  # the Rex CLI, 0.1.0-preview.25 or later (API revision 24); unset: rex on PATH, then $REX_BIN_DIR/rex, then where Rex installs it; install.sh saves the one it finds here (docs/REX.md#the-rex-cli)
 # STAMPEDE_APP_SPACE=0  # 1: every new --core --relay job labels its agents for the Herdr app
-# STAMPEDE_NO_UPDATE_CHECK=0  # 1 turns the daily check for a newer release off
-# STAMPEDE_UPDATE_URL=https://api.github.com/repos/vib-z/stampede/releases/latest  # where it reads the latest release
+# STAMPEDE_NO_UPDATE_CHECK=0  # 1 turns every check for a newer release off: the daily notice, and the note new prints
+# STAMPEDE_UPDATE_URL=https://api.github.com/repos/vib-z/stampede/releases/latest  # where it reads the latest release and its notes, at most once a day
 # HERDR_EVENTS_OWNER is set per command by a bot, never here: at stampede new it names the bot that started the job.

@@ -3,6 +3,7 @@ prints when it does not, and doctor's check. Every test builds its own home and 
 import json, os, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_choices import Choices, LEAD  # noqa: E402  a scratch HOME, repo and fake Herdr Core
