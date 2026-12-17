@@ -1,10 +1,14 @@
-"""The update check and stampede update, with a local reply file or fake server and scratch git repos; no network."""
-import http.server, os, shutil, subprocess, sys, tempfile, threading, time, unittest
+"""The update check, new's note and stampede update, with a local reply file or fake server and scratch git
+repos; no network."""
+import http.server, json, os, re, select, shutil, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'tests'))
 import stampede_update as su
+from test_fleet_job import fake_herdr  # noqa: E402
 
 VERSION = (ROOT / 'VERSION').read_text().strip()
 GIT_ENV = {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t',
@@ -137,6 +141,146 @@ class Check(unittest.TestCase):
                              timeout=60, env={**self.env, 'HOME': str(home), 'FLEET_TRUST_ROOT': str(home)})
         self.assertIn(f'warn stampede 99.0.0 is out, this is {VERSION}: run stampede update\n', out.stdout)
         self.assertNotIn('PROBLEM stampede', out.stdout)
+
+
+NOTES = '## Added\n\n- Any agent can lead a job\n- new says when a newer release is out\n'
+URL = 'https://github.com/vib-z/stampede/releases/tag/v99.0.0'
+NOTE = f"""stampede 99.0.0 is out, this is {VERSION}: run stampede update
+What is new in 99.0.0:
+  ## Added
+  - Any agent can lead a job
+  - new says when a newer release is out
+  {URL}
+The job starts on {VERSION} all the same.
+"""
+
+
+def copy_tree(to):
+    """The files stampede runs from, without .git: a stand-in for a plugin install."""
+    for part in ('scripts', 'skills'):
+        shutil.copytree(ROOT / part, to / part, ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copy(ROOT / 'VERSION', to / 'VERSION')
+    return to
+
+
+class BeforeNew(unittest.TestCase):
+    """new prints a note on stderr when a newer release is out, once per release, and starts the job all the same."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home)
+        self.reply, self.cache = self.home / 'reply.json', self.home / 'cache/stampede'
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_', 'HC_', 'XDG_'))}
+        self.env.update(HOME=str(self.home), HC_SOCKET=str(self.home / 'no-core.sock'), XDG_CACHE_HOME=str(self.home / 'cache'),
+                        FLEET_JOBS_ROOT=str(self.home / 'jobs-root'), STAMPEDE_UPDATE_URL=self.reply.as_uri())
+        repo = self.home / 'repo'
+        repo.mkdir()
+        (self.home / 'ask.md').write_text('Fix the login bug\n')
+        self.env['HERDR'], _ = fake_herdr(repo)
+
+    def release(self, tag, body=NOTES):
+        (self.cache / 'latest-release').unlink(missing_ok=True)  # as if a day went by
+        self.reply.write_text(json.dumps({'tag_name': tag, 'body': body, 'html_url': URL.replace('v99.0.0', tag)}))
+
+    def new(self, *flags, root=ROOT, **env):
+        return subprocess.run([str(root / 'scripts/stampede'), 'new', '--file', str(self.home / 'ask.md'), '--workspace', 'w9', *flags],
+                              capture_output=True, text=True, env={**self.env, **env}, cwd=self.home, timeout=60)
+
+    def jobs(self):
+        folder = self.home / 'jobs-root/jobs'
+        return sorted(folder.iterdir()) if folder.exists() else []
+
+    def test_a_newer_release_prints_a_note_on_stderr_and_the_job_starts_all_the_same(self):
+        self.release('v99.0.0')
+        quiet = self.new(STAMPEDE_NO_UPDATE_CHECK='1')
+        out = self.new()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stderr.startswith(NOTE), out.stderr)
+        same = lambda text: re.sub(r'fix-login-bug(-\d+)?', 'X', text)
+        self.assertEqual(same(out.stdout), same(quiet.stdout))
+        self.assertEqual(len(self.jobs()), 2)
+        self.assertEqual((self.cache / 'noted-release').read_text().strip(), 'v99.0.0')
+
+    def test_json_carries_the_update_fact(self):
+        self.release('v99.0.0')
+        out = self.new('--json')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        obj = json.loads(out.stdout)
+        self.assertEqual((obj['ok'], obj['command']), (True, 'new'))
+        self.assertEqual(obj['update'], {'latest': '99.0.0', 'current': VERSION, 'command': 'stampede update',
+                                         'notes': ['## Added', '- Any agent can lead a job', '- new says when a newer release is out'],
+                                         'url': URL})
+        self.assertEqual(len(self.jobs()), 1)
+        self.assertNotIn('update', json.loads(self.new('--json').stdout), 'once per release')
+
+    def test_the_note_is_printed_once_per_release(self):
+        self.release('v99.0.0')
+        self.assertIn('is out', self.new().stderr)
+        out = self.new()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn('is out', out.stderr)
+        self.release('v100.0.0')
+        out = self.new()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stderr.startswith(f'stampede 100.0.0 is out, this is {VERSION}: run stampede update\n'), out.stderr)
+        self.assertEqual(len(self.jobs()), 3)
+
+    def test_when_it_cannot_know_or_is_off_nothing_is_printed(self):
+        cases = (('the latest', 'v' + VERSION, {}), ('ahead of the latest', '0.0.1', {}), ('not X.Y.Z', 'nightly', {}),
+                 ('offline', 'v99.0.0', {'STAMPEDE_UPDATE_URL': (self.home / 'missing.json').as_uri()}),
+                 ('opted out', 'v99.0.0', {'STAMPEDE_NO_UPDATE_CHECK': '1'}))
+        for n, (name, tag, env) in enumerate(cases, 1):
+            with self.subTest(name):
+                self.release(tag)
+                out = self.new(**env)
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                for said in ('is out', '99.0.0', 'What is new'):
+                    self.assertNotIn(said, out.stdout + out.stderr)
+                self.assertEqual(len(self.jobs()), n)
+                self.assertFalse((self.cache / 'noted-release').exists())
+
+    def test_a_plugin_install_names_herdr_plugin_update(self):
+        plugin = copy_tree(self.home / 'plugin')
+        self.release('v99.0.0')
+        out = self.new(root=plugin)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stderr.startswith(f'stampede 99.0.0 is out, this is {VERSION}: run herdr plugin update stampede --yes\n'),
+                        out.stderr)
+
+    def test_the_notes_are_cut_to_15_short_lines_and_kept_for_their_tag(self):
+        body = '\n\n'.join(f'- change {i}' for i in range(30)) + '\n' + 'x' * 500
+        self.release('v99.0.0', body)
+        with mock.patch.dict(os.environ, {'XDG_CACHE_HOME': str(self.home / 'cache'), 'STAMPEDE_UPDATE_URL': self.reply.as_uri()}):
+            self.assertEqual(su.latest(), 'v99.0.0')
+            self.assertEqual(su.release_notes('v99.0.0'), (['- change %d' % i for i in range(15)], URL))
+            self.assertEqual(su.release_notes('v98.0.0'), ([], ''))
+            self.release('v99.0.0', 'y' * 500)
+            su.latest()
+            (line,), _ = su.release_notes('v99.0.0')
+            self.assertLessEqual(len(line), 200)
+
+    def test_at_a_terminal_stdin_is_never_read(self):
+        """stdin a pty that never gets a line: a prompt would wait there until the timeout."""
+        self.release('v99.0.0')
+        master, slave = os.openpty()
+        argv = [str(ROOT / 'scripts/stampede'), 'new', '--file', str(self.home / 'ask.md'), '--workspace', 'w9']
+        proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, env=self.env, cwd=self.home)
+        os.close(slave)
+        shown, end = b'', time.monotonic() + 30
+        while time.monotonic() < end and select.select([master], [], [], end - time.monotonic())[0]:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:  # every end of the pty is closed: the command is done
+                break
+            if not chunk:
+                break
+            shown += chunk
+        os.close(master)
+        code = proc.wait(10)
+        shown = shown.decode(errors='replace').replace('\r\n', '\n')
+        self.assertEqual(code, 0, shown)
+        self.assertIn(NOTE, shown)
+        self.assertEqual(len(self.jobs()), 1)
 
 
 class Update(unittest.TestCase):

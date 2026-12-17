@@ -34,8 +34,8 @@ ENV_ONLY = (  # read by other programs too, so they stay environment variables: 
     ('HC_SESSION', 'default', 'which core'),
     ('HC_SOCKET', '', "that core's socket; empty is Core's default path for the session"),
     ('STAMPEDE_APP_SPACE', '0', '1: every new --core --relay job labels its agents for the Herdr app'),
-    ('STAMPEDE_NO_UPDATE_CHECK', '0', '1 turns the daily check for a newer release off'),
-    ('STAMPEDE_UPDATE_URL', 'https://api.github.com/repos/vib-z/stampede/releases/latest', 'where it reads the latest release'))
+    ('STAMPEDE_NO_UPDATE_CHECK', '0', "1 turns every check for a newer release off: the daily notice, and the note new prints"),
+    ('STAMPEDE_UPDATE_URL', 'https://api.github.com/repos/vib-z/stampede/releases/latest', 'where it reads the latest release and its notes, at most once a day'))
 KEY = re.compile(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*')
 ROLE = re.compile(r'roles\.[a-z0-9_]+\.(kind|model|effort)')  # a role of the user's own is a setting too: strings only
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')

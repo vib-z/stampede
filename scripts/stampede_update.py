@@ -18,17 +18,24 @@ def parse(version):
 
 
 def fetch(url, got):
-    """Append the reply's tag_name to got. Runs in a thread, so a slow server cannot outlast DEADLINE."""
+    """Append the reply's (tag_name, body, html_url) to got. Runs in a thread, so a slow server cannot outlast DEADLINE."""
     try:
         with urllib.request.urlopen(url, timeout=2) as reply:
-            got.append(str(json.loads(reply.read(65536))['tag_name']))  # a release reply is a few KB
+            release = json.loads(reply.read(262144))  # a release reply is a few KB, its notes included
+            got.append((str(release['tag_name']), str(release.get('body') or ''), str(release.get('html_url') or '')))
     except Exception:
         pass
 
 
+def cached(name):
+    """A file in stampede's cache folder, $XDG_CACHE_HOME/stampede."""
+    return Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'stampede' / name
+
+
 def latest():
-    """The latest release's tag, cached for 24 h under $XDG_CACHE_HOME/stampede; '' when offline, limited or malformed."""
-    cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'stampede' / 'latest-release'
+    """The latest release's tag, cached for 24 h under $XDG_CACHE_HOME/stampede; '' when offline, limited or malformed.
+    Its notes go beside it, in latest-release-notes, for new to show what is new."""
+    cache = cached('latest-release')
     try:
         if 0 <= time.time() - cache.stat().st_mtime < DAY:
             return cache.read_text().strip()
@@ -39,13 +46,66 @@ def latest():
     worker = threading.Thread(target=fetch, args=(url, got), daemon=True)
     worker.start()
     worker.join(DEADLINE)  # past it the daemon thread is abandoned and the check counts as failed
-    tag = got[0] if got else ''
+    tag, body, url = got[0] if got else ('', '', '')
     try:  # a failure is cached too, so an offline machine waits a day, not 3 s on every command
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(tag + '\n')
+        if tag:
+            cached('latest-release-notes').write_text(json.dumps({'tag': tag, 'body': body, 'url': url}))
     except OSError:
         pass
     return tag
+
+
+def release_notes(tag):
+    """(lines, url): what is new in tag, as its release notes say, for a terminal: at most 15 non-blank lines, each cut to
+    200 characters, markdown as it is. ([], '') when there are none, or the cached notes are another release's."""
+    try:
+        notes = json.loads(cached('latest-release-notes').read_text())
+        if notes['tag'] != tag:
+            return [], ''
+        lines = [line.rstrip()[:200] for line in str(notes['body']).splitlines() if line.strip()][:15]
+        return lines, str(notes['url']) if lines else ''
+    except Exception:
+        return [], ''
+
+
+def noted():
+    """The release new last printed its note for; '' when none."""
+    try:
+        return cached('noted-release').read_text().strip()
+    except OSError:
+        return ''
+
+
+def note(tag):
+    """Remember that new printed tag's note, so it prints once per release. A failure only means it prints again."""
+    try:
+        cached('noted-release').parent.mkdir(parents=True, exist_ok=True)
+        cached('noted-release').write_text(tag + '\n')
+    except OSError:
+        pass
+
+
+def how():
+    """The command that updates this install."""
+    return 'herdr plugin update stampede --yes' if plugin_install() else 'stampede update'
+
+
+def warning(mine, tag):
+    """The one line that says a newer release is out, and the command that updates."""
+    return f'stampede {tag.lstrip("v")} is out, this is {mine}: run {how()}'
+
+
+def behind():
+    """(this version, the newer release's tag) when a newer release is out; None when not, off or unknown."""
+    try:
+        if os.environ.get('STAMPEDE_NO_UPDATE_CHECK', '0') not in ('', '0'):
+            return None
+        mine, tag = (ROOT / 'VERSION').read_text().strip(), latest()
+        return (mine, tag) if parse(mine) and parse(tag) and parse(tag) > parse(mine) else None
+    except Exception:
+        return None
 
 
 def check():
@@ -57,8 +117,7 @@ def check():
         if not (parse(mine) and parse(tag)):
             return 0, ''
         if parse(tag) > parse(mine):
-            how = 'herdr plugin update stampede --yes' if plugin_install() else 'stampede update'
-            return 1, f'stampede {tag.lstrip("v")} is out, this is {mine}: run {how}'
+            return 1, warning(mine, tag)
         return 0, f'stampede {mine}, the latest release is {tag.lstrip("v")}'
     except Exception:
         return 0, ''
