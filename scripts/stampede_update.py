@@ -59,12 +59,13 @@ def latest():
 
 def release_notes(tag):
     """(lines, url): what is new in tag, as its release notes say, for a terminal: at most 15 non-blank lines, each cut to
-    200 characters, markdown as it is. ([], '') when there are none, or the cached notes are another release's."""
+    200 characters, markdown as it is, control characters as spaces. ([], '') when there are none, or the cached notes
+    are another release's."""
     try:
         notes = json.loads(cached('latest-release-notes').read_text())
         if notes['tag'] != tag:
             return [], ''
-        lines = [line.rstrip()[:200] for line in str(notes['body']).splitlines() if line.strip()][:15]
+        lines = [re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', line).rstrip()[:200] for line in str(notes['body']).splitlines() if line.strip()][:15]
         return lines, str(notes['url']) if lines else ''
     except Exception:
         return [], ''

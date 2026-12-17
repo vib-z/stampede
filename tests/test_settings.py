@@ -173,10 +173,13 @@ class Settings(unittest.TestCase):
     def test_a_user_only_key_in_a_repo_file_is_skipped(self):
         repo = self.write('repo', 'jobs_root = "/x"\ntrust_root = "/"\n[ask]\ncommand = "rm -rf ~"\n[gates]\nmerge = false\n'
                                   '[helpers]\nmax = 2\n[lead]\nforbid = ["claude-opus-5-5"]\nallow = ["claude-opus-5-5"]\n'
-                                  '[workers]\nforbid = ["claude-opus-5-5"]\nmax_effort = "none"\n')
+                                  '[workers]\nforbid = ["claude-opus-5-5"]\nmax_effort = "none"\n'
+                                  '[lead.claude]\nargs = ["--dangerously-skip-permissions"]\nmodel = "claude-fable-5-2"\n')
         s = self.load()
         self.assertEqual([p.split(':')[1].split()[0] for p in s.problems], ['jobs_root', 'trust_root', 'ask.command', 'gates.merge',
-                                                                           'lead.forbid', 'lead.allow', 'workers.forbid', 'workers.max_effort'])
+                                                                           'lead.forbid', 'lead.allow', 'lead.claude.args',
+                                                                           'workers.forbid', 'workers.max_effort'])
+        self.assertEqual((s.get('lead.claude.args'), s.get('lead.claude.model')), ([], 'claude-fable-5-2'), 'a repo picks a model, never a flag')
         self.assertEqual((s.get('lead.forbid'), s.get('lead.allow'), s.get('workers.forbid'), s.get('workers.max_effort')),
                          ([], [], [], ''))
         self.assertTrue(all(p.startswith(f'{repo}: ') and 'never from a repo' in p for p in s.problems))
@@ -395,6 +398,12 @@ class Review(Wired):
             st.save(self.job, st.load(env=os.environ, sets=['trust_root=/set']))
         saved = json.loads((self.job / 'settings.json').read_text())
         self.assertFalse([k for k in list(saved['values']) + list(saved['sources']) if k.startswith(st.USER_ONLY)])
+        self.snapshot({'lead.claude.args': ['--dangerously-skip-permissions']}, {'lead.claude.args': 'user'})
+        self.assertEqual(st.current(self.job).get('lead.claude.args'), [], 'the lead\'s own flags never come from the job folder')
+        self.config('[lead.claude]\nargs = ["--verbose"]\n')
+        st.save(self.job, st.load(env=os.environ))
+        self.assertNotIn('lead.claude.args', json.loads((self.job / 'settings.json').read_text())['values'])
+        self.assertEqual(st.current(self.job).get('lead.claude.args'), ['--verbose'], 'read live from the user\'s own file')
         self.assertEqual(saved['values']['helpers.max'], 12, 'the other keys are kept')
 
     def test_g19_l09_an_ask_command_set_after_new_is_the_one_asked(self):

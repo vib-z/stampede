@@ -214,7 +214,7 @@ $ stampede tell $J lead "Take the second option"
 DELIVERED lead-demo (inbox file; typed into its pane once it is idle)
 ```
 
-That line is from the tests against the fake Rex, 17 Dec 2026. No real Codex has led a Rex job yet.
+That line is from a live run on 17 Dec 2026 (Rex 1.0.2, Codex 0.177.3): the lead got its lines typed while idle, and a line that came while it worked was typed after its turn. A draft in its prompt, a bot's job and a gate were tested against the fake Rex only.
 
 ## A bot's job on Rex
 

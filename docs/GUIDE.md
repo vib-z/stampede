@@ -98,7 +98,7 @@ Gate questions then reach your phone through Moshi, if you use it. Otherwise you
 **On Herdr Core instead of the Herdr TUI.** Set up and check [Herdr Core](CORE.md) first. Then ask *"With stampede, on Herdr Core: ..."*.
 The front door then runs `stampede new` with `--core`. A job runs on Herdr Core only when you ask for it.
 
-**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude lead, Claude and Codex workers, a bot's job, and no phone yet.
+**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude or a Codex lead, Claude and Codex workers, a bot's job, and no phone yet.
 
 **Limits.**
 
@@ -110,7 +110,7 @@ The full install, with everything you need: [Install](SETUP.md#install). A whole
 
 ## Works with
 
-**Agents.** The lead runs on Claude Code, or on Codex if you pick it, on the Herdr TUI or on Herdr Core; on [Rex](REX.md) it is Claude ([Pick the lead](#use-one-job-start-to-finish)).
+**Agents.** The lead runs on Claude Code, or on Codex if you pick it, on the Herdr TUI, on Herdr Core or on [Rex](REX.md); on the Herdr TUI it can be any agent Herdr starts ([Pick the lead](#use-one-job-start-to-finish)).
 Workers run on Claude Code, Codex or Cursor. `stampede start --kind claude|codex|cursor` starts each one with its own hooks and auto mode.
 A [Herdr Core](CORE.md) job (`--core`, without `--relay`) can run any other CLI as a plain program. The earlier `--core --relay` path hands Cursor, Hermes and Kimi workers to Herdr TUI panes.
 

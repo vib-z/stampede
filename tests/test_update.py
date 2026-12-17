@@ -258,6 +258,9 @@ class BeforeNew(unittest.TestCase):
             su.latest()
             (line,), _ = su.release_notes('v99.0.0')
             self.assertLessEqual(len(line), 200)
+            self.release('v99.0.0', 'clear\x1b[2J the screen')
+            su.latest()
+            self.assertEqual(su.release_notes('v99.0.0')[0], ['clear [2J the screen'], 'no escape reaches the terminal')
 
     def test_at_a_terminal_stdin_is_never_read(self):
         """stdin a pty that never gets a line: a prompt would wait there until the timeout."""

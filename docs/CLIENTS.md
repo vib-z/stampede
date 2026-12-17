@@ -39,7 +39,7 @@ The Core typed-approval notice is checked in the generated lead brief for every 
 
 O9 is for bots only: a local client hears from its own pane, the lead's card or the phone.
 
-A Codex lead (`--lead codex`) is covered by the automated suite (O2, every client, on both backends) and, on Herdr Core 0.1.20, by the live eval C14 with a stand-in for Codex; no client has started one with a signed-in Codex yet. A lead of any other kind Herdr starts (`--lead hermes` in the suite) is covered by the automated suite only, against the fake Herdr: no real agent of another kind has led a job live yet.
+A Codex lead (`--lead codex`) is covered by the automated suite (O2, every client, on both backends) and, on Herdr Core 0.1.20, by the live eval C14 with a stand-in for Codex; a signed-in Codex has led one live job, on Rex, started from a plain terminal on 17 Dec 2026 (Codex 0.177.3), and none yet on the Herdr TUI or Herdr Core from a client. A lead of any other kind Herdr starts (`--lead hermes` in the suite) is covered by the automated suite only, against the fake Herdr: no real agent of another kind has led a job live yet.
 
 ## What differs between clients
 

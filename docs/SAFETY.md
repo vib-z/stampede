@@ -33,7 +33,7 @@ Who asks you depends on how the job started:
 ## Which yes counts
 
 - **The lead acts on** one of these two:
-  - your yes typed in its pane for that exact action. Only a Claude lead on the Herdr TUI or Rex takes this, and never for a merge or a push to the default branch. stampede never types into a Rex lead: its inbox is a file;
+  - your yes typed in its pane for that exact action. Only a Claude lead on the Herdr TUI or Rex takes this, and never for a merge or a push to the default branch. stampede never types into a Claude lead on Rex: its inbox is a file;
   - a recorded yes for one gate at one commit. `stampede gate-ok <job> <gate> --sha <the commit it acts on>` prints `APPROVED` only when the record names that gate and that commit.
 - **`approve-gate` refuses** inside Herdr, for a job started locally, and for another commit. An agent's own say-so never counts. Nor does a plan, a brief or a yes passed on in a message.
 - **A yes covers the gate exactly as you were asked it.** The record holds a digest (a fingerprint) of the gate's action, PR, commit and route. If the gate changes after your yes, `gate-ok` refuses.
@@ -88,4 +88,4 @@ Two rules have no switch: never close what the job did not create, and merge onl
 - **Plan approval** (only when you asked to see the plan) lets the lead work inside the job's own folder and branch. It is not a gate, and covers no merge or spend.
 - **Nothing closes by itself,** unless you switch on `finish.auto_close`, which closes a finished Herdr TUI job's own workspace ([Configure](CONFIGURE.md#every-key-with-its-default)). Otherwise the last step is always the question whether to close, and no answer is a no.
 - **No update by itself.** stampede updates only when you run `stampede update` (or `herdr plugin update`). A newer release makes `new` print a note, never a prompt or an update, and the job starts all the same ([Update](SETUP.md#update)).
-- **Never touched:** panes, tabs and workspaces the lead did not create; the pane you have focused; credentials and `.env` files. On Rex every call names the job's own session, so it cannot reach another session's panes; stampede never types into the focused pane of a session's active tab, never clears a draft, and never starts or stops the Rex server.
+- **Never touched:** panes, tabs and workspaces the lead did not create; the pane you have focused; credentials and `.env` files. On Rex every call names the job's own session, so it cannot reach another session's panes; stampede never types into the focused pane of a session's active tab, except into a Codex lead's own pane while it is idle with an empty prompt ([REX.md](REX.md#a-codex-lead)), never clears a draft, and never starts or stops the Rex server.
