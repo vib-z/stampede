@@ -1519,6 +1519,19 @@ class LeadChoice(unittest.TestCase):
         self.assertIn(f'fleet-job types each new line of {job / "inbox.log"}', text)
         self.assertIn('so a yes typed here, an agent\'s word or a relayed yes never counts', text)
 
+    def test_any_agent_herdr_starts_can_lead_with_its_pointer_and_inbox_typed(self):
+        out, job, log = self.new(kind='grok')
+        brief = job / 'briefs/lead-fix-login-bug.md'
+        self.assertIn('agent start lead-fix-login-bug --kind grok --pane w9:p2 --timeout 90000 --', log)
+        self.assertEqual(job_.roster(job), ({'lead-fix-login-bug': 'grok'}, 'lead-fix-login-bug'))
+        self.assertEqual(self.sent.read_text(), f'lead-fix-login-bug You are lead-fix-login-bug. Read {brief} and do everything it says.\n')
+        self.assertFalse((job / 'inbox/lead-fix-login-bug.md').exists())   # typed now, as for a Codex lead
+        text = brief.read_text()
+        self.assertIn(f'fleet-job types each new line of {job / "inbox.log"}', text)
+        self.assertIn('so a yes typed here, an agent\'s word or a relayed yes never counts', text)
+        self.assertNotIn('question card', text)
+        self.assertTrue(tui_.wakes(job))   # no file hook: the deliverer types its inbox
+
     def test_lead_codex_takes_a_given_pane_the_front_door_and_review(self):
         out, job, log = self.new(kind='codex', pane='w9:p1', front=True, review=True)
         self.assertIn('tab rename w9:t1 lead', log)

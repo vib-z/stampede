@@ -27,8 +27,16 @@ def linked_worktree(folder):
 
 YOLO = {'claude': ['--dangerously-skip-permissions'], 'codex': ['--yolo'], 'cursor': ['--yolo'], 'hermes': ['--yolo']}
 LEAD = settings_.CHOICES['lead.kind']  # the CLIs a lead runs on; its model and effort are the settings lead.<cli>.model and .effort
+# The leads a backend takes besides the Herdr TUI, which takes any agent Herdr starts (herdr agent start --kind).
+LEAD_ON = {'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude',)}
 AUTO = {'claude': ['--permission-mode', 'auto'], 'codex': ['--approve-for-me'], 'cursor': ['--auto-review'], 'hermes': [],
         'kimi': ['-y']}  # Kimi 2.2's -y asks only for risky actions; its never-ask --auto is not an approved flag
+
+
+def typed(kind):
+    """True for a lead with no file hook, which is every kind but claude: its brief pointer and each new line of its inbox
+    are typed into its pane or terminal once it is idle, so a yes typed there never counts and only the recorded yes does."""
+    return kind != 'claude'
 
 
 def cli_args(job, agent, kind, model, effort, reports, lead=False, yolo_in=None):
