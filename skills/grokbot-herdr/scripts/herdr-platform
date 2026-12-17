@@ -12,11 +12,13 @@
 # (FLEET_*, HERDR, HERDR_*, HC, HC_*, STAMPEDE_*, REX) is exported unless the environment holds it, even empty; the names
 # Herdr, Herdr Core and stampede set per pane, terminal or job never are. A file that is not regular, over 4 KB or
 # over 100 lines, or holding a NUL byte, is skipped whole, and herdr_settings_unread says why. Nothing here prints.
-herdr_settings_skipped=""; herdr_settings_unread=""
+# herdr_settings_file is the file's path; herdr_settings_read lists the names exported from it, as " NAME NAME ".
+herdr_settings_skipped=""; herdr_settings_unread=""; herdr_settings_file=""; herdr_settings_read=" "
 # never an unset HOME: with neither it nor XDG_CONFIG_HOME there is no file to read
 _hp_f=""; _hp_l=""; _hp_k=""; _hp_out=""; _hp_n=0; _hp_seen=" "   # all set here: nothing inherited steers the reader
 if [ -n "${XDG_CONFIG_HOME:-}" ]; then _hp_f=$XDG_CONFIG_HOME/stampede/config
 elif [ -n "${HOME+x}" ]; then _hp_f=$HOME/.config/stampede/config; fi
+herdr_settings_file=$_hp_f
 _hp_lc=${LC_ALL-}; _hp_lcset=${LC_ALL+x}; LC_ALL=C   # bytes, and ASCII classes, whatever the user's locale
 # read stops at 4097 bytes or a NUL and then succeeds: such a file is skipped whole; at the end of a smaller one it fails
 if [ ! -f "$_hp_f" ] || [ ! -r "$_hp_f" ]; then [ ! -e "$_hp_f" ] || herdr_settings_unread="not a readable regular file"
@@ -79,6 +81,7 @@ else
     esac
   done <"$_hp_f"
   herdr_settings_skipped=${herdr_settings_skipped# }
+  herdr_settings_read=$_hp_seen
   unset -f _hp_expand
   unset _hp_al _hp_an _hp_ws _hp_plain _hp_re
 fi
@@ -139,6 +142,35 @@ event_loop_running() {
   pid=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-events/supervise.pid" 2>/dev/null) || return 1
   case $pid in ''|*[!0-9]*) return 1;; esac
   tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qx '.*/herdr-event-supervise'
+}
+
+# herdr_rex_cli: the Rex CLI, found the one way every caller finds it (docs/REX.md#the-rex-cli). REX when set, from the
+# environment or else the settings file, and then only REX; else rex on PATH; else $REX_BIN_DIR/rex; else where Rex
+# installs it: the macOS app, then on Linux ~/.local/bin (--user), /usr/local/bin (--tarball) and /usr/bin (a package).
+# Sets herdr_rex to its path and herdr_rex_from to where it came from; else status 1, and herdr_rex_fix says what to do.
+# It never runs the CLI, so it never starts a Rex server.
+herdr_rex_cli() {
+  local i places=() labels=() looked=""
+  herdr_rex="" herdr_rex_from="" herdr_rex_fix=""
+  if [ -n "${REX:-}" ]; then
+    case $herdr_settings_read in *" REX "*) herdr_rex_from="REX in $herdr_settings_file";; *) herdr_rex_from="REX in the environment";; esac
+    herdr_rex=$(type -P -- "$REX") && return 0
+    herdr_rex_fix="$REX not found: $herdr_rex_from names no program; set it to the Rex CLI's full path, or remove it to look on PATH and where Rex installs it"
+    herdr_rex_from=""; return 1
+  fi
+  herdr_rex=$(type -P rex) && { herdr_rex_from=PATH; return 0; }
+  [ -z "${REX_BIN_DIR:-}" ] || { places+=("$REX_BIN_DIR/rex"); labels+=(REX_BIN_DIR); }
+  [ -z "${HOME:-}" ] || {
+    places+=("$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex" "$HOME/.local/bin/rex")
+    labels+=("the Rex app's place on macOS" "Rex's user install on Linux"); }
+  places+=(/usr/local/bin/rex /usr/bin/rex); labels+=("Rex's tarball install on Linux" "Rex's package on Linux")
+  for i in "${!places[@]}"; do
+    if [ -f "${places[i]}" ] && [ -x "${places[i]}" ]; then herdr_rex=${places[i]} herdr_rex_from=${labels[i]}; return 0; fi
+    looked="$looked, ${places[i]}"
+  done
+  looked=${looked#, }
+  herdr_rex_fix="no Rex CLI found: not on PATH, nor at ${looked%, *} or ${looked##*, }; install Rex, or set REX in ${herdr_settings_file:-~/.config/stampede/config} to its full path"
+  return 1
 }
 
 # Running this file defines nothing useful in a child and exits 0.

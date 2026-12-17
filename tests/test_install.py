@@ -31,6 +31,8 @@ class Install(unittest.TestCase):
         self.env = {**os.environ, 'HOME': str(self.home)}
         self.env.pop('XDG_STATE_HOME', None)
         self.env.pop('XDG_CONFIG_HOME', None)   # CI runners set it: units and settings stay under the test's home
+        for name in ('REX', 'REX_BIN_DIR', 'REX_BLOCK', 'REX_SERVER', 'REX_SESSION'):   # a Rex pane's: no Rex CLI here
+            self.env.pop(name, None)
 
     def run_install(self, *flags, root=ROOT, env=None):
         return subprocess.run(['bash', str(root / 'install.sh'), *flags], env=env or self.env,
@@ -68,6 +70,67 @@ class Install(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertNotIn('linked', again.stdout)
         self.assertIn(f'ok {bin_dir / "stampede"}', again.stdout)
+
+    def rex_bin_dir(self, name='pane bin'):
+        """A folder holding a stand-in Rex CLI, as REX_BIN_DIR names one in a Rex pane."""
+        folder = self.home / name
+        folder.mkdir()
+        (folder / 'rex').write_text('#!/bin/sh\nexit 0\n')
+        (folder / 'rex').chmod(0o755)
+        return folder
+
+    def test_saves_the_rex_cli_it_finds_as_rex_in_the_settings_file_once(self):
+        pane = self.rex_bin_dir()
+        rex, settings = pane / 'rex', self.home / '.config/stampede/config'
+        env = {**self.env, 'REX_BIN_DIR': str(pane)}
+        dry = self.run_install('--dry-run', env=env)
+        self.assertIn(f'would save REX={rex} in {settings} (from REX_BIN_DIR)\n', dry.stdout)
+        self.assertFalse(settings.exists(), 'a dry run writes nothing')
+        result = self.run_install(env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'saved REX={rex} in {settings} (from REX_BIN_DIR)\n', result.stdout)
+        self.assertEqual(settings.read_text(), f"REX='{rex}'  # the Rex CLI, saved by install.sh\n")
+        read = subprocess.run(['bash', '-c', '. "$1"; printf %s "$REX"', 'read', str(ROOT / 'skills/grokbot-herdr/scripts/herdr-platform')],
+                              env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(read.stdout, str(rex), 'the relay scripts read it back, spaces and all')
+        again = self.run_install()   # no REX_BIN_DIR now: the saved REX is what it finds
+        self.assertIn(f'ok REX: {settings} sets it already; left as is\n', again.stdout)
+        self.assertEqual(settings.read_text().count('REX='), 1)
+
+    def test_a_settings_file_it_cannot_add_to_is_left_as_it_is(self):
+        settings = self.home / '.config/stampede/config'
+        settings.parent.mkdir(parents=True)
+        env = {**self.env, 'REX_BIN_DIR': str(self.rex_bin_dir())}
+        for text, said in (('REX=/nowhere/rex\n', f'skip saving REX: /nowhere/rex not found: REX in {settings} names no program'),
+                           ('# a note\n' * 100, f'skip saving REX: {settings} would pass 100 lines or 4 KB, and then nothing reads it'),
+                           ('#' + 'x' * 4000 + '\n', f'skip saving REX: {settings} would pass 100 lines or 4 KB, and then nothing reads it')):
+            with self.subTest(said):
+                settings.write_text(text)
+                result = self.run_install(env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(said, result.stdout)
+                self.assertEqual(settings.read_text(), text)
+        quoted = self.rex_bin_dir("it's here")
+        settings.unlink()
+        result = self.run_install(env={**self.env, 'REX_BIN_DIR': str(quoted)})
+        self.assertIn(f'skip saving REX: its path {quoted}/rex cannot be written as a setting', result.stdout)
+        self.assertFalse(settings.exists())
+
+    def test_a_line_without_its_newline_gets_one_before_rex(self):
+        settings = self.home / '.config/stampede/config'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('HC=hc')
+        pane = self.rex_bin_dir()
+        self.run_install(env={**self.env, 'REX_BIN_DIR': str(pane)})
+        self.assertEqual(settings.read_text(), f"HC=hc\nREX='{pane}/rex'  # the Rex CLI, saved by install.sh\n")
+
+    @unittest.skipIf(shutil.which('rex') or any(os.path.exists(p) for p in ('/usr/local/bin/rex', '/usr/bin/rex')),
+                     'a Rex CLI is installed here: a lookup finds it')
+    def test_no_rex_cli_saves_nothing_and_says_why(self):
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('skip saving REX: no Rex CLI found: not on PATH, nor at ', result.stdout)
+        self.assertFalse((self.home / '.config/stampede/config').exists())
 
     def test_links_follow_a_new_managed_checkout_and_no_other(self):
         plugins = self.home / '.config/herdr/plugins/github-installations'
@@ -657,7 +720,7 @@ class Install(unittest.TestCase):
         unit = self.home / '.config/systemd/user/herdr-event-rex.service'
         none = self.run_install('--supervise', env={**env, 'REX': str(self.home / 'no-rex')})
         self.assertEqual(none.returncode, 0, none.stderr)
-        self.assertIn('skip the Rex watcher: no Rex CLI', none.stdout)
+        self.assertIn(f'skip the Rex watcher: {self.home}/no-rex not found: REX in the environment names no program', none.stdout)
         self.assertFalse(unit.exists())
         rex = bin_dir / 'rex'   # on this shell's PATH: its full path goes into the unit, so the service runs it too
         rex.write_text('#!/bin/bash\nexit 0\n')

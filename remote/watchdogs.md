@@ -64,7 +64,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.herdr-event-rex.pl
 herdr-doctor --rex
 ```
 
-It reads `REX` and the relay's paths from `~/.config/stampede/config`, as the timers do. Outside a Rex pane the `rex` CLI is often not on `PATH`, so set `REX` there to its full path. Only one runs at a time: a second start prints `herdr-event-rex is already running` and exits 0.
+It reads `REX` and the relay's paths from `~/.config/stampede/config`, as the timers do. With no `REX` it looks where Rex installs the CLI ([The Rex CLI](../docs/REX.md#the-rex-cli)); `install.sh` saves the one it finds as `REX` there. Only one runs at a time: a second start prints `herdr-event-rex is already running` and exits 0.
 To stop it on macOS: `launchctl bootout gui/$(id -u)/local.herdr-event-rex`. The block above is for macOS; on Linux see [LINUX.md](../docs/LINUX.md#the-rex-watcher).
 `herdr-event-watchdog` drops a Rex job's owner tag a day after it first finds the job finished, so within a day and 5 minutes of `finish` while it runs.
 

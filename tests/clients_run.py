@@ -7,7 +7,9 @@ did in `steps`; test_clients.py asserts them. The client's commands run with its
 Herdr (the pane's ids), outside it (an app's command: no Herdr ids, no Herdr process above it), over ssh (the same,
 under a process named sshd), or in a Rex pane (REX_BLOCK, under a process named rex). The lead's commands run with the
 lead's own environment. Nothing touches a real Herdr, Herdr Core, Rex or agent CLI: the fake Herdr of
-test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, tests/fake_rex.py through REX.
+test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, and tests/fake_rex.py as a Rex pane finds
+it (REX_BIN_DIR, for a chat in Rex and a Rex job's lead) or as any other shell does: through the REX line install.sh saves
+in the settings file, with no REX in the environment (docs/REX.md#the-rex-cli).
 tests/test_json.py plays the same steps plain and with --json.
 """
 from datetime import datetime
@@ -125,12 +127,20 @@ class Job:
             (self.root / 'routes' / self.bot).write_text('URL=http://127.0.0.1:9/never\n')  # queued only: no flusher here
         self.base = {'HOME': str(self.home), 'PATH': f'{self.bin}:{Path(sys.executable).parent}:/usr/bin:/bin',
                      'TMPDIR': tempfile.gettempdir(), 'HERDR': str(self.bin / 'herdr'), 'FAKE_DIR': str(self.herdr),
-                     'HC': str(FAKE_HC), 'FAKE_HC': str(self.core), 'REX': str(FAKE_REX), 'FAKE_REX': str(self.rex),
+                     'HC': str(FAKE_HC), 'FAKE_HC': str(self.core), 'FAKE_REX': str(self.rex),
                      'HERDR_EVENTS_DIR': str(self.events),
                      'HERDR_EVENTS_HOME': str(self.queue), 'HERDR_EVENTS_ROUTES_DIR': str(self.root / 'routes'),
                      'FLEET_TRUST_ROOT': str(self.root / 'code'), 'FLEET_JOBS_ROOT': str(self.jobs_root), 'FLEET_ASK_CMD': str(self.bin / 'ask'),
                      'HERDR_EVENTS_MACHINE': 'test', 'STAMPEDE_NO_UPDATE_CHECK': '1',
                      'FLEET_LEAD_MODEL': LEAD_MODEL, 'FLEET_LEAD_EFFORT': 'low'}  # a front door's cheap lead
+        rex_bin = self.root / 'rex-bin'   # the folder a Rex pane's REX_BIN_DIR names
+        rex_bin.mkdir()
+        (rex_bin / 'rex').symlink_to(FAKE_REX)
+        self.rex_pane = {'REX_SERVER': 'unix:///fake/server.sock', 'REX_BIN_DIR': str(rex_bin)}  # what Rex sets in its panes, REX_BLOCK aside
+        if self.row['where'] != 'rex':   # a chat in Rex has no saved REX: Rex's own REX_BIN_DIR finds it
+            settings = self.home / '.config/stampede/config'
+            settings.parent.mkdir(parents=True)
+            settings.write_text(f"REX='{FAKE_REX}'  # the Rex CLI, saved by install.sh\n")
         self.fake_herdr()
 
     def fake_herdr(self):
@@ -162,7 +172,7 @@ class Job:
         elif where == 'core':  # a program in a Herdr Core terminal, hc exec included
             env.update(HC_TERMINAL_ID='t9', HC_TERMINAL_SOCKET=str(self.root / 't9.sock'), HC_SCOPE='t9')
         elif where == 'rex':  # a chat in a Rex pane of the owner's own session
-            env.update(REX_BLOCK='block:00000000-0000-7000-8000-999999999999', REX_SERVER='unix:///fake/server.sock', TERM_PROGRAM='rex')
+            env.update(self.rex_pane, REX_BLOCK='block:00000000-0000-7000-8000-999999999999', TERM_PROGRAM='rex')
         if self.bot and (self.on_core or self.on_rex or self.row['owner_from'] == 'env'):
             env['HERDR_EVENTS_OWNER'] = self.bot  # on Core and Rex there is no workspace to tag
         return env
@@ -175,7 +185,7 @@ class Job:
         owner = (self.job / 'owner').read_text().strip() if (self.job / 'owner').is_file() else ''
         mine = {'STAMPEDE_JOB_KEY': self.key, **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
         if self.on_rex:
-            return {**self.base, **mine, 'REX_BLOCK': self.block_of(self.LEAD), 'REX_SERVER': 'unix:///fake/server.sock'}
+            return {**self.base, **mine, **self.rex_pane, 'REX_BLOCK': self.block_of(self.LEAD)}
         return {**self.base, **mine, 'HC_TERMINAL_ID': self.address(self.LEAD)}
 
     # running commands

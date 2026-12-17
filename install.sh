@@ -254,18 +254,44 @@ WantedBy=timers.target' && n=$((n+1))
   fi
 }
 linux_timers
+# REX in the settings file (docs/REX.md#the-rex-cli): the Rex CLI herdr_rex_cli finds, saved so a shell without it on
+# PATH, such as a non-interactive ssh shell or a service, finds the same one. A file that sets REX already is left as it
+# is, and so is one the line would push past what the relay scripts read (4 KB, 100 lines). Delete the line to undo it.
+save_rex() {
+  local file=$herdr_settings_file line lead="" size=0 lines=0
+  herdr_rex_cli || { echo "skip saving REX: $herdr_rex_fix"; return 0; }
+  [ -n "$file" ] || { echo "skip saving REX: no settings file, with neither HOME nor XDG_CONFIG_HOME set"; return 0; }
+  if grep -Eq '^[[:space:]]*(export[[:space:]]+)?REX=' "$file" 2>/dev/null; then echo "ok REX: $file sets it already; left as is"; return 0; fi
+  case $herdr_rex in
+    /*) ;;
+    *) echo "skip saving REX: $herdr_rex is not a full path"; return 0;;
+  esac
+  case $herdr_rex in *"'"*|*[[:cntrl:]]*) echo "skip saving REX: its path $herdr_rex cannot be written as a setting"; return 0;; esac
+  [ -z "$herdr_settings_unread" ] || { echo "skip saving REX: $file is not read ($herdr_settings_unread)"; return 0; }
+  line="REX='$herdr_rex'  # the Rex CLI, saved by install.sh"
+  if [ -s "$file" ]; then
+    size=$(wc -c <"$file"); lines=$(grep -c '' "$file" || true)
+    [ -z "$(tail -c 1 "$file")" ] || lead=$'\n'
+  fi
+  if [ $((size + ${#lead} + $(printf '%s\n' "$line" | wc -c))) -gt 4096 ] || [ $((lines + 1)) -gt 100 ]; then
+    echo "skip saving REX: $file would pass 100 lines or 4 KB, and then nothing reads it; add REX='$herdr_rex' there yourself"; return 0
+  fi
+  if [ "$DRY" = 1 ]; then echo "would save REX=$herdr_rex in $file (from $herdr_rex_from)"; return 0; fi
+  mkdir -p "$(dirname "$file")" && printf '%s%s\n' "$lead" "$line" >>"$file" || stopped "could not write $file"
+  echo "saved REX=$herdr_rex in $file (from $herdr_rex_from)"
+}
+save_rex
 # The Rex watcher (docs/REX.md) on Linux: a systemd user service that runs ~/.local/bin/herdr-event-rex with the Rex CLI
-# this run found (REX, from the settings file or the environment, else rex on PATH) written into the unit, so the service
-# runs what was checked here. Only when that link is this checkout's; restarted, so it runs this checkout's code. macOS
-# loads its plist (remote/watchdogs.md).
+# this run found (herdr_rex_cli) written into the unit, so the service runs what was checked here. Only when that link is
+# this checkout's; restarted, so it runs this checkout's code. macOS loads its plist (remote/watchdogs.md).
 linux_rex_watcher() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
   login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
   local esc cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
-  cli=$(command -v "${REX:-rex}" 2>/dev/null) || cli=""
+  herdr_rex_cli || { echo "skip the Rex watcher: $herdr_rex_fix; then run install.sh again"; return 0; }
+  cli=$herdr_rex
   case $cli in
-    "") echo "skip the Rex watcher: no Rex CLI (${REX:-rex}); for Rex jobs set REX in ~/.config/stampede/config, then run install.sh again"; return 0;;
     /*) ;;
     *) echo "skip the Rex watcher: REX ($cli) is not an absolute path; set it to one, then run install.sh again"; return 0;;
   esac
