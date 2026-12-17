@@ -5,7 +5,7 @@ agent's block."""
 import contextlib, fcntl, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
-from . import base as base_, hcapi as hcapi_, job as job_, tui as tui_
+from . import base as base_, hcapi as hcapi_, job as job_, settings as settings_, tui as tui_
 
 READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
@@ -174,19 +174,57 @@ def open_session(job, label, cwd, lead, argv):
     return session, block
 
 
+LINES = {'columns': 'right', 'rows': 'below'}  # helpers.layout other than grid: each pane splits the tab's last agent this way
+
+
+def rects(seen, window):
+    """{block: [x, y, width, height]} of the window's panes in a `session inspect` answer, in fractions of the window
+    (tests/fixtures/rex-session-inspect.json); {} when it holds none."""
+    found, nodes = {}, [layer.get('layout') or {} for w in seen.get('windows') or [] if w.get('window_id') == window
+                        for layer in w.get('layers') or []]
+    while nodes:
+        node = nodes.pop()
+        if node.get('block_id') and len(node.get('rect') or ()) == 4:
+            found[node['block_id']] = node['rect']
+        split = node.get('split') or {}
+        nodes += [split[side] for side in ('before', 'after') if isinstance(split.get(side), dict)]
+    return found
+
+
+def anchors(job, data, tab, beside):
+    """(anchor, direction) for a new pane in the tab, in the order to try. helpers.layout grid: the tab's largest agent
+    pane as Rex lays it out now (on a tie the newest), right when it is wide (2 * width > height: a window is about twice
+    as wide as tall in cells), else below; so 2 goes right of 1, 3 below 2, 4 below 1. columns (rows): right of (below)
+    the tab's last agent. Then, and when the layout cannot be read, right of each agent from the newest back, as before."""
+    line = LINES.get(settings_.current(job).get('helpers.layout'))
+    later = [(block, line or 'right') for block in reversed(beside)]
+    if line or not beside:
+        return later
+    try:
+        laid = rects(rex('session', 'inspect', data['session'], '--json', as_json=True), data['tabs'].get(tab))
+    except RexError:
+        return later
+    ours = [(round(laid[b][2] * laid[b][3], 6), n, b) for n, b in enumerate(beside) if b in laid]
+    if not ours:
+        return later
+    block = max(ours)[2]
+    width, height = laid[block][2:]
+    return [(block, 'right' if 2 * width > height else 'below')] + [a for a in later if a[0] != block]
+
+
 def open_pane(job, agent, tab, cwd, argv):
     """A pane for an agent, running its CLI (argv), focus left where it is: the first agent of a tab opens it (rex run),
-    the next splits beside the tab's last agent. Returns (session, block)."""
+    the next splits a pane of the tab's agents as anchors() places it. Returns (session, block)."""
     with recording(job) as data:
         session = data['session']
         free(job, agent, data)
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))
         made = None
-        for anchor in reversed(beside):
-            # A closed pane (exit 3) lets us try the previous agent. A timeout may have made the split.
+        for anchor, how in anchors(job, data, tab, beside):
+            # A closed pane (exit 3) lets us try the next. A timeout may have made the split.
             try:
-                made = rex('split', '-s', session, '-b', anchor, '--split', 'right', *place, as_json=True)
+                made = rex('split', '-s', session, '-b', anchor, '--split', how, *place, as_json=True)
                 break
             except RexError as error:
                 if error.code != 3:

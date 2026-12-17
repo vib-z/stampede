@@ -492,6 +492,86 @@ class Start(JobCase):
         self.assertIn('BLOCKED build-db: Rex shows it at a dialog: clear it in its Rex pane (tab lead)', out)
 
 
+class Grid(JobCase):
+    """Where a pane goes: helpers.layout grid splits the tab's largest pane, right when it is wide, else below."""
+
+    def start(self, job, agent, tab='g'):
+        code, out, err = self.cli('start', job, agent, '--kind', 'codex', '--brief', self.brief(job, agent), '--tab', tab)
+        self.assertEqual(code, 0, out + err)
+        return self.agent_block(job, agent)
+
+    def splits(self):
+        """(anchor, direction) of each split so far; every one keeps the owner's focus where it is."""
+        rows = self.rex_calls('split')
+        for row in rows:
+            self.assertIn('--focus=false', row)
+        return [(row[row.index('-b') + 1], row[row.index('--split') + 1]) for row in rows]
+
+    def window(self, job, tab='g'):
+        data = rex_.load(job)
+        return self.rex_state()['sessions'][data['session']]['windows'][data['tabs'][tab]]
+
+    def test_four_agents_make_a_two_by_two_grid_and_a_fifth_splits_a_quarter_right(self):
+        job = self.made()
+        one = self.start(job, 'build-1')
+        self.assertEqual(len(self.rex_calls('run')), 1, 'a tab\'s first agent opens it')
+        self.assertEqual(self.splits(), [])
+        two = self.start(job, 'build-2')
+        three = self.start(job, 'build-3')
+        four = self.start(job, 'build-4')
+        self.start(job, 'build-5')
+        self.assertEqual(self.splits(), [(one, 'right'), (two, 'below'), (one, 'below'), (four, 'right')])
+        self.assertEqual(len(self.rex_calls('session')), 4, 'one look at the layout per pane split, none for a new tab')
+        self.assertEqual(len(self.rex_calls('run')), 1)
+        self.assertEqual(rex_.load(job)['agents']['build-3'], {'block': three, 'tab': 'g'}, 'the record keeps its shape')
+
+    def test_the_layout_as_it_is_decides_after_the_owner_resized_or_closed_a_pane(self):
+        job = self.made()
+        one, two = self.start(job, 'build-1'), self.start(job, 'build-2')
+        state = self.rex_state()
+        data = rex_.load(job)
+        state['sessions'][data['session']]['windows'][data['tabs']['g']]['tree']['ratio'] = 0.7  # the owner widened build-1
+        self.rex_shape(**state)
+        self.start(job, 'build-3')
+        self.assertEqual(self.splits()[-1], (one, 'right'), 'build-1 is the largest, and wide')
+        job2 = self.made(name='closed')
+        one = self.start(job2, 'build-1')
+        two, three, four = (self.start(job2, f'build-{n}') for n in (2, 3, 4))
+        state = self.rex_state()
+        del state['blocks'][two]  # the owner closed the top right pane: build-3 takes the whole right half
+        self.rex_shape(**state)
+        self.start(job2, 'build-5')
+        self.assertEqual(self.splits()[-1], (three, 'below'))
+
+    def test_a_layout_that_cannot_be_read_splits_right_of_the_newest_agent_still_there(self):
+        for how in ('fail', 'bare'):
+            job = self.made(name='demo-' + how)
+            one, two = self.start(job, 'build-1'), self.start(job, 'build-2')
+            state = self.rex_state()
+            del state['blocks'][two]
+            state['sessions'][rex_.load(job)['session']]['inspect'] = how
+            self.rex_shape(**state)
+            self.start(job, 'build-3')
+            self.assertEqual(self.splits()[-2:], [(two, 'right'), (one, 'right')], how)
+
+    def test_columns_and_rows_split_the_tabs_last_agent_and_never_read_the_layout(self):
+        for layout, how in (('columns', 'right'), ('rows', 'below')):
+            job = self.made('--set', 'helpers.layout=' + layout, name='demo-' + layout)
+            before = len(self.rex_calls('session'))
+            one = self.start(job, 'build-1')
+            two, three = self.start(job, 'build-2'), self.start(job, 'build-3')
+            self.assertEqual(self.splits()[-2:], [(one, how), (two, how)], layout)
+            self.assertEqual(len(self.rex_calls('session')), before, layout)
+
+    def test_the_reader_takes_rexs_own_layout_json(self):
+        seen = json.loads((ROOT / 'tests/fixtures/rex-session-inspect.json').read_text())
+        window = seen['windows'][0]['window_id']
+        rects = rex_.rects(seen, window)
+        self.assertEqual(len(rects), 4)
+        self.assertEqual(rects['block:2'], [0.25, 0, 0.25, 1])
+        self.assertEqual(rex_.rects(seen, 'window:none'), {})
+
+
 class Owner(JobCase):
     def worker(self, job, agent='build-x', kind='codex', screen=CODEX_EMPTY):
         code, out, err = self.cli('start', job, agent, '--kind', kind, '--brief', self.brief(job, agent))

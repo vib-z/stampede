@@ -79,7 +79,7 @@ sections = ["Goal", "Why", "Inputs", "Constraints", "Done when", "Report back", 
 
 [helpers]
 max = 12       # a Core job: helpers that may work at once in the lead's tree; more starts queue; <job>/max-helpers wins (env STAMPEDE_MAX_HELPERS)
-layout = "grid"  # a Core job: how a tab's terminals split: grid (2 right of 1, 3 below 2, 4 below 1), columns (each right of the one before) or rows (each below)
+layout = "grid"  # a Core or Rex job: how a tab's panes split: grid (2 right of 1, 3 below 2, 4 below 1; on Rex, the largest pane, right if wide, else below), columns (each right of the one before) or rows (each below)
 tab_panes = 4  # a Core job: live terminals per layout tab label (main, main-2, ...) before the next (env STAMPEDE_TAB_PANES)
 
 [timeouts]

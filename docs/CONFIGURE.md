@@ -88,7 +88,7 @@ A role's effort goes only with its own CLI. With `--kind codex` on a Claude role
 | `ask.command` | `moshi-hook ask --require-remote --source herdr-fleet --timeout 24h` | `FLEET_ASK_CMD` | what `stampede ask` runs, for a question or a gate, in a job started here (a bot's job asks its bot). The options and the question are added at the end (user only) |
 | `brief.sections` | the seven headings of the [hand-off template](../skills/herdr-fleet/references/brief.md) | | the sections every worker's brief must fill |
 | `helpers.max` | `12` | `STAMPEDE_MAX_HELPERS` | a Core job: how many helpers may work at once in the lead's tree, at any depth; a start over it is queued (`--max-helpers` or `<job>/max-helpers` per job) |
-| `helpers.layout` | `grid` | | a Core job: how the labels split a tab's terminals: `grid` (2 right of 1, 3 below 2, 4 below 1), `columns` (each right of the one before) or `rows` (each below the one before) |
+| `helpers.layout` | `grid` | | a Core or Rex job: how a tab's panes split: `grid` (2 right of 1, 3 below 2, 4 below 1; on Rex, each new pane splits the tab's largest, right when it is wide, else below), `columns` (each right of the one before) or `rows` (each below the one before) |
 | `helpers.tab_panes` | `4` | `STAMPEDE_TAB_PANES` | a Core job: live terminals per layout tab label (`main`, `main-2`, ...) before a helper goes to the next |
 | `timeouts.wait` | `3600` | | seconds `stampede wait` waits before exit 3 (`--timeout` per call) |
 | `timeouts.hc_call` | `60` | | seconds one `hc` call may take on top of what the command itself waits for |

@@ -320,8 +320,8 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
         layout = 'the layout (tabs and panes, with app and model)'
         workers = (f'This job runs on Rex, in the session {rex}: {base_.SCRIPTS.parent / "references/rex.md"} says how to look at '
                    f'a pane and what differs from Herdr. Start a worker with: fleet-job start {job} <agent> --kind claude|codex '
-                   '--brief <file> [--tab <workstream>] [--cwd <dir>]. By default each worker splits beside the last agent in '
-                   f'the lead tab. {tabs} Rex starts Claude and Codex workers. ')
+                   '--brief <file> [--tab <workstream>] [--cwd <dir>]. By default each worker goes in the lead tab, splitting its '
+                   f'largest pane, right or below (the setting helpers.layout). {tabs} Rex starts Claude and Codex workers. ')
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
                       f'ask it with {ask_gate_cmd}, one exact action per gate; it goes to the front door, which asks the owner. '
                       if front else 'a Rex job started locally has no phone, so fleet-job ask refuses and no gate can be approved: '

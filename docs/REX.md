@@ -38,7 +38,7 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 | the job | one session, labelled `stampede-<job name>` | `stampede new --rex` |
 | the lead | the first pane, in the tab `lead`, labelled `lead-<name>` | `new` |
 | a workstream | a tab, labelled with its name (`start --tab` for a separate workstream or after four agents) | the first `start` in it |
-| a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split beside the tab's last agent; a name whose pane is still there is refused |
+| a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split of the tab's largest agent pane, to its right when it is wide, else below it, so four make a two by two grid ([`helpers.layout`](CONFIGURE.md): `columns` or `rows` split the tab's last agent; when Rex does not show the layout, right of the tab's newest agent); a name whose pane is still there is refused |
 
 - **The lead** is Claude Code, or Codex with `--lead codex` ([A Codex lead](#a-codex-lead)). The pane's command is the agent CLI itself, with the brief pointer as its first prompt: nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
 - **The repo** is `--cwd`, else the git root of the folder `new` runs in, under `trust_root`. A worker starts in the repo, or in `--cwd <dir>`, its own worktree.
