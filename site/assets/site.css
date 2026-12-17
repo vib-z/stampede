@@ -44,7 +44,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero-mark::before{content:"";position:absolute;z-index:-1;inset:-70px -90px;background:radial-gradient(closest-side,color-mix(in srgb,#f2a35e 22%,transparent),color-mix(in srgb,#9c8ae0 10%,transparent) 55%,transparent);filter:blur(8px);pointer-events:none}
 .hero-mark .stp-logo{width:100%;overflow:visible;cursor:pointer}
 .stp-logo{--logo-cell-border:transparent;--logo-alert:var(--red)}
-.hero-badge{display:inline-flex;align-items:center;gap:9px;margin-bottom:26px;padding:7px 14px 7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--text-2);text-decoration:none;box-shadow:0 6px 18px -14px rgba(0,0,0,.4);transition:border-color .15s,transform .18s}
+.hero-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:100%;margin-bottom:26px}
+.hero-badge:not(:only-child){min-height:44px}
+.hero-badge{display:inline-flex;align-items:center;gap:9px;padding:7px 14px 7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--text-2);text-decoration:none;box-shadow:0 6px 18px -14px rgba(0,0,0,.4);transition:border-color .15s,transform .18s}
 .hero-badge:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent);transform:translateY(-1px)}
 .badge-arrow{color:var(--quiet);transition:transform .2s}
 .hero-badge:hover .badge-arrow{transform:translateX(2px)}
@@ -257,6 +259,12 @@ main>section+section{margin-top:clamp(96px,12vw,168px)}
 .final-card{border-radius:30px}
 .final-code{max-width:100%;overflow-x:auto;padding:16px 18px;font-size:13px}
 .foot{flex-direction:column;align-items:flex-start}
+}
+
+@media(max-width:359px){
+.nav-gh .gh-label{display:none}
+.install-pill code{white-space:normal;text-wrap:balance}
+.copy-ico{flex-shrink:0}
 }
 
 /* Motion: the mark's run, words rising on its 100 ms beats, cards rising once in view, a working pulse. */

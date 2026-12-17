@@ -48,6 +48,7 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
 - **Models:** Codex leads default to GPT-6.3 Astra. The review, design and QA roles default to GPT-6.2 Astra.
 - **Effort:** by default the lead at extra high (`xhigh` on either CLI) and every worker at `medium`, on any model, changed per job, per role or per worker. Tested with the unit suite (the settings, and the start of each role); not yet checked in a live job.
 - **The site** is live at https://vib-z.github.io/stampede/ and mirrored on Vercel at https://stampede-xi.vercel.app/.
+  - The [Product Hunt discussion link](../site/README.md#product-hunt-discussion) is off. Both states were checked locally on desktop and mobile layouts. Turn it on after verifying the public post.
 
 **Next:**
 - On Herdr Core: Cursor, Hermes and Kimi as first-class kinds in a Core job (today they run as programs), then removing the `--core --relay` path.
