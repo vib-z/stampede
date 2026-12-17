@@ -10,7 +10,7 @@ block elsewhere is exit 3, `Error: block target not found`; with no server and -
   blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground, fail: a status read's exit}}
   on_start    {label: records}   the records a new block labelled so starts with (default: one idle record)
   on_send     {bid: change}      applied to the block after its next `send` (records, screen)
-  on_enter    {bid: [change]}    each `send-key enter` applies the next change (an empty one: an Enter the CLI dropped;
+  on_enter    {bid: [change]}    each `send-key enter` or `esc` applies the next change (an empty one: a key the CLI dropped;
                                  focused: true puts the owner's focus on the block)
 A test shapes them; errors print as Rex's do, on stderr."""
 import fcntl, json, os, sys
@@ -136,7 +136,7 @@ def command(state, argv):
         bid, block = block_in(state, opts)
         block['keys'] += pos
         changes = state.get('on_enter', {}).get(bid)
-        if 'enter' in pos and changes:
+        if {'enter', 'esc'} & set(pos) and changes:
             change = changes.pop(0)
             if change.pop('focused', False):
                 session = state['sessions'][block['session']]

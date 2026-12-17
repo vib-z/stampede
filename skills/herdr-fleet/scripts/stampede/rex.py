@@ -204,21 +204,31 @@ def wait_started(session, block, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
     none at its trust dialog, and a slow start none yet). Until the pane works, its screen is read too: on Claude's MCP
-    prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Enter once, never twice."""
+    prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc once, never twice, and the record
+    read before that key no longer says blocked: Claude may not have reported since."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
-    pressed = False
+    pressed = None
     while True:
-        state = status(session, block).get('state', '')
-        if not pressed and state != 'working' and base_.claude_mcp_prompt(screen(session, block)):
-            rex('send-key', '-s', session, '-b', block, 'enter')
+        record = status(session, block)
+        state = record.get('state', '')
+        if pressed is None and state != 'working' and mcp_prompt(session, block):
+            rex('send-key', '-s', session, '-b', block, base_.MCP_KEY)
             print(base_.MCP_SKIPPED)
-            pressed = True
+            pressed = record
             continue
         if state in READY + ('working',):
             return 'started'
-        if state == 'blocked' or time.monotonic() > deadline:
+        if (state == 'blocked' and record != pressed) or time.monotonic() > deadline:
             return state
         time.sleep(0.5)
+
+
+def mcp_prompt(session, block):
+    """base.claude_mcp_prompt on the block's screen; a screen Rex does not give is no prompt."""
+    try:
+        return base_.claude_mcp_prompt(screen(session, block))
+    except RexError:
+        return False
 
 
 # telling an agent: herdr-send's rules on Rex

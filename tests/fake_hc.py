@@ -195,6 +195,8 @@ def command(state, argv):
             for key in rest[1:]:
                 if key == 'ctrl+c':
                     t['draft'] = ''
+                elif key == 'esc':  # answers a dialog, types nothing
+                    continue
                 elif key == 'enter':
                     t['sent'].append(t.pop('draft', ''))
                     if t.get('leaves') and t['sent'][-1] in ('/exit', '/quit'):  # an agent that leaves when asked

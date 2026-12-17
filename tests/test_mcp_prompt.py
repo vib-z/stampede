@@ -1,6 +1,6 @@
-"""stampede presses Enter on Claude's prompt about a new project MCP server as it starts a Claude agent, on the Herdr
+"""stampede presses Esc on Claude's prompt about a new project MCP server as it starts a Claude agent, on the Herdr
 TUI, Rex and Herdr Core: only while 'Continue without using this MCP server' is selected, once per start, and on no
-other screen. The screens in tests/fixtures/claude-2.1.352 were read live from Claude Code 2.1.352 on 17 Dec 2026."""
+other screen. Esc rejects the server whichever choice is selected when it lands. The screens in tests/fixtures/claude-2.1.352 were read live from Claude Code 2.1.352 on 17 Dec 2026."""
 import contextlib, io, os, sys, unittest
 from pathlib import Path
 from unittest import mock
@@ -47,6 +47,8 @@ class Screen(unittest.TestCase):
     def test_the_one_server_prompt_with_its_safe_choice_selected_is_matched_at_any_width_and_with_styles(self):
         for name in ('mcp-one-w120.txt', 'mcp-one-w120.ansi', 'mcp-one-w60.txt', 'mcp-one-w40.txt'):
             self.assertTrue(base_.claude_mcp_prompt((FIXTURES / name).read_text()), name)
+        self.assertTrue(base_.claude_mcp_prompt(MCP.replace('enter to confirm · esc to reject', 'enter to confirm · esc to\n reject')),
+                        'a footer wrapped by a pane under 30 columns')
 
     def test_no_other_screen_is_matched(self):
         for name, screen in OTHERS.items():
@@ -65,19 +67,19 @@ class HerdrTui(MixedCase):
         keys = self.herdr_state()['panes'][PANE]['agent'].get('keys', [])
         return held, out.getvalue(), keys, [' '.join(c[:2]) for c in self.herdr_calls()]
 
-    def test_the_prompt_gets_one_enter_then_a_wait_for_ready(self):
+    def test_the_prompt_gets_one_esc_then_a_wait_for_ready(self):
         held, out, keys, verbs = self.launch()
-        self.assertEqual((held, out, keys), (False, SKIPPED, [['enter']]))
+        self.assertEqual((held, out, keys), (False, SKIPPED, [['esc']]))
         self.assertEqual(verbs, ['agent start', 'agent wait', 'agent read', 'agent send-keys', 'agent wait'])
 
     def test_a_prompt_herdr_answers_not_ready_for_is_pressed_too(self):
         held, out, keys, verbs = self.launch(start_error={'build-ui': 'agent_not_ready'}, on_start={'build-ui': {'agent_status': 'idle'}})
-        self.assertEqual((held, out, keys), (False, SKIPPED, [['enter']]))
+        self.assertEqual((held, out, keys), (False, SKIPPED, [['esc']]))
         self.assertEqual(verbs, ['agent start', 'agent read', 'agent send-keys', 'agent wait'])
 
-    def test_enter_is_never_pressed_twice(self):
+    def test_esc_is_never_pressed_twice(self):
         held, out, keys, _ = self.launch(start_error={'build-ui': 'agent_not_ready'})  # the prompt stays, and blocked
-        self.assertEqual((held, keys), (True, [['enter']]))
+        self.assertEqual((held, keys), (True, [['esc']]))
 
     def test_no_other_screen_gets_a_key(self):
         for name, screen in OTHERS.items():
@@ -107,20 +109,32 @@ class Rex(RexCase):
             started = rex_.wait_started(session, worker)
         return started, out.getvalue(), self.rex_state()['blocks'][worker]['keys']
 
-    def test_the_prompt_gets_one_enter_whatever_status_rex_shows_then_the_brief_runs(self):
+    def test_the_prompt_gets_one_esc_whatever_status_rex_shows_then_the_brief_runs(self):
         for records in ([{'state': 'idle'}], [{'state': 'blocked'}], []):
             started, out, keys = self.wait(records=records, on_enter=[{'records': [{'state': 'working'}], 'screen': ''}])
-            self.assertEqual((started, out, keys), ('started', SKIPPED, ['enter']), records)
+            self.assertEqual((started, out, keys), ('started', SKIPPED, ['esc']), records)
 
-    def test_enter_is_never_pressed_twice(self):
+    def test_esc_is_never_pressed_twice(self):
         for records, then in (([{'state': 'blocked'}], 'blocked'), ([], '')):
             started, out, keys = self.wait(records=records, on_enter=[{}])  # the CLI dropped it: the prompt stays
-            self.assertEqual((started, keys), (then, ['enter']), records)
+            self.assertEqual((started, keys), (then, ['esc']), records)
 
     def test_no_other_screen_gets_a_key(self):
         for name, screen in OTHERS.items():
             started, out, keys = self.wait(screen=screen, records=[{'state': 'blocked'}])
             self.assertEqual((started, out, keys), ('blocked', '', []), name)
+
+    def test_the_status_read_before_the_key_is_not_taken_for_a_new_dialog(self):
+        before = {'state': 'blocked', 'updated_at': '1'}
+        for after, then in (({'state': 'working', 'updated_at': '2'}, 'started'), ({'state': 'blocked', 'updated_at': '2'}, 'blocked')):
+            with mock.patch.object(rex_, 'status', side_effect=[before, before, after]):
+                started, out, keys = self.wait(records=[before])
+            self.assertEqual((started, out, keys), (then, SKIPPED, ['esc']), after)
+
+    def test_a_screen_rex_does_not_give_is_no_prompt(self):
+        with mock.patch.object(rex_, 'screen', side_effect=rex_.RexError('rex capture did not answer')):
+            started, out, keys = self.wait(records=[{'state': 'idle'}])
+        self.assertEqual((started, out, keys), ('started', '', []))
 
     def test_a_working_pane_is_not_read(self):
         started, out, keys = self.wait(records=[{'state': 'working'}])
@@ -128,12 +142,12 @@ class Rex(RexCase):
 
 
 class Core(NativeCase):
-    def test_a_native_lead_at_the_prompt_gets_one_enter_then_starts(self):
+    def test_a_native_lead_at_the_prompt_gets_one_esc_then_starts(self):
         self.shape(on_run={LEAD: {'screen': MCP}})
         code, out = self.new()
         self.assertEqual(code, 0, out)
         self.assertIn(SKIPPED + 'STARTED ' + LEAD, out)
-        self.assertEqual(self.state()['terminals']['t1']['keys'], [['enter']])
+        self.assertEqual(self.state()['terminals']['t1']['keys'], [['esc']])
 
     def test_a_claude_helper_gets_the_check_detached_and_a_codex_helper_none(self):
         self.started()
@@ -144,6 +158,14 @@ class Core(NativeCase):
         self.assertEqual(argv[-3:], ['_mcp-skip', self.job, self.addresses()['build-api']])
         self.assertEqual(log, self.job / 'mcp-skip.log')
 
+    def test_a_claude_helper_adopted_after_a_lost_answer_gets_the_check_too(self):
+        self.started()
+        self.shape(run_error={'build-api': 'timeout'}, spawn_also=True)
+        with mock.patch.object(native_.base_, 'detach') as detach:
+            self.assertEqual(self.start('build-api')[0], 0)
+        (argv, log), = [call.args for call in detach.call_args_list]
+        self.assertEqual(argv[-3:], ['_mcp-skip', self.job, self.addresses()['build-api']])
+
     def test_the_detached_check_presses_the_prompt_once(self):
         self.started()
         with mock.patch.object(native_.base_, 'detach'):
@@ -153,7 +175,7 @@ class Core(NativeCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(cli_.main(['_mcp-skip', str(self.job), address]), 0)
-        self.assertEqual((out.getvalue(), self.state()['terminals'][address]['keys']), (SKIPPED, [['enter']]))
+        self.assertEqual((out.getvalue(), self.state()['terminals'][address]['keys']), (SKIPPED, [['esc']]))
 
     def test_no_other_screen_gets_a_key_and_an_unreadable_one_is_no_prompt(self):
         self.started()
@@ -167,13 +189,13 @@ class Core(NativeCase):
 
 
 class CoreRelay(CoreCase):
-    def test_a_relay_lead_at_the_prompt_gets_one_enter_then_starts(self):
+    def test_a_relay_lead_at_the_prompt_gets_one_esc_then_starts(self):
         self.shape(on_run={LEAD: {'screen': MCP}})
         code, out = self.new_core()
         self.assertEqual(code, 0, out)
         self.assertIn(SKIPPED, out)
         lead = next(t for t in self.state()['terminals'].values() if t['name'] == LEAD)
-        self.assertEqual(lead['keys'], [['enter']])
+        self.assertEqual(lead['keys'], [['esc']])
 
 
 if __name__ == '__main__':

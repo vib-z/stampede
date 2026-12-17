@@ -317,14 +317,14 @@ def mark_read(job, agent, path, end, lines, ack=True):
 
 
 def mcp_skipped(agent):
-    """Enter for a Claude agent whose screen shows its MCP prompt with the safe choice selected (base.claude_mcp_prompt);
+    """Esc for a Claude agent whose screen shows its MCP prompt with the safe choice selected (base.claude_mcp_prompt);
     True when it was pressed. A screen Herdr does not give is no prompt."""
     try:
         if not base_.claude_mcp_prompt(screen_of(agent)):
             return False
     except ValueError:
         return False
-    herdrapi_.herdr('agent', 'send-keys', agent, 'enter')
+    herdrapi_.herdr('agent', 'send-keys', agent, base_.MCP_KEY)
     print(base_.MCP_SKIPPED)
     return True
 
@@ -333,7 +333,7 @@ def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
     when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call
     Claude's MCP prompt any of these, idle too, so a Claude agent's screen is read as well: on that prompt stampede
-    presses Enter once (mcp_skipped) and waits again. A second press is never blind: one more prompt stays held."""
+    presses Esc once (mcp_skipped) and waits again. A second press is never blind: one more prompt stays held."""
     try:
         herdrapi_.herdr('agent', 'start', agent, '--kind', kind, '--pane', pane, '--timeout', '90000', '--', *args)
         held = False

@@ -52,20 +52,19 @@ ESCAPE = re.compile(r'\x1b(?:\[([0-9;:?]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|
 
 MCP_ONE = re.compile(r'New MCP server found in (this project|\.mcp\.json): \S')
 MCP_SAFE = 'Continue without using this MCP server'
-MCP_FOOTER = re.compile(r'enter to confirm · esc to reject', re.I)
-MCP_SKIPPED = f'Claude asked about a new project MCP server: stampede pressed Enter on its default, "{MCP_SAFE}"'
+MCP_END = re.compile(re.escape(MCP_SAFE) + r' (?i:enter to confirm · esc to reject)')
+MCP_KEY = 'esc'  # rejects the server whichever choice is selected when it lands, as the safe choice does
+MCP_SKIPPED = f'Claude asked about a new project MCP server: stampede pressed Esc, which leaves it off as "{MCP_SAFE}" does'
 
 
 def claude_mcp_prompt(screen):
-    """True only when the screen ends in Claude's prompt about one new project MCP server with its safe choice selected,
-    so Enter turns no server on: 'New MCP server found in this project: <name>', the marker ❯ on 'Continue without
-    using this MCP server', and 'enter to confirm · esc to reject' as the last row. A narrow pane wraps the rows, so
-    they are read joined. Claude asks about two or more servers with a checklist that has every server ticked, where
-    Enter turns them all on: never matched, nor any other dialog. Read live from Claude Code 2.1.352 on 17 Dec 2026:
-    tests/fixtures/claude-2.1.352."""
+    """True only when the screen ends in Claude's prompt about one new project MCP server with its safe choice selected:
+    'New MCP server found in this project: <name>', the marker ❯ on 'Continue without using this MCP server', then
+    'enter to confirm · esc to reject' and nothing after. A narrow pane wraps the rows, so they are read joined. Claude
+    asks about two or more servers with a checklist that has every server ticked: never matched, nor any other dialog.
+    Read live from Claude Code 2.1.352 on 17 Dec 2026: tests/fixtures/claude-2.1.352."""
     rows = [row for row in (' '.join(ESCAPE.sub('', row).split()) for row in screen.splitlines()) if row]
     marks = [i for i, row in enumerate(rows) if row.startswith('❯')]
-    if not marks or not MCP_FOOTER.fullmatch(rows[-1]):
+    if not marks:
         return False
-    chosen = ' '.join(rows[marks[-1]:-1])[1:].strip()
-    return chosen == MCP_SAFE and bool(MCP_ONE.search(' '.join(rows[:marks[-1]])))
+    return bool(MCP_END.fullmatch(' '.join(rows[marks[-1]:])[1:].strip())) and bool(MCP_ONE.search(' '.join(rows[:marks[-1]])))

@@ -385,6 +385,12 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
     return outcome(job, key, lead, address, brief)
 
 
+def check_mcp(job, kind, address):
+    """A new Claude helper's MCP prompt, checked in the background (_mcp-skip: settle), so next never waits on it."""
+    if kind == 'claude':
+        base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_mcp-skip', job, address], Path(job) / 'mcp-skip.log')
+
+
 def settle(job, address):
     """A new agent's first status, up to 30 s, then Claude's MCP prompt pressed through when its screen shows one
     (hcapi.skip_mcp). A Claude helper's runs detached (_mcp-skip), so next never waits on it."""
@@ -573,11 +579,10 @@ def launch(job, key, request, parent, terminals, existing=None, checked=False):
             out_.emit('FAILED', f'FAILED {name} ({base_.line(error)})', agent=name, reason=base_.line(error))
             return None
         adopt(job, request, found, argv)
+        check_mcp(job, kind, found['address'])
         return found
     adopt(job, request, {'address': shown['address'], 'labels': tags}, argv)
-    if kind == 'claude':
-        base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_mcp-skip', job, shown['address']],
-                     Path(job) / 'mcp-skip.log')
+    check_mcp(job, kind, shown['address'])
     return {'address': shown['address'], 'state': 'live', 'labels': tags, 'parent': parent['address'], 'status': None, 'turn': 0,
             'argv': ['STAMPEDE_JOB_KEY=' + key]}
 
