@@ -47,3 +47,24 @@ def detach(argv, log):
     with Path(log).open('a') as out:
         subprocess.run(['/bin/sh', '-c', '"$@" &', 'sh', *map(str, argv)], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                        start_new_session=True)
+
+ESCAPE = re.compile(r'\x1b(?:\[([0-9;:?]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)')  # CSI, OSC, or a two-byte escape
+
+MCP_ONE = re.compile(r'New MCP server found in (this project|\.mcp\.json): \S')
+MCP_SAFE = 'Continue without using this MCP server'
+MCP_END = re.compile(re.escape(MCP_SAFE) + r' (?i:enter to confirm · esc to reject)')
+MCP_KEY = 'esc'  # rejects the server whichever choice is selected when it lands, as the safe choice does
+MCP_SKIPPED = f'Claude asked about a new project MCP server: stampede pressed Esc, which leaves it off as "{MCP_SAFE}" does'
+
+
+def claude_mcp_prompt(screen):
+    """True only when the screen ends in Claude's prompt about one new project MCP server with its safe choice selected:
+    'New MCP server found in this project: <name>', the marker ❯ on 'Continue without using this MCP server', then
+    'enter to confirm · esc to reject' and nothing after. A narrow pane wraps the rows, so they are read joined. Claude
+    asks about two or more servers with a checklist that has every server ticked: never matched, nor any other dialog.
+    Read live from Claude Code 2.1.352 on 17 Dec 2026: tests/fixtures/claude-2.1.352."""
+    rows = [row for row in (' '.join(ESCAPE.sub('', row).split()) for row in screen.splitlines()) if row]
+    marks = [i for i, row in enumerate(rows) if row.startswith('❯')]
+    if not marks:
+        return False
+    return bool(MCP_END.fullmatch(' '.join(rows[marks[-1]:])[1:].strip())) and bool(MCP_ONE.search(' '.join(rows[:marks[-1]])))

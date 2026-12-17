@@ -1,7 +1,7 @@
 """A Core-native job (stampede new --core): Herdr Core holds the tree of terminals. stampede adds the space's name, the
 lead, the owner tag, the reopen record, the owner's gates, a cap on helpers and the layout labels. docs/CORE-NATIVE.md
 is the contract."""
-import contextlib, fcntl, json, os, shlex, subprocess, time, uuid
+import contextlib, fcntl, json, os, shlex, subprocess, sys, time, uuid
 from pathlib import Path
 
 from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, owner as owner_, settings as settings_, gates as gates_, \
@@ -385,12 +385,25 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
     return outcome(job, key, lead, address, brief)
 
 
-def outcome(job, key, lead, address, brief):
-    """new's last lines, from the lead's own status after up to 30 s, as new --core --relay prints them."""
+def check_mcp(job, kind, address):
+    """A new Claude helper's MCP prompt, checked in the background (_mcp-skip: settle), so next never waits on it."""
+    if kind == 'claude':
+        base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_mcp-skip', job, address], Path(job) / 'mcp-skip.log')
+
+
+def settle(job, address):
+    """A new agent's first status, up to 30 s, then Claude's MCP prompt pressed through when its screen shows one
+    (hcapi.skip_mcp). A Claude helper's runs detached (_mcp-skip), so next never waits on it."""
     try:
         hcapi_.hc('wait', address, '--timeout', '30', wait=30, job=job)
     except hcapi_.HcError:
         pass
+    hcapi_.skip_mcp(job, address)
+
+
+def outcome(job, key, lead, address, brief):
+    """new's last lines, from the lead's own status after up to 30 s, as new --core --relay prints them."""
+    settle(job, address)
     try:
         terminal = hcapi_.hc('get', address, job=job)
     except hcapi_.HcError as error:
@@ -550,6 +563,7 @@ def launch(job, key, request, parent, terminals, existing=None, checked=False):
                     + (['--session-id', session] if session else []) + [prompt])
         if existing:
             adopt(job, request, existing, argv)
+            check_mcp(job, kind, existing['address'])
             return existing
         shown = run(job, name, tags, request['cwd'], argv, parent['address'], request['outlive'])
     except ValueError as error:
@@ -566,8 +580,10 @@ def launch(job, key, request, parent, terminals, existing=None, checked=False):
             out_.emit('FAILED', f'FAILED {name} ({base_.line(error)})', agent=name, reason=base_.line(error))
             return None
         adopt(job, request, found, argv)
+        check_mcp(job, kind, found['address'])
         return found
     adopt(job, request, {'address': shown['address'], 'labels': tags}, argv)
+    check_mcp(job, kind, shown['address'])
     return {'address': shown['address'], 'state': 'live', 'labels': tags, 'parent': parent['address'], 'status': None, 'turn': 0,
             'argv': ['STAMPEDE_JOB_KEY=' + key]}
 

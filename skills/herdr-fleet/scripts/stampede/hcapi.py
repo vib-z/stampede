@@ -226,6 +226,24 @@ def launch_env(job, key=None):
     return env + (['HERDR_EVENTS_OWNER=' + owner] if owner else [])
 
 
+def skip_mcp(job, address):
+    """Esc for a Claude terminal whose screen shows its MCP prompt with the safe choice selected
+    (base.claude_mcp_prompt), then up to 30 s for its status; True when it was pressed. A screen Core does not give, or a
+    key it refuses, is no press."""
+    try:
+        if not base_.claude_mcp_prompt(hc('read', address, '--lines', '30', job=job).get('text', '')):
+            return False
+        hc('keys', address, base_.MCP_KEY, job=job)
+    except HcError:
+        return False
+    print(base_.MCP_SKIPPED)
+    try:
+        hc('wait', address, '--timeout', '30', wait=30, job=job)
+    except HcError:
+        pass
+    return True
+
+
 def core_status(terminal):
     """A terminal's own OSC 7501 word (idle, working, done, blocked, error), or None when it reports none."""
     return (terminal.get('status') or {}).get('state')

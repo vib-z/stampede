@@ -128,6 +128,8 @@ A Core job's commands, one by one (what each does: [CORE-NATIVE.md](CORE-NATIVE.
 | `reopen` | only `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `NOT TOLD` | any `FAILED` restart | policy refusal, wrong backend, or `--fresh` or `--rerun-programs` on a finished job |
 | `close` | every `CLOSED` | any `FAILED`; the rest still closed | from inside the subtree, no such agent, not a native job |
 
+Before its result line, `new` or `start` may print `Claude asked about a new project MCP server: stampede pressed Esc, which leaves it off as "Continue without using this MCP server" does`: the new Claude agent showed that prompt with its safe choice selected, and stampede pressed Esc once ([SAFETY.md](SAFETY.md#always-true)). On a native job a Claude helper's start leaves that check to the hidden `_mcp-skip <job> <address>`, run in the background; it logs to `<job>/mcp-skip.log`.
+
 `hook`, `_deliver` and `_wake` exit 0 and do nothing on a Core job; `_reopen` exits 2 there and names `stampede reopen`.
 
 On a Rex job, `next`, `tree`, `snapshot`, `reopen` and `close` exit 2 (`<command> is for a native job (new --core); <job> is a rex job`), and `_reopen` with `reopen is not built for Rex jobs yet: start each agent again with stampede start`. On a Rex job started locally (no `--front-door`, no bot), `ask` and `ask --gate` exit 2 with `a Rex job started locally has no phone yet: ...`, and nothing is asked ([REX.md](REX.md#questions-and-gates)). `new --rex --front-door` with `HERDR_EVENTS_OWNER` set exits 2: `this job is the bot <bot>'s (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door`.

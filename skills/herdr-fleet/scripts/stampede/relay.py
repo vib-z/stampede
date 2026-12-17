@@ -292,6 +292,8 @@ def core_outcome(job, agent, address, who, brief, plain=False):
         hcapi_.hc('wait', address, '--timeout', '3' if plain else '30', wait=3 if plain else 30, job=job)
     except hcapi_.HcError:
         pass
+    if not plain:
+        hcapi_.skip_mcp(job, address)
     try:
         terminal = hcapi_.hc('get', address, job=job)
     except hcapi_.HcError as error:  # unconfirmed: it may run, so it stays this job's

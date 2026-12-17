@@ -17,7 +17,7 @@ Each was hit for real; recheck a fix against the installed binary before relying
 | Symptom | Fix |
 |---|---|
 | A folder trust dialog; the start returns `agent_not_ready` | Prevent it: `herdr-trust <repo dir>` before the first start. If it still shows, clear it as in [unattended-setup.md](unattended-setup.md#startup-dialogs-the-lead-clears), or the owner presses Down and Enter. |
-| Claude's "New MCP server found in this project" (an `.mcp.json` in the folder or a parent) | Prevent it: write `{"disabledMcpjsonServers": ["<server>"]}` to `<agent cwd>/.claude/settings.local.json` before the first start; this works in a folder that is not a git repo, where `herdr-trust` refuses. Else clear it. |
+| Claude's "New MCP server found in this project" (an `.mcp.json` in the folder or a parent) | `stampede new` and `start` press `esc` while its default, "Continue without using this MCP server", is selected. The checklist for two or more servers stays: write `{"disabledMcpjsonServers": ["<server>", ...]}` to `<agent cwd>/.claude/settings.local.json` before the start, or press `esc`, never Enter. |
 | A startup dialog is up but `agent get` says `idle` | Herdr marks only some dialogs `blocked`. Read the screen after every start, before the first prompt. Clear a known startup dialog; hand anything else to the owner. |
 | `agent start` returns `timeout`, but the agent works | `herdr pane read <pane> --source visible --lines 20`, then `herdr agent rename <pane> <name>`. Never start a second agent in that pane. |
 | `timeout` after the full wait, and the pane shows the CLI's error above a shell prompt | The CLI exited at once (such as `cursor-agent` with the keychain locked). Fix the cause; never retry blindly. |

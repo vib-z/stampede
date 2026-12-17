@@ -190,7 +190,7 @@ def screen_of(agent):
         raise ValueError(f'herdr agent read did not answer in {DELIVER_CALL} s') from None
 
 
-ESCAPE = re.compile(r'\x1b(?:\[([0-9;:?]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)')  # CSI, OSC, or a two-byte escape
+ESCAPE = base_.ESCAPE
 # Codex's footer of hints, whole or cut to fit a narrow pane, with or without its warnings count: the row it hides
 # behind a draft, keeping only the count.
 CODEX_RULE = re.compile('─+')  # the row under the prompt line of Codex 0.177's composer
@@ -354,17 +354,40 @@ def mark_read(job, agent, path, end, lines, ack=True):
         os.replace(temporary, ack_path)  # reopen reads it without the wake lock
 
 
+def mcp_skipped(agent):
+    """Esc for a Claude agent whose screen shows its MCP prompt with the safe choice selected (base.claude_mcp_prompt);
+    True when it was pressed. A screen Herdr does not give is no prompt."""
+    try:
+        if not base_.claude_mcp_prompt(screen_of(agent)):
+            return False
+    except ValueError:
+        return False
+    herdrapi_.herdr('agent', 'send-keys', agent, base_.MCP_KEY)
+    print(base_.MCP_SKIPPED)
+    return True
+
+
 def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
-    when a dialog is up during start (the name stays usable), or reports blocked once it is up."""
+    when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call
+    Claude's MCP prompt any of these, idle too, so a Claude agent's screen is read as well: on that prompt stampede
+    presses Esc once (mcp_skipped) and waits again. A second press is never blind: one more prompt stays held."""
     try:
         herdrapi_.herdr('agent', 'start', agent, '--kind', kind, '--pane', pane, '--timeout', '90000', '--', *args)
+        held = False
     except herdrapi_.HerdrError as error:
         if error.code != 'agent_not_ready':
             raise
-        return True
-    ready = herdrapi_.herdr('agent', 'wait', agent, '--until', 'idle', '--until', 'done', '--until', 'blocked', '--timeout', '30000')
-    return ready.get('agent', {}).get('agent_status') == 'blocked'
+        held = True
+    pressed = False
+    while True:
+        if not held:
+            ready = herdrapi_.herdr('agent', 'wait', agent, '--until', 'idle', '--until', 'done', '--until', 'blocked',
+                                    '--timeout', '30000')
+            held = ready.get('agent', {}).get('agent_status') == 'blocked'
+        if kind != 'claude' or pressed or not mcp_skipped(agent):
+            return held
+        pressed, held = True, False
 
 
 def pane_yolo(pane, yolo_in, lead):
