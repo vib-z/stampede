@@ -26,7 +26,7 @@ stampede dashboard
 ```
 
 - **The first time,** Faceplate shows the exact command its source runs, `stampede dashboard --json`, and asks y or N. Press `y`. It asks again when the command, the path of the program it runs or the folder the board lives in changes, as it does once after you save the board in Faceplate's library ([below](#settings)).
-- **Where it opens:** in the current terminal. Inside Rex it opens in a new pane beside yours. With its output piped, Faceplate prints the board once as text; until you have said yes, its panels say `not confirmed`.
+- **Where it opens:** in the current terminal. Inside Rex it opens in a new pane beside yours, except when `FLEET_JOBS_ROOT` is set in your environment or `jobs_root` is a relative path: a new Rex pane would not carry that, so the board opens in your pane (`faceplate dash --inline`). With its output piped, Faceplate prints the board once as text; until you have said yes, its panels say `not confirmed`.
 - **It refreshes** every 10 seconds while it is open.
 
 This is the board on three scratch jobs, read from a Herdr pane on 17 Dec 2026, with Faceplate 0.1.3 (the job folders' paths cut short):
@@ -63,7 +63,7 @@ Each job has one state, in Faceplate's words:
 | state | when |
 |---|---|
 | `done` | `stampede finish` ran; its newest line is the summary. A gate it left open waits on nobody |
-| `blocked` | not finished, and a gate in the job has no recorded yes (`gates/<id>.json` with no `gates/<id>.approved`). A no is not written in the job folder, so a gate you refused stays here until the job asks again or finishes |
+| `blocked` | not finished, and a gate in the job has no recorded yes (`gates/<id>.json` with no `gates/<id>.approved`). A no is not written in the job folder, so a gate you refused stays here until the job finishes, even when the job asks again (a new gate) |
 | `idle` | not finished, and nothing in the folder, or in its folders one level down, changed for a day |
 | `working` | any other job; its newest line is the last line of `inbox.log` |
 

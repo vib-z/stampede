@@ -1,6 +1,6 @@
 """stampede dashboard: your jobs on a live Faceplate board (dashboards/stampede.toml), else the same jobs as text. It only
 reads the job folders under jobs_root: no Herdr, no Core, no network, so it can run beside any job and never stop one."""
-import json, os, shutil, sys, time
+import contextlib, json, os, shutil, sys, time
 from pathlib import Path
 
 from . import base as base_, job as job_, owner as owner_, settings as settings_
@@ -32,7 +32,7 @@ def open_gates(folder):
         try:
             if not path.with_suffix('.approved').exists():
                 gate = json.loads(path.read_text())
-                found.append((str(gate.get('asked', '')), gate['gate'], owner_.gate_question(gate)))
+                found.append((str(gate.get('asked', '')), path.stat().st_mtime, owner_.gate_question(gate)))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
     return [question for *_, question in sorted(found)]
@@ -44,7 +44,8 @@ def last_change(folder):
     for child in folder.iterdir():
         paths.append(child)
         if child.is_dir() and not child.is_symlink():
-            paths.extend(child.iterdir())
+            with contextlib.suppress(OSError):  # a folder it may not list still leaves the job on the board
+                paths.extend(child.iterdir())
     return max(path.lstat().st_mtime for path in paths)
 
 
@@ -106,10 +107,13 @@ def main(as_text=False, as_json=False):
     board_wanted, faceplate = not as_text and settings.get('dashboard.app') == 'faceplate', shutil.which('faceplate')
     if board_wanted and faceplate:
         board = settings.get('dashboard.board')
-        os.environ['FLEET_JOBS_ROOT'] = str(root)  # the board runs its source from its own folder: a relative root would move
+        # Faceplate runs the source from the board's folder, and a new Rex pane gets no FLEET_JOBS_ROOT: keep the board here then
+        inline = ['--inline'] if os.environ.get('REX_BLOCK') and ('FLEET_JOBS_ROOT' in os.environ or root != Path(
+            os.path.expanduser(settings.get('jobs_root')))) else []
+        os.environ['FLEET_JOBS_ROOT'] = str(root)
         sys.stdout.flush()
         try:
-            os.execv(faceplate, ['faceplate', 'dash', os.path.expanduser(board) if board else str(BOARD)])
+            os.execv(faceplate, ['faceplate', 'dash', *inline, os.path.expanduser(board) if board else str(BOARD)])
         except OSError as error:
             print(f'faceplate did not start ({base_.line(error)}), so these are your jobs as text', file=sys.stderr)
     text(root, jobs(root))

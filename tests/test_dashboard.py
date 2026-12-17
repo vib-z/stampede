@@ -75,7 +75,7 @@ class Dashboard(unittest.TestCase):
         now = time.time()
         gate = {'gate': 'aaaaaaaaaaaa', 'action': 'merge PR 12', 'pr': 12, 'sha': 'a' * 40, 'route': 'local', 'kind': 'merge'}
         answered = {**gate, 'gate': 'bbbbbbbbbbbb'}
-        older, newer = {**gate, 'gate': 'ffffffffffff', 'asked': '2026-01-02 09:00'}, {**gate, 'gate': '000000000000', 'asked': '2026-01-02 10:00'}
+        older, newer = {**gate, 'gate': 'ffffffffffff', 'asked': '2026-01-02 09:00'}, {**gate, 'gate': '000000000000', 'asked': '2026-01-02 09:00'}
         self.job('2026-01-01-local-done', now - 3 * 3600, {'finished': 'PR 12 merged; report in reports/lead.md\n', 'owner': 'sample-bot',
                                                          'gates/dddddddddddd.json': json.dumps({**gate, 'gate': 'dddddddddddd'})})
         self.job('2026-01-02-local-waits', now - 2 * 3600, {'gates/000000000000.json': json.dumps(newer),
@@ -87,16 +87,21 @@ class Dashboard(unittest.TestCase):
         self.job('2026-01-04-local-stale', now - 3 * DAY, {'inbox.log': 'TURN lead\n'})
         report = self.job('2026-01-05-local-report', now - 4 * DAY, {'reports/build.md': 'Status: DONE\n'}) / 'reports/build.md'
         os.utime(report, (now - 120, now - 120))
+        os.utime(self.jobs / '2026-01-02-local-waits/gates/000000000000.json', (now - 30, now - 30))  # asked in the same minute, later
+        locked = self.job('2026-01-06-local-locked', now - 5 * DAY, {'finished': 'shipped', 'scratch/x': ''}) / 'scratch'
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
         (self.jobs / 'not-a-job').mkdir()
         rows, order = self.rows()
         self.assertEqual(order, ['2026-01-03-local-runs', '2026-01-02-local-waits', '2026-01-01-local-done', '2026-01-04-local-stale',
-                                 '2026-01-05-local-report'], 'newest start first; a folder with no lead or ask.md is no job')
-        runs, waits, done, stale, report = (rows[n] for n in order)
+                                 '2026-01-05-local-report', '2026-01-06-local-locked'], 'newest start first; a folder with no lead or ask.md is no job')
+        runs, waits, done, stale, report, locked = (rows[n] for n in order)
+        self.assertEqual(locked['state'], 'done', 'a folder inside it that cannot be listed leaves the job on the board')
         self.assertEqual((done['state'], done['gates_open'], done['msg'], done['summary'], done['owner']),
                          ('done', 0, 'PR 12 merged; report in reports/lead.md', 'PR 12 merged; report in reports/lead.md', 'sample-bot'),
                          'a finished job waits on nobody, whatever gates it left')
         self.assertEqual((waits['state'], waits['gates_open']), ('blocked', 2), 'a gate with no yes waits on you')
-        self.assertEqual(waits['question'], 'Gate ffffffffffff (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?', 'the oldest asked first')
+        self.assertEqual(waits['question'], 'Gate ffffffffffff (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?', 'the one asked first')
         self.assertEqual(waits['msg'], waits['question'])
         self.assertEqual((runs['state'], runs['gates_open'], runs['msg'], runs['backend'], runs['owner'], runs['lead']),
                          ('working', 0, 'TURN build-api DONE', 'native', 'local', 'lead-runs'),
@@ -123,6 +128,14 @@ class Dashboard(unittest.TestCase):
         subprocess.run([str(STAMPEDE), 'dashboard'], env=self.env, cwd=self.home, capture_output=True, timeout=30)
         self.assertEqual(called.read_text().splitlines()[-1], str(self.home / 'jobs-root'),
                          'the board gets the jobs root whole: its source runs from the board\'s own folder')
+        self.env['REX_BLOCK'] = 'block:1'
+        subprocess.run([str(STAMPEDE), 'dashboard'], env=self.env, cwd=self.home, capture_output=True, timeout=30)
+        self.assertEqual(called.read_text().splitlines()[:2], ['dash', '--inline'], 'a new Rex pane would lose FLEET_JOBS_ROOT')
+        del self.env['FLEET_JOBS_ROOT']
+        self.settings(f'jobs_root = "{self.home / "jobs-root"}"\n')
+        subprocess.run([str(STAMPEDE), 'dashboard'], env=self.env, cwd=self.home, capture_output=True, timeout=30)
+        self.assertEqual(called.read_text().splitlines()[:2], ['dash', str(ROOT / 'dashboards/stampede.toml')],
+                         'a root from the config file reaches a new Rex pane: the board opens beside yours')
 
     def test_the_board_setting_names_another_board_and_text_needs_no_faceplate(self):
         called = self.faceplate()
