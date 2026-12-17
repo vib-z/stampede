@@ -81,15 +81,20 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     owner_.tell(job, agent, pointer)
 
 
+REX_LEAD = ('Rex takes a Claude or a Codex lead, the two whose empty prompt stampede can read before it types into the pane '
+            'you look at: a {kind} lead runs on the Herdr TUI (drop --rex)')
+
+
 def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead):
     """start on Rex: stampede opens the agent's pane in the job's session (rex.open_pane), its CLI running there in the
-    repo, --cwd or its yolo worktree, with its brief pointer as its first prompt. Claude and Codex only."""
+    repo, --cwd or its yolo worktree, with its brief pointer as its first prompt. Claude and Codex only. A restarted lead
+    on the other CLI gets its generated brief rewritten for it (lead_brief_for), and put back when the start fails."""
+    if lead and kind not in agents_.LEAD_ON['rex']:
+        raise ValueError(REX_LEAD.format(kind=kind))
     if pane:
         raise ValueError('--pane is for the Herdr TUI: on a Rex job stampede opens the pane (--tab names its tab, --cwd its folder)')
     if kind not in ('claude', 'codex'):
         raise ValueError(f'{kind} is not built for Rex jobs yet: start claude or codex')
-    if lead and kind != 'claude':
-        raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet)')
     folder = Path(cwd or yolo_in or job_.workdir(job)).expanduser().resolve()
     if yolo_in is not None and folder != Path(yolo_in).expanduser().resolve():
         raise PermissionError(f'--yolo-in {yolo_in} and --cwd {cwd} differ: a yolo worker starts in its own worktree')
@@ -97,8 +102,14 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
         raise ValueError(f'{folder} is not a folder: --cwd takes the folder the agent starts in')
     tab = tab or 'lead'
     rex_.free(job, agent)  # before cli_args, which rewrites the agent's hooks: a refused start leaves a live one as it was
-    args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
-    session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
+    previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
+    try:
+        args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
+        session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
+    except BaseException:
+        if previous is not None:  # nothing opened for the other CLI: its brief goes back
+            Path(brief).write_text(previous)
+        raise
     job_.record(job, agent, kind, brief, args)
     read = rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
@@ -231,16 +242,17 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
 
 def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its Claude lead in
-    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. A bot's
+    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. A Codex
+    lead gets each new inbox line typed into its pane by the deliverer (tui.deliver_rex_typed). A bot's
     job (HERDR_EVENTS_OWNER, as on Core: there is no workspace to tag) gets the owner tag rex-<key>, which routes its
-    events to that bot. A Codex lead, a bot's job with --front-door and a Rex that is not running are refused before
-    anything is made."""
+    events to that bot. A lead other than Claude or Codex, a bot's job with --front-door and a Rex that is not running
+    are refused before anything is made."""
     owner = job_.starter('')
     if owner and front:
         raise ValueError(f'--front-door is for a chat outside Herdr and Rex, but this job is the bot {owner}\'s '
                          '(HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door')
-    if kind != 'claude':
-        raise ValueError('a Rex job runs a Claude lead (a Codex lead is not built for Rex yet): drop --lead codex')
+    if kind not in agents_.LEAD_ON['rex']:
+        raise ValueError(REX_LEAD.format(kind=kind))
     if fork is not None and not base_.SESSION.fullmatch(fork):
         raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
     rex_.rex('ls')  # a Rex that is not there, or not running, is said before anything is made
