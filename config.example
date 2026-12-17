@@ -109,7 +109,6 @@ method = "squash"  # how stampede merge merges: squash, merge or rebase
 auto_close = false  # true: close the job's own Herdr TUI workspace by itself once every agent is idle, every git folder is clean, no gate waits on you and the reopen record is written
 close_after = 600   # seconds the workspace stays open after every agent went idle, so the bot or you can read the last screen
 
-
 # Environment only. Other programs read these, so they stay environment variables: export them in your shell
 # profile, or in the shell file ~/.config/stampede/config. The relay scripts read that file themselves (a timer too):
 # only plain lines like these, NAME=value with $HOME or ~/ at most, and nothing in it runs. The environment wins.
