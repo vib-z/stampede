@@ -208,7 +208,7 @@ class NoTerminal(Case):
     def test_an_answer_it_does_not_take_is_refused_by_its_flag(self):
         for argv, why in ((('--pstack', 'maybe'), "--pstack: it takes yes or no, not 'maybe'"),
                           (('--lead', 'Cursor'), "--lead: it takes an agent's name in lowercase, such as claude, codex or hermes, not 'Cursor'"),
-                          (('--lead', 'opencode', '--lead-model', 'x/big'), "--lead-model: stampede has no model flag for a opencode lead"),
+                          (('--lead', 'opencode', '--lead-model', 'x/big'), "--lead-model: stampede has no model flag for opencode"),
                           (('--lead-model', 'two words'), "--lead-model: a model is one word, such as claude-opus-5-5, not 'two words'"),
                           (('--lead-effort', 'fast'), "--lead-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),
                           (('--worker-effort', 'fast'), "--worker-effort: it takes none, minimal, low, medium, high, xhigh, max or ultra, not 'fast'"),

@@ -42,7 +42,7 @@ def check_lead_flags(kind, model, effort):
     """Refuse a model or an effort for a lead whose CLI stampede has no flag for: it never guesses one."""
     for what, given in (('model', model), ('effort', effort)):
         if given and kind not in TAKES[what]:
-            raise ValueError(f'stampede has no {what} flag for a {kind} lead, so it cannot set {given!r}: drop --lead-{what} '
+            raise ValueError(f'stampede has no {what} flag for {kind}, so it cannot give the lead {given!r}: drop --lead-{what} '
                              f'and lead.{kind}.{what}, and put the CLI\'s own flag in the setting lead.{kind}.args, such as '
                              f'[lead.{kind}] args = ["--{what}", "{given}"] in your config.toml')
 

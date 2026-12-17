@@ -53,7 +53,7 @@ herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 - `BLOCKED <agent>: clear the startup dialog ...`: clear it ([unattended-setup.md](unattended-setup.md#startup-dialogs-the-lead-clears)), then send the printed `stampede tell` line.
 - Read every new agent's screen before its first prompt: Herdr reports most startup dialogs as `idle`.
 - With no [unattended setup](unattended-setup.md), or a start the classifier denies: finish every other step, then give the owner the exact lines to run as `!` commands.
-- Restart a lead on the other CLI: `stampede start <job> <lead> --kind claude|codex --pane <its pane> --brief <job>/briefs/<lead>.md`.
+- Restart a lead on another CLI, any kind `new` takes: `stampede start <job> <lead> --kind <kind> --pane <its pane> --brief <job>/briefs/<lead>.md`.
 
 ## Talk to an agent
 
@@ -66,7 +66,8 @@ herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 ## What wakes you
 
 - Hooks write `REPORT`, `TURN`, `QUESTION`, `GONE` and `UNDELIVERED` (a question, gate or post its bot has not heard) to `<job>/inbox.log`; answers and messages go to `<job>/inbox/<lead>.md`.
-- A Claude lead's file hook reads them. A Codex lead has none: a short-lived deliverer types each new line into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`, once it is idle and unfocused. A Claude lead gets the same deliverer as a backstop for a line its hook missed, after 30 seconds.
+- A Claude lead's file hook reads them. Any other lead has none: a short-lived deliverer types each new line into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`, once it is idle, unfocused and has no draft. A Claude lead gets the same deliverer as a backstop for a line its hook missed, after 30 seconds.
+- It reads a draft only in Claude's and Codex's prompts. Another kind gets the line once its screen holds still for 1.5 s, after any draft left there.
 - Before you end a turn to wait on workers, read the new lines of `inbox.log` and look at each worker you wait on; act on one that already finished.
 - Confirm a `TURN` with the report file. Never wait in a loop: end your turn.
 - `fleet-watch.sh` is for a bot outside Herdr, never the lead ([collaboration.md](collaboration.md#a-bots-watch)).

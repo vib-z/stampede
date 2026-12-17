@@ -25,7 +25,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 ```
 
    - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md): it finds `rex` off PATH too), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
-   - `--lead codex` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
+   - `--lead <kind>` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
    - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).
    - On Core, drop `--front-door` only if the owner watches the lead's terminal. `--core --relay` only to hand Cursor, Hermes or Kimi to a TUI pane ([core-relay.md](../herdr-fleet/references/core-relay.md)); it refuses `--front-door`.

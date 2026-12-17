@@ -1560,10 +1560,10 @@ class LeadChoice(unittest.TestCase):
         for env, kw, said in (({}, {'kind': 'fable'}, 'Herdr does not start fable, so it cannot lead a job on the Herdr TUI; '
                                                       'Herdr starts ' + HERDR_KINDS + ' (herdr agent start --help)'),
                               ({'FLEET_LEAD_KIND': 'Fable'}, {}, 'fix it or remove the key: stampede config show'),  # not a name
-                              ({}, {'kind': 'opencode', 'lead_model': 'x/big'}, "stampede has no model flag for a opencode lead, so "
-                               "it cannot set 'x/big': drop --lead-model and lead.opencode.model, and put the CLI's own flag in the "
+                              ({}, {'kind': 'opencode', 'lead_model': 'x/big'}, "stampede has no model flag for opencode, so it "
+                               "cannot give the lead 'x/big': drop --lead-model and lead.opencode.model, and put the CLI's own flag in the "
                                'setting lead.opencode.args, such as [lead.opencode] args = ["--model", "x/big"] in your config.toml'),
-                              ({}, {'kind': 'gemini', 'lead_effort': 'high'}, 'stampede has no effort flag for a gemini lead'),
+                              ({}, {'kind': 'gemini', 'lead_effort': 'high'}, 'stampede has no effort flag for gemini'),
                               ({}, {'kind': 'hermes', 'core': True}, 'the lead runs on claude or codex on Herdr Core, not hermes: Core '
                                                                      'tracks no other agent, so run a hermes lead on the Herdr TUI'),
                               ({}, {'kind': 'grok', 'core': True, 'relay': True}, 'the lead runs on claude or codex on Herdr Core, not grok')):

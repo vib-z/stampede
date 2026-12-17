@@ -202,7 +202,7 @@ stampede setup: your default preferences for new jobs.
 Press Enter to keep the answer in [brackets]. Nothing is saved before the end.
 
 1 of 7  Use pstack for coding jobs? It is a set of working rules for a coding agent. yes or no [yes]:
-2 of 7  Which agent leads a job? claude or codex [claude]:
+2 of 7  Which agent leads a job? claude or codex (recommended), or any agent Herdr starts, such as hermes [claude]:
 3 of 7  The lead's model [<model id>]:
 4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]:
 5 of 7  Every worker's effort [medium]:
@@ -241,9 +241,9 @@ The command prints your home folder in full where this page shows `~`, and the m
 | question | flag | answers | the setting it writes |
 |---|---|---|---|
 | pstack for coding jobs | `--pstack` | `yes` or `no` | `dev.pstack` |
-| which agent leads a job | `--lead` | `claude` or `codex` | `lead.kind` |
-| the lead's model | `--lead-model` | a model of that agent program | `lead.claude.model` or `lead.codex.model`, for the agent that leads |
-| the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra` | `lead.claude.effort` or `lead.codex.effort` |
+| which agent leads a job | `--lead` | `claude` or `codex` (recommended), or any agent Herdr starts, such as `hermes` | `lead.kind` |
+| the lead's model | `--lead-model` | a model of that agent program, where stampede knows its model flag | `lead.<kind>.model`, for the agent that leads |
+| the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, where stampede knows its effort flag | `lead.<kind>.effort` |
 | every worker's effort | `--worker-effort` | the same levels | `roles.<role>.effort`, for every role |
 | where jobs run | `--backend` | `tui`, `core`, `rex` or `auto` | `backend` |
 | when the work is reviewed | `--review` | `end`, `each` or `none` | `review.step` |
