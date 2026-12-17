@@ -103,7 +103,7 @@ class Install(unittest.TestCase):
         env = {**self.env, 'REX_BIN_DIR': str(self.rex_bin_dir())}
         for text, said in (('REX=/nowhere/rex\n', f'skip saving REX: /nowhere/rex not found: REX in {settings} names no program'),
                            ('# a note\n' * 100, f'skip saving REX: {settings} would pass 100 lines or 4 KB, and then nothing reads it'),
-                           ('#' + 'x' * 4000 + '\n', f'skip saving REX: {settings} would pass 100 lines or 4 KB, and then nothing reads it')):
+                           ('#' + 'x' * 4088 + '\n', f'skip saving REX: {settings} would pass 100 lines or 4 KB, and then nothing reads it')):  # 4090 bytes: any REX line passes 4096
             with self.subTest(said):
                 settings.write_text(text)
                 result = self.run_install(env=env)
