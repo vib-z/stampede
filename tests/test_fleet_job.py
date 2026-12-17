@@ -174,6 +174,18 @@ class Hooks(unittest.TestCase):
         log = (self.job / 'inbox.log').read_text()
         self.assertEqual(log.count('REPORT reports/api.md'), 2)
 
+    def test_a_room_agent_s_absolute_report_and_its_send_back_name_only_its_room(self):
+        room = Path(tempfile.mkdtemp()).resolve()
+        (self.job / 'rooms.json').write_text(json.dumps({'build-api': str(room)}))
+        (self.job / 'hooks/build-api.json').write_text(json.dumps({'reports': [str(room / 'REPORT.md')]}))
+        reason = json.loads(self.stop())['reason']
+        self.assertIn(str(room / 'REPORT.md'), reason)
+        self.assertIn(str(room / 'QUESTIONS.md'), reason)
+        self.assertNotIn(str(self.job), reason, 'a room agent is never told the job folder')
+        (room / 'REPORT.md').write_text('Status: DONE\n')
+        self.assertEqual(self.stop(), '')
+        self.assertIn('REPORT ' + str(room / 'REPORT.md'), (self.job / 'inbox.log').read_text())
+
     def test_wake_returns_new_inbox_lines_once(self):
         owner_.tell(self.job, 'lead', 'one')
         path = str(self.job / 'inbox/lead-demo.md')
@@ -454,6 +466,42 @@ class Fixes(unittest.TestCase):
         log = (job / 'inbox.log').read_text()
         self.assertIn('GONE build-api', log)
         self.assertNotIn('GONE lead-demo', log)
+
+
+class CleanRoomTui(unittest.TestCase):
+    """start --clean-room on the Herdr TUI: the pane's shell already sits in the room."""
+    def start(self, job, room, foreground, kind='claude', brief=None):
+        import contextlib, io
+        from unittest import mock
+        herdr, log = fake_herdr(room, foreground=foreground)
+        brief = brief or valid_brief(job, 'design-a')
+        with mock.patch.dict(os.environ, {'HERDR': herdr}), contextlib.redirect_stdout(io.StringIO()):
+            cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
+        return log.read_text() if log.exists() else ''
+
+    def test_a_room_agent_starts_in_its_pane_with_its_copy_and_no_job_folder(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve() / 'a'
+        room.mkdir()
+        log = self.start(job, room, room)
+        started = next(row for row in log.splitlines() if row.startswith('agent start'))
+        self.assertNotIn('--add-dir', started)
+        self.assertEqual((room / 'BRIEF.md').read_text(), (job / 'briefs/design-a.md').read_text())
+        self.assertEqual((job / 'inbox/design-a.md').read_text().strip(),
+                         f'You are design-a in a stampede fleet. Read {room / "BRIEF.md"} and do everything it says.')
+        self.assertEqual(job_.agent_rows(job)['design-a']['brief'], str(room / 'BRIEF.md'))
+        self.assertEqual(json.loads((job / 'hooks/design-a.json').read_text())['reports'], [str(room / 'REPORT.md')])
+        self.assertEqual(json.loads((job / 'rooms.json').read_text()), {'design-a': str(room)})
+
+    def test_a_pane_whose_shell_is_elsewhere_is_refused_and_the_room_stays_empty(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve() / 'a'
+        room.mkdir()
+        with self.assertRaises(ValueError) as refused:
+            self.start(job, room, room.parent)
+        self.assertIn('cd the pane\'s shell into it', str(refused.exception))
+        self.assertEqual(list(room.iterdir()), [])
+        self.assertFalse((job / 'rooms.json').exists())
 
 
 class ReviewRound1(unittest.TestCase):

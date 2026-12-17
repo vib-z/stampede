@@ -52,6 +52,7 @@ REFUSED = {'tui': {kind: kind + ' runs only as a handed agent of a Herdr Core jo
            'rex': {kind: kind + ' is not built for Rex jobs yet: start claude or codex' for kind in HANDED}}
 # why a backend that does not take a kind refuses it
 ASKED_CORE = 'on Herdr Core (--core)'  # a native job's first line: every client asks for Herdr Core, never gets it by default
+ROOM_REFUSED = {'core': 'a --core --relay job takes no clean room'}  # start --clean-room: a claude or codex worker elsewhere
 UNHANDED = 'hand it to a Herdr TUI pane at its shell prompt with --pane'
 NATIVE_PANE = 'a native job hands nothing to a Herdr TUI pane: run that CLI as a program'
 OUTCOMES = {
@@ -336,9 +337,35 @@ class Outcomes(unittest.TestCase):
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
-            if job.on_rex:  # both workers split in the lead tab
-                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split'])
+            if job.on_rex:  # both workers and the room split in the lead tab
+                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split', 'split'])
             self.no_key(job)
+        self.outcome('O3', check)
+
+    def test_o3_a_clean_room(self):
+        """start --clean-room: the room's worker gets its copy of the brief and never the job folder; a relay job refuses it."""
+        def check(job):
+            if job.backend in ROOM_REFUSED:
+                self.refused(job, 'start room', ROOM_REFUSED[job.backend])
+                self.assertFalse(job.room.exists(), 'a refused room is never made')
+                return
+            pointer = f'Read {job.room / "BRIEF.md"} and do everything it says.'
+            if job.backend == 'native':
+                self.ok(job, 'start room', f'STARTED {job.ROOM} (t', f') under {Job.LEAD}')
+                run = next(r for r in job.calls('run') if job.labels(r).get('stampede.agent') == job.ROOM)
+                argv, cwd = job.program(run), job.option(run, '--cwd')
+            elif job.on_rex:
+                self.ok(job, 'start room', f'STARTED {job.ROOM} (Rex pane block:')
+                argv, cwd = job.rex_block(job.ROOM)['argv'], job.rex_block(job.ROOM)['cwd']
+            else:
+                self.ok(job, 'start room', 'DELIVERED')
+                argv = next(c for c in job.herdr_calls() if c.startswith(f'agent start {job.ROOM} ')).split()
+                cwd = str(job.room)
+                self.assertIn(pointer, job.inbox(job.ROOM))
+            self.assertEqual(cwd, str(job.room))
+            self.assertNotIn('--add-dir', argv)
+            self.assertTrue(job.backend == 'tui' or pointer in argv[-1], argv[-1])
+            self.assertEqual(json.loads((job.job / 'rooms.json').read_text()), {job.ROOM: str(job.room)})
         self.outcome('O3', check)
 
     def no_key(self, job):
@@ -522,7 +549,7 @@ class Outcomes(unittest.TestCase):
             elif job.backend == 'native':  # one LIVE line per node of the record, nothing started
                 out = self.ok(job, 'reopen')
                 self.assertEqual(sorted(out.split()[1] for out in out.strip().splitlines()),
-                                 sorted([Job.LEAD, 'build-claude', 'build-codex', 'watch-ci']))
+                                 sorted([Job.LEAD, 'build-claude', 'build-codex', 'watch-ci', Job.ROOM]))
                 self.assertTrue(all(row.startswith('LIVE ') for row in out.strip().splitlines()), out)
                 self.assertEqual(job.after_end, runs, 'nothing started')
                 self.refused(job, 'reopen refused', 'REFUSED build-claude:', 'workers.forbid',

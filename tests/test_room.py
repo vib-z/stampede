@@ -1,0 +1,135 @@
+"""The clean room's folder and brief rules (stampede/room.py), on scratch folders: nothing here starts an agent."""
+import json, os, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'skills/herdr-fleet/scripts'))
+from stampede import agents as agents_, room as room_  # noqa: E402
+
+BRIEF = '## Goal\nRethink the checkout.\n'
+
+
+class Rules(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.repo = self.root / 'repo'
+        self.job = self.root / 'jobs/2026-12-17-demo'
+        self.job.mkdir(parents=True)
+        self.repo.mkdir()
+        (self.job / 'workdir').write_text(str(self.repo) + '\n')
+        patch = mock.patch.dict(os.environ, {'HOME': str(self.root / 'home')})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def refusal(self, folder, brief=BRIEF):
+        return room_.refusal(self.job, folder, brief)
+
+    def test_an_empty_or_new_folder_outside_the_project_is_a_room(self):
+        self.assertIsNone(self.refusal(self.root / 'rooms/a'))
+        (self.root / 'rooms/b').mkdir(parents=True)
+        self.assertIsNone(self.refusal(self.root / 'rooms/b'))
+
+    def test_inside_a_git_work_tree_the_job_or_its_repo(self):
+        (self.root / 'other/.git').mkdir(parents=True)
+        self.assertIn('git work tree', self.refusal(self.root / 'other/deep/a'))
+        (self.root / 'wt').mkdir()
+        (self.root / 'wt/.git').write_text('gitdir: elsewhere\n')  # a linked worktree's .git is a file
+        self.assertIn('git work tree', self.refusal(self.root / 'wt/a'))
+        self.assertIn('inside the job folder', self.refusal(self.job / 'a'))
+        self.assertIn("inside the job's repo", self.refusal(self.repo))
+
+    def test_instructions_in_it_or_above_it(self):
+        for name in room_.INSTRUCTIONS:
+            with self.subTest(name=name):
+                folder = self.root / name.lower() / 'deep'
+                folder.mkdir(parents=True)
+                (folder.parent / name).write_text('rules\n')
+                self.assertIn(name, self.refusal(folder / 'a'))
+                (folder / 'b').mkdir()
+                (folder / 'b' / name).write_text('rules\n')
+                self.assertIn(name, self.refusal(folder / 'b'))
+
+    def test_symlinks_and_home_are_resolved_first(self):
+        (self.root / 'link').symlink_to(self.repo)
+        self.assertIn("inside the job's repo", self.refusal(self.root / 'link/a'))
+        self.assertIn("inside the job's repo", self.refusal('~/../repo/a'))
+
+    def test_not_empty_unless_it_holds_this_very_brief(self):
+        folder = self.root / 'rooms/a'
+        folder.mkdir(parents=True)
+        (folder / 'notes.md').write_text('x\n')
+        self.assertIn('not empty', self.refusal(folder))
+        (folder / 'BRIEF.md').write_text(BRIEF)
+        self.assertIsNone(self.refusal(folder), 'the same room, started again')
+        self.assertIn('not empty', self.refusal(folder, BRIEF + 'more\n'))
+        (self.root / 'afile').write_text('x\n')
+        self.assertIn('is a file', self.refusal(self.root / 'afile'))
+
+    def test_a_brief_that_names_a_path_into_the_project(self):
+        folder = self.root / 'rooms/a'
+        for text in (f'Read {self.repo}/src/app.py first.', f'The repo is {self.repo}.', f'See `{self.job}/plan.md`.'):
+            with self.subTest(text=text):
+                self.assertIn('the brief names a path inside', self.refusal(folder, BRIEF + text))
+        home = self.root / 'home'
+        (home / 'code').mkdir(parents=True)
+        (self.job / 'workdir').write_text(str(home / 'code/app') + '\n')
+        self.assertIn('the brief names a path inside', self.refusal(folder, BRIEF + 'Look at ~/code/app/README.md'))
+        self.assertIsNone(self.refusal(folder, BRIEF + f'Not {home}/code/apple, nor {self.repo}-old.'))
+
+    def test_prepare_copies_the_brief_and_records_the_room(self):
+        brief = self.root / 'brief.md'
+        brief.write_text(BRIEF)
+        folder, copy = room_.prepare(self.job, 'design-a', self.root / 'rooms/a', brief)
+        self.assertEqual((folder, copy.read_text()), (self.root / 'rooms/a', BRIEF))
+        self.assertEqual(room_.prepare(self.job, 'design-a', folder, copy), (folder, copy), 'its own copy as the brief')
+        self.assertEqual(json.loads((self.job / 'rooms.json').read_text()), {'design-a': str(folder)})
+        self.assertEqual((room_.of(self.job, 'design-a'), room_.of(self.job, 'build-api')), (folder, None))
+        self.assertEqual(room_.add_dir(self.job, 'design-a'), [])
+        self.assertEqual(room_.add_dir(self.job, 'build-api'), ['--add-dir', str(self.job)])
+        with self.assertRaises(ValueError):
+            room_.prepare(self.job, 'design-b', self.repo / 'x', brief)
+        self.assertFalse((self.repo / 'x').exists())
+
+    def test_a_claude_room_declines_the_project_mcp_servers_above_it(self):
+        (self.root / 'ideas').mkdir()
+        (self.root / '.mcp.json').write_text(json.dumps({'mcpServers': {'search': {}, 'db': {}}}))
+        (self.root / 'ideas/.mcp.json').write_text('{not json')
+        folder, _ = room_.prepare(self.job, 'design-a', self.root / 'ideas/a', self.brief(), 'claude')
+        settings = folder / '.claude/settings.local.json'
+        self.assertEqual(json.loads(settings.read_text()), {'disabledMcpjsonServers': ['db', 'search']})
+        settings.write_text(json.dumps({'disabledMcpjsonServers': ['old'], 'model': 'x'}))
+        (self.root / '.mcp.json').write_text(json.dumps({'mcpServers': {'search': {}, 'web': {}}}))
+        room_.prepare(self.job, 'design-a', folder, self.brief(), 'claude')
+        self.assertEqual(json.loads(settings.read_text()), {'disabledMcpjsonServers': ['old', 'search', 'web'], 'model': 'x'},
+                         'the same room started again keeps its file and gains the missing names')
+        codex, _ = room_.prepare(self.job, 'design-b', self.root / 'ideas/b', self.brief(), 'codex')
+        self.assertFalse((codex / '.claude').exists(), 'a Codex room gets no such file')
+
+    def test_with_no_mcp_json_above_no_claude_folder_is_made(self):
+        folder, _ = room_.prepare(self.job, 'design-a', self.root / 'rooms/a', self.brief(), 'claude')
+        self.assertEqual([p.name for p in folder.iterdir()], ['BRIEF.md'])
+
+    def test_its_own_setup_is_not_content(self):
+        folder = self.root / 'rooms/a'
+        (folder / '.claude').mkdir(parents=True)
+        (folder / '.claude/settings.local.json').write_text('{}')
+        (folder / 'BRIEF.md').write_text('an older brief\n')
+        self.assertIsNone(self.refusal(folder))
+        self.assertEqual(room_.prepare(self.job, 'design-a', folder, self.brief())[1].read_text(), BRIEF)
+        (folder / '.claude/notes.md').write_text('x\n')
+        self.assertIn('not empty', self.refusal(folder, BRIEF + 'changed\n'))
+
+    def test_claude_and_codex_in_a_room_get_no_job_folder(self):
+        room_.prepare(self.job, 'design-a', self.root / 'rooms/a', self.brief())
+        for kind in ('claude', 'codex'):
+            self.assertNotIn('--add-dir', agents_.cli_args(self.job, 'design-a', kind, None, None, []))
+            self.assertIn('--add-dir', agents_.cli_args(self.job, 'build-api', kind, None, None, []))
+
+    def brief(self):
+        brief = self.root / 'brief.md'
+        brief.write_text(BRIEF)
+        return brief
+
+
+if __name__ == '__main__':
+    unittest.main()

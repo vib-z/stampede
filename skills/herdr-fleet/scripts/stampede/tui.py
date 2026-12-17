@@ -397,8 +397,22 @@ def pane_yolo(pane, yolo_in, lead):
         return None
     if lead:
         raise PermissionError('yolo is never for the lead')
-    live = herdrapi_.herdr('pane', 'get', pane)['pane'].get('foreground_cwd')
-    if not live or Path(live).resolve() != Path(yolo_in).expanduser().resolve():
+    live = shell_in(pane)
+    if live != Path(yolo_in).expanduser().resolve():
         raise PermissionError(f'pane {pane}\'s shell is in {live or "an unknown folder"}, not {yolo_in}: '
                               'yolo only runs in a pane whose shell sits in the worker\'s own worktree')
-    return Path(live).resolve()
+    return live
+
+
+def pane_room(pane, room):
+    """A clean room on the TUI: the pane's shell already sits in the room's folder (its live folder, as for yolo)."""
+    live = shell_in(pane)
+    if live != Path(room).expanduser().resolve():
+        raise ValueError(f'pane {pane}\'s shell is in {live or "an unknown folder"}, not {room}: make the room, cd the pane\'s '
+                         'shell into it, then start again')
+
+
+def shell_in(pane):
+    """The folder the pane's shell sits in now, resolved, or None when Herdr does not say."""
+    live = herdrapi_.herdr('pane', 'get', pane)['pane'].get('foreground_cwd')
+    return Path(live).resolve() if live else None
