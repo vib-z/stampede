@@ -8,8 +8,9 @@ Herdr (the pane's ids), outside it (an app's command: no Herdr ids, no Herdr pro
 under a process named sshd), or in a Rex pane (REX_BLOCK, under a process named rex). The lead's commands run with the
 lead's own environment. Nothing touches a real Herdr, Herdr Core, Rex or agent CLI: the fake Herdr of
 test_herdr_reopen_snapshot through HERDR and PATH, tests/fake_hc.py through HC, and tests/fake_rex.py as a real Rex CLI
-is found (docs/REX.md#the-rex-cli): first on PATH, its folder in REX_BIN_DIR, as in a Rex pane (a chat in Rex, a Rex job's
-lead), and through the REX line install.sh saves in every other client's settings file, with no REX in the environment.
+is found (docs/REX.md#the-rex-cli), never a real one: in a Rex pane (a chat in Rex, a Rex job's lead) its folder is
+REX_BIN_DIR and first on PATH, and every other client's settings file holds the REX line install.sh saves, with no REX in
+the environment.
 tests/test_json.py plays the same steps plain and with --json.
 """
 from datetime import datetime
@@ -137,7 +138,7 @@ class Job:
         rex_bin.mkdir()
         (rex_bin / 'rex').symlink_to(FAKE_REX)
         self.rex_pane = {'REX_SERVER': 'unix:///fake/server.sock', 'REX_BIN_DIR': str(rex_bin),   # what Rex sets in its panes,
-                         'PATH': f'{rex_bin}:' + self.base['PATH']}                              # REX_BLOCK aside: the fake first
+                         'PATH': f'{rex_bin}:' + self.base['PATH']}   # REX_BLOCK aside; the fake first on PATH beats a real rex
         if self.row['where'] != 'rex':   # a chat in Rex has no saved REX: its PATH finds the fake
             settings = self.home / '.config/stampede/config'
             settings.parent.mkdir(parents=True)
