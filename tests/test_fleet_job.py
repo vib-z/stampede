@@ -28,6 +28,9 @@ def valid_brief(job, agent='build-x', omit=()):
     return brief
 
 
+HERDR_KINDS = 'pi, claude, codex, gemini, cursor, opencode, kimi, grok, hermes'  # herdr 0.9.5 lists more
+
+
 def fake_herdr(cwd, status='idle', foreground='', start_error=None):
     """foreground: the pane's live shell folder; '' means the same as cwd, None leaves it out.
     start_error: an error code `agent start` answers with (exit 1), as Herdr does."""
@@ -36,7 +39,8 @@ def fake_herdr(cwd, status='idle', foreground='', start_error=None):
     folder = Path(tempfile.mkdtemp())
     log = folder / 'herdr.log'
     script = folder / 'herdr'
-    script.write_text('#!/bin/bash\necho "$*" >> ' + str(log) + '\ncase "$1 $2" in\n'
+    script.write_text('#!/bin/bash\n[ "$1 $2 $3" = "agent start --help" ] && { echo "  --kind <KIND>"; echo "    [possible values: ' + HERDR_KINDS + ']"; exit 0; }\n'
+                      'echo "$*" >> ' + str(log) + '\ncase "$1 $2" in\n'
                       '  "pane list") echo \'{"result":{"panes":[{"cwd":"' + str(cwd) + '"}]}}\';;\n'
                       '  "pane get") echo \'{"result":{"pane":{"pane_id":"\'"$3"\'","cwd":"' + str(cwd) + '"' + live + ',"tab_id":"w9:t1"}}}\';;\n'
                       + refuse +
@@ -212,7 +216,7 @@ class Start(unittest.TestCase):
 
     def test_codex_gets_approve_for_me_notify_and_the_job_dir(self):
         job = job_with([('lead-demo', 'claude')])
-        args = agents_.cli_args(job, 'build-ui', 'codex', 'gpt-6.2-sol', 'xhigh', [])
+        args = agents_.cli_args(job, 'build-ui', 'codex', 'gpt-6.3-astra', 'xhigh', [])
         self.assertIn('--approve-for-me', args)
         self.assertIn('--add-dir', args)
         self.assertTrue(any(a.startswith('notify=') for a in args))
@@ -1507,7 +1511,7 @@ class LeadChoice(unittest.TestCase):
                       '-c notify=', log)
         self.assertIn('"hook", "--agent", "lead-fix-login-bug", "codex-notify"', log)
         self.assertIn('-c sandbox_workspace_write.network_access=true', log)
-        self.assertIn('-m gpt-6.2-sol -c model_reasoning_effort="xhigh"', log)
+        self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh"', log)
         self.assertEqual(job_.roster(job), ({'lead-fix-login-bug': 'codex'}, 'lead-fix-login-bug'))
         self.assertEqual(self.sent.read_text(), f'lead-fix-login-bug You are lead-fix-login-bug. Read {brief} and do everything it says.\n')
         self.assertFalse((job / 'inbox/lead-fix-login-bug.md').exists())   # typed now, never left for a deliverer
@@ -1553,20 +1557,56 @@ class LeadChoice(unittest.TestCase):
                               f'is in that pane); fix that, then stampede tell {job} lead "Read {job / "briefs/lead-fix-login-bug.md"}"\n')
 
     def test_an_invalid_lead_is_refused_before_anything_is_made(self):
-        for env, kw in (({}, {'kind': 'cursor'}), ({'FLEET_LEAD_KIND': 'fable'}, {})):
+        for env, kw, said in (({}, {'kind': 'fable'}, 'Herdr does not start fable, so it cannot lead a job on the Herdr TUI; '
+                                                      'Herdr starts ' + HERDR_KINDS + ' (herdr agent start --help)'),
+                              ({'FLEET_LEAD_KIND': 'Fable'}, {}, 'fix it or remove the key: stampede config show'),  # not a name
+                              ({}, {'kind': 'opencode', 'lead_model': 'x/big'}, "stampede has no model flag for a opencode lead, so "
+                               "it cannot set 'x/big': drop --lead-model and lead.opencode.model, and put the CLI's own flag in the "
+                               'setting lead.opencode.args, such as [lead.opencode] args = ["--model", "x/big"] in your config.toml'),
+                              ({}, {'kind': 'gemini', 'lead_effort': 'high'}, 'stampede has no effort flag for a gemini lead'),
+                              ({}, {'kind': 'hermes', 'core': True}, 'the lead runs on claude or codex on Herdr Core, not hermes: Core '
+                                                                     'tracks no other agent, so run a hermes lead on the Herdr TUI'),
+                              ({}, {'kind': 'grok', 'core': True, 'relay': True}, 'the lead runs on claude or codex on Herdr Core, not grok')):
             root = Path(tempfile.mkdtemp())
             with self.subTest(env=env, kw=kw), self.assertRaises(ValueError) as refused:
                 self.new({'FLEET_JOBS_ROOT': str(root), **env}, **kw)
-            self.assertIn('fix it or remove the key: stampede config show', str(refused.exception))  # lead.kind's choices
+            self.assertIn(said, str(refused.exception))
             self.assertFalse((root / 'jobs').exists())
         ask = Path(tempfile.mkdtemp()) / 'ask.md'
         ask.write_text('Fix the login bug\n')
         result = subprocess.run([str(SCRIPTS / 'fleet-job'), 'new', '--file', str(ask), '--workspace', 'w9', '--lead', 'cursor'],
                                 capture_output=True, text=True, env={**os.environ, 'HERDR': '/nonexistent/herdr', 'FLEET_JOBS_ROOT': str(ask.parent)})
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("argument --lead: invalid choice: 'cursor'", result.stderr)   # the choices' quoting differs by Python version
-        self.assertIn('claude', result.stderr.splitlines()[-1])
+        self.assertNotIn('invalid choice', result.stderr)   # --lead takes any name; with no Herdr to ask, Herdr's own refusal shows
+        self.assertNotEqual(result.returncode, 0)
         self.assertFalse((ask.parent / 'jobs').exists())
+
+    def test_its_own_flags_and_the_flags_stampede_knows_reach_the_start_line(self):
+        from unittest import mock
+        for kind, sets, kw, want in (
+                ('opencode', ['lead.opencode.args=["--model", "x/big"]'], {}, '--kind opencode --pane w9:p2 --timeout 90000 -- --model x/big\n'),
+                ('gemini', [], {'lead_model': 'gemini-3-pro'}, '--kind gemini --pane w9:p2 --timeout 90000 -- --approval-mode auto_edit -m gemini-3-pro\n'),
+                ('grok', [], {'lead_model': 'grok-5', 'lead_effort': 'high'},
+                 '--kind grok --pane w9:p2 --timeout 90000 -- --permission-mode auto -m grok-5 --reasoning-effort high\n'),
+                ('codex', ['lead.codex.args=["--search"]'], {}, '-m gpt-6.3-astra -c model_reasoning_effort="xhigh" --search\n')):
+            with self.subTest(kind=kind), mock.patch.object(settings_, 'SETS', sets):
+                _, job, log = self.new(kind=kind, **kw)
+            self.assertIn(want, log)
+            self.assertEqual(job_.lead_kind(job), kind)
+
+    def test_a_fork_names_the_typed_kind_it_refuses(self):
+        root = Path(tempfile.mkdtemp())
+        with self.assertRaises(ValueError) as refused:
+            self.new({'FLEET_JOBS_ROOT': str(root)}, kind='hermes', fork='0b5f1c2e-7d3a-4e8b-9c41-2a6f8e9d1b37')
+        self.assertEqual(str(refused.exception), '--fork forks a Claude chat, so it takes a Claude lead, not hermes: drop --lead '
+                                                 'hermes, or start without --fork')
+        self.assertFalse((root / 'jobs').exists())
+
+    def test_a_typed_lead_of_another_kind_reads_the_playbook_by_its_path(self):
+        _, job, _ = self.new(kind='hermes')
+        text = (job / 'briefs/lead-fix-login-bug.md').read_text()
+        self.assertIn(f'run it with the herdr-fleet skill, whose playbook is {SCRIPTS.parent / "SKILL.md"}: read it first.', text)
+        _, job, _ = self.new(kind='codex')   # Claude and Codex have the skill installed: their text stays
+        self.assertNotIn('whose playbook is', (job / 'briefs/lead-fix-login-bug.md').read_text())
 
     def test_a_fork_takes_a_claude_lead_only(self):
         import contextlib, io
@@ -1607,10 +1647,10 @@ class LeadChoice(unittest.TestCase):
     def test_the_lead_model_and_effort_reach_only_the_cli_their_model_names(self):
         from unittest import mock
         for env, codex, claude in (
-                ({}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
-                ({'FLEET_LEAD_MODEL': 'claude-opus-5-5', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
-                ({'FLEET_LEAD_MODEL': 'opus', 'FLEET_LEAD_EFFORT': 'max'}, ('gpt-6.2-sol', 'xhigh'), ('opus', 'max')),
-                ({'FLEET_LEAD_EFFORT': 'high'}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'high')),
+                ({}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
+                ({'FLEET_LEAD_MODEL': 'claude-opus-5-5', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
+                ({'FLEET_LEAD_MODEL': 'opus', 'FLEET_LEAD_EFFORT': 'max'}, ('gpt-6.3-astra', 'xhigh'), ('opus', 'max')),
+                ({'FLEET_LEAD_EFFORT': 'high'}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'high')),
                 ({'FLEET_LEAD_MODEL': 'gpt-6.2-astra', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.2-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh'))):
             with self.subTest(env=env), mock.patch.dict(os.environ, {'FLEET_LEAD_MODEL': '', 'FLEET_LEAD_EFFORT': '', **env}):
                 self.assertEqual(agents_.lead_model('codex'), codex)
@@ -1624,7 +1664,7 @@ class LeadChoice(unittest.TestCase):
         brief = job / 'briefs/lead-demo.md'
         brief.parent.mkdir()
         brief.write_text(agents_.lead_brief(job.absolute(), 'lead-demo', '', False, None))
-        for kind, want in (('codex', '-m gpt-6.2-sol -c model_reasoning_effort="xhigh"'), ('claude', '--model claude-opus-5-5 --effort xhigh')):
+        for kind, want in (('codex', '-m gpt-6.3-astra -c model_reasoning_effort="xhigh"'), ('claude', '--model claude-opus-5-5 --effort xhigh')):
             herdr, log = fake_herdr(job.parent)
             with self.subTest(kind=kind), mock.patch.dict(os.environ, {'HERDR': herdr, 'FLEET_JOBS_ROOT': tempfile.mkdtemp(),
                                                                        'FLEET_LEAD_MODEL': '', 'FLEET_LEAD_EFFORT': ''}), \
@@ -1635,10 +1675,34 @@ class LeadChoice(unittest.TestCase):
         self.assertIn('lead-demo You are lead-demo in a stampede fleet', self.sent.read_text())   # the Codex restart's pointer, typed
         core = job_with([('lead-demo', 'claude')])
         (core / 'backend').write_text('core\n')
-        for folder in (job, core):  # no backend runs a lead on another CLI
-            with self.subTest(job=folder.name), self.assertRaises(ValueError) as refused:
-                cli_.start(folder, 'lead-demo', 'cursor', None, '-')
-            self.assertIn('the lead runs on claude or codex', str(refused.exception))
+        with self.assertRaises(ValueError) as refused:   # Herdr Core runs a Claude or a Codex lead only
+            cli_.start(core, 'lead-demo', 'cursor', None, '-')
+        self.assertIn('the lead runs on claude or codex on Herdr Core, not cursor', str(refused.exception))
+        herdr, _ = fake_herdr(job.parent)
+        with mock.patch.dict(os.environ, {'HERDR': herdr}), self.assertRaises(ValueError) as refused:   # the TUI: what Herdr starts
+            cli_.start(job, 'lead-demo', 'fable', 'w9:p1', str(brief))
+        self.assertIn('Herdr does not start fable', str(refused.exception))
+
+    def test_a_restarted_lead_of_another_kind_is_typed_its_pointer_and_its_brief_is_rewritten(self):
+        import contextlib, io
+        from unittest import mock
+        job = job_with([('lead-demo', 'claude')])
+        brief = job / 'briefs/lead-demo.md'
+        brief.parent.mkdir()
+        brief.write_text(agents_.lead_brief(job.absolute(), 'lead-demo', '', False, None))
+        herdr, log = fake_herdr(job.parent)
+        with mock.patch.dict(os.environ, {'HERDR': herdr, 'FLEET_JOBS_ROOT': tempfile.mkdtemp()}), contextlib.redirect_stdout(io.StringIO()):
+            cli_.start(job, 'lead-demo', 'hermes', 'w9:p1', str(brief))
+        self.assertIn('agent start lead-demo --kind hermes --pane w9:p1 --timeout 90000 --\n', log.read_text())   # no model of its own
+        self.assertEqual(job_.lead_kind(job), 'hermes')
+        text = brief.read_text()
+        self.assertIn(f'fleet-job types each new line of {job.absolute() / "inbox.log"}', text)
+        self.assertIn('whose playbook is', text)
+        self.assertIn('lead-demo You are lead-demo in a stampede fleet', self.sent.read_text())
+        with self.assertRaises(ValueError) as refused:   # a model it has no flag for, before anything changes
+            cli_.start(job, 'lead-demo', 'opencode', 'w9:p1', str(brief), model='x/big')
+        self.assertIn('put the CLI\'s own flag in the setting lead.opencode.args', str(refused.exception))
+        self.assertEqual(brief.read_text(), text)
 
     def test_a_refused_or_failed_switch_never_leaves_a_lead_the_other_clis_brief(self):
         import contextlib, io
@@ -1786,6 +1850,23 @@ class Deliver(unittest.TestCase):
             self.assertEqual(self.deliver(), 3)
         self.send.assert_not_called()
         self.assertEqual(len(tui_.unread(self.job, 'lead-demo')), 2)
+
+    def test_a_typed_lead_of_another_kind_gets_its_lines_typed_without_a_draft_check(self):
+        from unittest import mock
+        hermes = job_with([('lead-demo', 'hermes')])
+        (hermes / 'hooks').mkdir()
+        base_.append(hermes / 'inbox.log', 'REPORT reports/build-x.md')
+        self.assertTrue(tui_.wakes(hermes))
+        self.job = hermes
+        self.assertEqual(self.deliver(), 0)
+        self.assertEqual(self.ready.call_args.args, ('lead-demo', 'hermes'))
+        self.assertEqual(self.send.call_args.args[2], '[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: REPORT reports/build-x.md')
+        with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle'}}), \
+                mock.patch.object(tui_, 'screen_of') as screen:   # no screen read: no draft can be seen in its prompt
+            self.assertTrue(REAL_READY('lead-demo', 'hermes'))
+        screen.assert_not_called()
+        with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle', 'focused': True}}):
+            self.assertFalse(REAL_READY('lead-demo', 'hermes'))
 
     def test_a_second_deliverer_leaves_it_to_the_first(self):
         with (self.job / 'hooks/.deliver.lock').open('a') as lock:

@@ -3,7 +3,7 @@ import fcntl, json, os, re, signal, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_
+from . import agents as agents_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_
 
 HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
@@ -22,8 +22,28 @@ def herdr_send(job, name, text):
     return sent.returncode == 0, said.strip()
 
 
+def kinds():
+    """The agents the Herdr TUI starts, read from `herdr agent start --help` ([possible values: ...]); None when that
+    cannot be read, so Herdr's own refusal shows instead."""
+    try:
+        done = subprocess.run([os.environ.get('HERDR', 'herdr'), 'agent', 'start', '--help'], capture_output=True, text=True,
+                              timeout=DELIVER_CALL, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r'--kind\b.*?\[possible values: ([^\]]*)\]', done.stdout, re.S)
+    return [kind.strip() for kind in found.group(1).split(',') if kind.strip()] if found else None
+
+
+def check_kind(kind):
+    """Refuse a lead Herdr does not start, before anything is made."""
+    known = kinds()
+    if known is not None and kind not in known:
+        raise ValueError(f'Herdr does not start {kind}, so it cannot lead a job on the Herdr TUI; Herdr starts '
+                         f'{", ".join(known)} (herdr agent start --help)')
+
+
 def type_pointer(job, agent, who, brief, pointer):
-    """A Codex lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
+    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
     herdr-send's SUBMITTED line, or 1 and a BLOCKED line with the tell that hands the brief over."""
     submitted, said = herdr_send(job, agent, pointer)
     if submitted:
@@ -47,10 +67,11 @@ HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line befo
 
 
 def wakes(job):
-    """True when a deliverer serves this job's lead: a Codex lead (it has no file hook), and a Claude lead on the Herdr
-    TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on 24 Nov 2026)."""
+    """True when a deliverer serves this job's lead: a typed lead (any but Claude: it has no file hook), and a Claude lead
+    on the Herdr TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on
+    24 Nov 2026)."""
     kind = job_.lead_kind(job)
-    return kind == 'codex' or (kind == 'claude' and job_.backend(job) in ('tui', 'rex'))
+    return agents_.typed(kind) or job_.backend(job) in ('tui', 'rex')
 
 
 def wake_lead(job):
@@ -60,7 +81,7 @@ def wake_lead(job):
 
 
 def deliver(job):
-    """Type a Codex lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done
+    """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done
     and not focused, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may type at all).
     A Claude lead on the Herdr TUI: its file hook reads the lines and moves the same offsets, so the deliverer first
     gives it HOOK_GRACE seconds and then types only what the hook did not take, once the lead is idle with an empty prompt;
@@ -235,14 +256,16 @@ def claude_prompt_empty(screen):
 
 def ready(agent, kind='codex'):
     """True when Herdr shows the agent idle or done, nobody focused on its pane and nothing typed in its prompt (herdr-send
-    would clear a draft the owner left there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when
-    it has no such agent."""
+    would clear a draft the owner left there). A draft is seen only in Claude's prompt and Codex's composer: for any other
+    kind stampede cannot read one, so idle or done and not focused is ready, and a line may be typed after a draft the
+    owner left (herdr-send never clears it with ctrl+c there). A ValueError when Herdr does not answer in DELIVER_CALL
+    seconds; False when it has no such agent."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
         return False
-    empty = claude_prompt_empty if kind == 'claude' else composer_empty
-    return shown.get('agent_status') in ('idle', 'done') and not shown.get('focused') and empty(screen_of(agent))
+    empty = {'claude': claude_prompt_empty, 'codex': composer_empty}.get(kind)
+    return shown.get('agent_status') in ('idle', 'done') and not shown.get('focused') and (not empty or empty(screen_of(agent)))
 
 
 def unread(job, agent):

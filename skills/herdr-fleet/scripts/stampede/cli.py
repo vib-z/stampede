@@ -25,10 +25,13 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     owner_.require_approval(job)
     if not base_.NAME.fullmatch(agent):
         raise ValueError('agent names are <role>-<scope>, lowercase')
-    if lead and kind not in agents_.LEAD:
-        raise ValueError('the lead runs on claude or codex')
+    if lead and backend == 'core' and kind not in agents_.LEAD_ON['core']:
+        raise ValueError(core_lead(kind))
+    if lead and backend == 'tui':
+        tui_.check_kind(kind)
     if lead:  # a restarted lead keeps the lead model and effort of its CLI unless told otherwise
         model, effort = agents_.lead_model(kind, model, effort, job)
+        agents_.check_lead_flags(kind, model, effort)
         agents_.check_lead_model(settings_.current(job), model)
     if not lead:
         if not Path(brief).is_file():
@@ -56,7 +59,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
             raise
     if cwd:
         raise ValueError('--cwd is for a Herdr Core job; on the Herdr TUI the agent starts in its --pane')
-    if kind in ('hermes', 'kimi'):
+    if kind in ('hermes', 'kimi') and not lead:
         raise ValueError(f'{kind} runs only as a handed agent of a Herdr Core job (start --pane in a job made with new --core), '
                          'whose follower tells its turns; on a Herdr TUI job start it by hand')
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
@@ -76,9 +79,14 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
                   agent=agent, pane=pane, retry=f'stampede tell {job} {agent} "Read {brief}"')
         return
     pointer = agents_.pointer(agent, brief)
-    if lead and kind == 'codex':
+    if lead and agents_.typed(kind):
         return tui_.type_pointer(job, agent, agent, brief, pointer)
     owner_.tell(job, agent, pointer)
+
+
+def core_lead(kind):
+    return (f'the lead runs on claude or codex on Herdr Core, not {kind}: Core tracks no other agent, so run a {kind} lead '
+            'on the Herdr TUI (new without --core)')
 
 
 def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead):
@@ -123,8 +131,8 @@ def no_status(state):
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
         relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
-    kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.2-sol); with none, FLEET_LEAD_KIND, else claude.
-    A fork of a Claude chat takes a Claude lead only.
+    kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), or on the Herdr TUI any agent Herdr
+    starts; with none, the setting lead.kind, else claude. A fork of a Claude chat takes a Claude lead only.
     The job folder is <jobs root>/jobs/<date>-<owner or local>-<slug>; the repo stays the agents' cwd, recorded in `workdir`.
     pane: an existing empty pane for the lead (a fresh workspace's root pane), whose tab becomes `lead`; else a new tab.
     fork: a Claude session id (the chat that planned the job); the lead starts as a fork of it and keeps that conversation.
@@ -140,10 +148,12 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     flags = {'lead.kind': kind, 'helpers.max': max_helpers, **{'gates.' + name: False for name in no_gate}}
 
     def check(kind, settings):
-        if kind not in agents_.LEAD:
-            raise ValueError(f'the lead runs on claude or codex, not {kind!r} (--lead, or the setting lead.kind)')
         if kind != 'claude' and fork:
-            raise ValueError('--fork forks a Claude chat, so it takes a Claude lead: drop --lead codex, or start without --fork')
+            raise ValueError(f'--fork forks a Claude chat, so it takes a Claude lead, not {kind}: drop --lead {kind}, or start without --fork')
+        if core and kind not in agents_.LEAD_ON['native' if not relay else 'core']:
+            raise ValueError(core_lead(kind))
+        if not (core or rex):
+            tui_.check_kind(kind)
         unsafe = core and kind == 'codex' and hcapi_.typing_unsafe(timeout=settings.get('timeouts.hc_call'))  # no job yet
         if unsafe:
             raise ValueError('a Codex lead on Herdr Core gets its inbox typed into its terminal, and ' + unsafe)
@@ -154,6 +164,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         kind = check(settings.get('lead.kind'), settings)
         if lead_model or lead_effort:
             settings = settings_.for_new(repo, {**flags, f'lead.{kind}.model': lead_model, f'lead.{kind}.effort': lead_effort})
+        agents_.check_lead_flags(kind, settings.get(f'lead.{kind}.model'), settings.get(f'lead.{kind}.effort'))
         agents_.check_lead_model(settings, settings.get(f'lead.{kind}.model'))
         return settings, kind
 
@@ -221,7 +232,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         return made(repo, out_.emit('BLOCKED', f'BLOCKED {lead}: clear the startup dialog, then stampede tell {job} lead "Read {brief}"',
                                     agent=lead, lead=lead, job=str(job.absolute()), retry=f'stampede tell {job} lead "Read {brief}"'))
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
-    if kind == 'codex' and tui_.type_pointer(job, lead, 'lead', brief, pointer):
+    if agents_.typed(kind) and tui_.type_pointer(job, lead, 'lead', brief, pointer):
         return 1
     if kind == 'claude':
         owner_.tell(job, lead, pointer)
@@ -431,10 +442,13 @@ def parse_and_run(argv):
     p.add_argument('--fork', metavar='SESSION_ID', help='start the lead as a fork of this Claude session (the chat that planned the job)')
     p.add_argument('--front-door', action='store_true', help='a chat outside Herdr stays the owner\'s only contact: the lead posts to <job>/outbox '
                    'and the chat reads it with stampede wait (with --core: a native job only, not --relay)')
-    p.add_argument('--lead', choices=sorted(agents_.LEAD), help='the lead\'s CLI: claude (claude-opus-5-5) or codex (gpt-6.2-sol); default '
-                   '$FLEET_LEAD_KIND, else claude. --fork takes claude only')
-    p.add_argument('--lead-model', help='the lead\'s model (the setting lead.<its CLI>.model)')
-    p.add_argument('--lead-effort', help='the lead\'s reasoning effort (the setting lead.<its CLI>.effort; default xhigh on either CLI)')
+    p.add_argument('--lead', metavar='KIND', help='the lead\'s CLI: claude (claude-opus-5-5) or codex (gpt-6.3-astra), recommended, or '
+                   'any agent Herdr starts on the Herdr TUI (herdr agent start --help lists them); default: the setting lead.kind '
+                   '($FLEET_LEAD_KIND), else claude. Herdr Core takes claude or codex; --fork takes claude only')
+    p.add_argument('--lead-model', help='the lead\'s model (the setting lead.<its CLI>.model); for a CLI stampede has no model flag '
+                   'for, put its own flag in the setting lead.<its CLI>.args instead')
+    p.add_argument('--lead-effort', help='the lead\'s reasoning effort (the setting lead.<its CLI>.effort; default xhigh for claude '
+                   'and codex), where stampede knows the CLI\'s effort flag')
     p.add_argument('--app-space', action='store_true', help='with --core --relay: label the lead and workers for the Herdr app '
                    '(herdr.space, herdr.tab), so it shows the job in a space; a native job always carries them')
     p.add_argument('--relay', action='store_true', help='with --core: the earlier Core job (a follower, inbox files, hooks), which hands '
