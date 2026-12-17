@@ -1,6 +1,6 @@
 """A clean room: a worker started in an empty folder outside every repo, with only its brief (start --clean-room).
 The folder rules, the brief copy and the job's record of which agent is in which room. Imports base and job only."""
-import fcntl, json, re
+import fcntl, json, os, re
 from pathlib import Path
 
 from . import job as job_
@@ -17,13 +17,14 @@ def refusal(job, folder, brief_text):
     above it; not empty, unless its BRIEF.md is this brief (the same room, started again); a brief that names a path
     inside the job's repo or the job folder, absolute or from ~."""
     folder = Path(folder).expanduser().resolve()
-    project = {'the job folder': Path(job).expanduser().resolve(), "the job's repo": job_.workdir(job).expanduser().resolve()}
+    project = {what: (root.absolute(), root.resolve()) for what, root in  # as the job records it, and resolved
+               (('the job folder', Path(job).expanduser()), ("the job's repo", job_.workdir(job).expanduser()))}
     up = [folder, *folder.parents]
     git = next((f for f in up if (f / '.git').exists()), None)
     if git:
         return f'{folder} is inside the git work tree {git}: a clean room sits outside every repo; pick a folder outside it'
-    for what, root in project.items():
-        if folder == root or root in folder.parents:
+    for what, (_, root) in project.items():
+        if inside(folder, root):
             return f'{folder} is inside {what} ({root}): a clean room sits outside the project; pick a folder outside it'
     found = next((f / name for f in up for name in INSTRUCTIONS if (f / name).is_file()), None)
     if found:
@@ -34,11 +35,19 @@ def refusal(job, folder, brief_text):
     brief = folder / BRIEF
     if folder.is_dir() and not (brief.is_file() and brief.read_text() == brief_text) and any(not own(p) for p in folder.iterdir()):
         return f'{folder} is not empty: a clean room starts empty (or holds this same brief as {BRIEF}); give a new or empty folder'
-    for what, root in project.items():
-        if named(brief_text, root):
+    for what, roots in project.items():
+        root = next((r for r in roots if named(brief_text, r)), None)
+        if root:
             return (f'the brief names a path inside {what} ({root}): a clean room gets the facts, never a path into the project; '
                     'take the path out of the brief')
     return None
+
+
+def inside(folder, root):
+    """folder is root or under it: by its path, or by file identity for the folders that exist (a case-insensitive volume)."""
+    if folder == root or root in folder.parents:
+        return True
+    return root.exists() and any(f.exists() and os.path.samefile(f, root) for f in (folder, *folder.parents))
 
 
 def own(path):
@@ -61,7 +70,7 @@ def prepare(job, agent, folder, brief, kind=None):
     BRIEF.md, and agent -> folder in <job>/rooms.json. Returns (the folder, its BRIEF.md), both absolute.
     A Claude room (kind claude) also declines every project MCP server of the folders above it (decline), so Claude
     never stops at its prompt about one."""
-    text = Path(brief).read_text()
+    text = Path(brief).expanduser().read_text()
     why = refusal(job, folder, text)
     if why:
         raise ValueError(why)
@@ -75,6 +84,18 @@ def prepare(job, agent, folder, brief, kind=None):
     return folder, folder / BRIEF
 
 
+def enter(job, agent, kind, folder, brief, reports):
+    """A start into a room: (the folder, its BRIEF.md, its reports), made by prepare. The reports are its REPORT.md by
+    default; a relative one is a file in the room; one outside the room is refused (ValueError) before anything is made."""
+    folder = Path(folder).expanduser().resolve()
+    reports = [str((folder / Path(r).expanduser()).resolve()) for r in reports] or [str(folder / REPORT)]
+    outside = next((r for r in reports if not inside(Path(r), folder) or Path(r) == folder), None)
+    if outside:
+        raise ValueError(f'--report {outside} is outside the room: a room\'s report sits in the room; give a file in {folder}')
+    folder, copy = prepare(job, agent, folder, brief, kind)
+    return folder, str(copy), reports
+
+
 def record(job, agent, folder):
     """Set the agent's room in <job>/rooms.json, or drop it when folder is None, under the job's rooms lock."""
     path = Path(job) / 'rooms.json'
@@ -84,7 +105,9 @@ def record(job, agent, folder):
         rooms.pop(agent, None)
         if folder:
             rooms[agent] = str(folder)
-        path.write_text(json.dumps(rooms, indent=2, sort_keys=True) + '\n')
+        staged = path.with_name('.rooms.json.tmp')  # moved into place whole: a reader never sees half a file
+        staged.write_text(json.dumps(rooms, indent=2, sort_keys=True) + '\n')
+        os.replace(staged, path)
 
 
 def leave(job, agent):

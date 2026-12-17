@@ -15,23 +15,15 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     room: a clean-room worker's folder (room.prepare), made only once every other check passed; it gets the room's copy
     of its brief, the room's REPORT.md unless reports names one, and never the job folder."""
     from . import handed as handed_, relay as relay_
+    brief = str(Path(brief).expanduser()) if brief else brief  # once: every check and read below takes this path
     backend = job_.backend(job)
     lead = backend != 'native' and agent == job_.roster(job)[1]  # a restarted lead keeps the lead's hooks
     if room is not None:
         room_who(backend, lead, kind, pane, cwd, yolo_in, program)
     if not lead and not program:
         agents_.check_worker(settings_.current(job), agent, kind, model, effort)
-    if backend == 'native':
-        if room is not None:  # native.start's own checks first, so a refused start makes no room
-            owner_.require_approval(job)
-            native_.unfinished(job)
-            if agent == 'lead' or not base_.NAME.fullmatch(agent):
-                raise ValueError('agent names are <role>-<scope>, lowercase, and lead names the job\'s lead')
-            check_brief(job, brief)
-            cwd, brief, reports = enter(job, agent, kind, room, brief, reports)
-        else:
-            room_.leave(job, agent)
-        return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program)
+    if backend == 'native':  # it enters the room, or leaves one, under its queue lock once its own checks pass
+        return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program, room)
     if (tab and backend != 'rex') or parent or outlive or program:
         raise ValueError('--tab, --parent, --outlive-parent and a program after -- are for a native job (new --core)'
                          + ('; on a Rex job, --tab and --cwd place an agent' if backend == 'rex' else ''))
@@ -73,7 +65,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     if room is not None:
         tui_.pane_room(pane, room)
-        _, brief, reports = enter(job, agent, kind, room, brief, reports)
+        _, brief, reports = room_.enter(job, agent, kind, room, brief, reports)
     else:
         room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None  # only once every check passed
@@ -116,18 +108,12 @@ def room_who(backend, lead, kind, pane, cwd, yolo_in, program):
 
 def check_brief(job, brief):
     """A worker's brief exists and has every section brief.sections names."""
-    if not brief or not Path(brief).expanduser().is_file():
+    if not brief or not Path(brief).is_file():
         raise ValueError(f'brief {brief} does not exist' if brief else 'start needs --brief <file>')
-    missing = agents_.missing_sections(Path(brief).expanduser().read_text(), job)
+    missing = agents_.missing_sections(Path(brief).read_text(), job)
     if missing:
         raise ValueError(f'brief {brief} is missing: {", ".join(missing)}; '
                          'fill them in on skills/herdr-fleet/references/brief.md and start again')
-
-
-def enter(job, agent, kind, room, brief, reports):
-    """Make the room (room.prepare): (its folder, its BRIEF.md, the reports, by default its REPORT.md), all absolute."""
-    folder, copy = room_.prepare(job, agent, room, brief, kind)
-    return str(folder), str(copy), list(reports) or [str(folder / room_.REPORT)]
 
 
 REX_LEAD = ('Rex takes a Claude or a Codex lead, the two whose empty prompt stampede can read before it types into the pane '
@@ -156,15 +142,15 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
         raise ValueError(f'{folder} is not a folder: --cwd takes the folder the agent starts in')
     tab = tab or 'lead'
     rex_.free(job, agent)  # before cli_args, which rewrites the agent's hooks: a refused start leaves a live one as it was
+    program = agents_.cli(kind)  # a missing CLI is refused before the room is entered or the hooks are written
     if room is not None:
-        folder, brief, reports = enter(job, agent, kind, room, brief, reports)
-        folder = Path(folder)
+        folder, brief, reports = room_.enter(job, agent, kind, room, brief, reports)
     else:
         room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
-        session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
+        session, block = rex_.open_pane(job, agent, tab, folder, [program, *args, agents_.pointer(agent, brief)])
     except BaseException:
         if previous is not None:  # nothing opened for the other CLI: its brief goes back
             Path(brief).write_text(previous)
@@ -541,7 +527,7 @@ def parse_and_run(argv):
     p.add_argument('--cwd', help='a Herdr Core job: the folder the agent starts in (default: the repo)')
     p.add_argument('--clean-room', metavar='DIR', help='a worker that starts in DIR, an empty folder outside every repo, '
                    'with only its brief: no job folder, no project files (a claude or codex worker on the Herdr TUI, Rex or '
-                   'a native job; on the TUI its --pane\'s shell already sits in DIR; not with --cwd or --yolo-in)')
+                   'a native job; on the TUI a --pane opened in DIR; not with --cwd or --yolo-in)')
     p.add_argument('--model', help='its model (default: the role\'s, roles.<role>.model, when the kind is the role\'s; a restarted '
                    'lead keeps the lead\'s)')
     p.add_argument('--effort', help='its reasoning effort, where the CLI takes one (default: the role\'s, as for --model: '

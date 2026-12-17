@@ -470,10 +470,10 @@ class Fixes(unittest.TestCase):
 
 class CleanRoomTui(unittest.TestCase):
     """start --clean-room on the Herdr TUI: the pane's shell already sits in the room."""
-    def start(self, job, room, foreground, kind='claude', brief=None):
+    def start(self, job, room, foreground, kind='claude', brief=None, opened=None):
         import contextlib, io
         from unittest import mock
-        herdr, log = fake_herdr(room, foreground=foreground)
+        herdr, log = fake_herdr(opened or room, foreground=foreground)
         brief = brief or valid_brief(job, 'design-a')
         with mock.patch.dict(os.environ, {'HERDR': herdr}), contextlib.redirect_stdout(io.StringIO()):
             cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
@@ -499,9 +499,18 @@ class CleanRoomTui(unittest.TestCase):
         room.mkdir()
         with self.assertRaises(ValueError) as refused:
             self.start(job, room, room.parent)
-        self.assertIn('cd the pane\'s shell into it', str(refused.exception))
+        self.assertIn('open a pane in the room', str(refused.exception))
         self.assertEqual(list(room.iterdir()), [])
         self.assertFalse((job / 'rooms.json').exists())
+
+    def test_f2_a_pane_opened_elsewhere_and_cd_into_the_room_is_refused(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve() / 'a'
+        room.mkdir()
+        with self.assertRaises(ValueError) as refused:
+            self.start(job, room, room, opened=room.parent)
+        self.assertIn(f'was opened in {room.parent}', str(refused.exception))
+        self.assertEqual(list(room.iterdir()), [], 'its reopen record would bring it back outside the room')
 
 
 class ReviewRound1(unittest.TestCase):

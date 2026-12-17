@@ -405,11 +405,14 @@ def pane_yolo(pane, yolo_in, lead):
 
 
 def pane_room(pane, room):
-    """A clean room on the TUI: the pane's shell already sits in the room's folder (its live folder, as for yolo)."""
-    live = shell_in(pane)
-    if live != Path(room).expanduser().resolve():
-        raise ValueError(f'pane {pane}\'s shell is in {live or "an unknown folder"}, not {room}: make the room, cd the pane\'s '
-                         'shell into it, then start again')
+    """A clean room on the TUI: the pane was opened in the room, and its shell still sits there. The opened folder is the
+    one the reopen record keeps, so a pane cd'd into the room would come back in the repo."""
+    got, room = herdrapi_.herdr('pane', 'get', pane)['pane'], Path(room).expanduser().resolve()
+    opened, live = (Path(got[k]).resolve() if got.get(k) else None for k in ('cwd', 'foreground_cwd'))
+    if opened != room or live != room:
+        unknown = 'an unknown folder'
+        raise ValueError(f'pane {pane} was opened in {opened or unknown} and its shell is in {live or unknown}, not {room}: '
+                         'open a pane in the room (herdr pane split --cwd <room>), then start again')
 
 
 def shell_in(pane):

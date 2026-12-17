@@ -119,6 +119,43 @@ class Rules(unittest.TestCase):
         (folder / '.claude/notes.md').write_text('x\n')
         self.assertIn('not empty', self.refusal(folder, BRIEF + 'changed\n'))
 
+    def test_f1_a_room_inside_the_job_by_another_spelling_of_the_same_folder(self):
+        if not (self.root / 'JOBS').exists():
+            self.skipTest('this volume is case-sensitive')
+        self.assertIn('inside the job folder', self.refusal(self.root / 'JOBS/2026-12-17-DEMO/new'))
+
+    def test_f3_a_brief_naming_the_repo_by_its_link_or_its_real_path(self):
+        (self.root / 'code').symlink_to(self.repo)
+        (self.job / 'workdir').write_text(str(self.root / 'code') + '\n')
+        for text in (f'See {self.root}/code/app.py.', f'See {self.repo}/app.py.'):
+            with self.subTest(text=text):
+                self.assertIn("the brief names a path inside the job's repo", self.refusal(self.root / 'rooms/a', BRIEF + text))
+
+    def test_f5_a_room_s_report_sits_in_the_room(self):
+        folder = self.root / 'rooms/a'
+        _, _, reports = room_.enter(self.job, 'design-a', 'claude', folder, self.brief(), ['notes/r.md'])
+        self.assertEqual(reports, [str(folder / 'notes/r.md')])
+        for report in (str(self.repo / 'r.md'), str(self.job / 'reports/design-b.md'), '../r.md'):
+            with self.subTest(report=report), self.assertRaises(ValueError) as refused:
+                room_.enter(self.job, 'design-b', 'claude', self.root / 'rooms/b', self.brief(), [report])
+            self.assertIn("a room's report sits in the room", str(refused.exception))
+        self.assertFalse((self.root / 'rooms/b').exists())
+        self.assertIsNone(room_.of(self.job, 'design-b'))
+
+    def test_f9_a_reader_never_sees_half_a_record(self):
+        room_.prepare(self.job, 'design-a', self.root / 'rooms/a', self.brief())
+        with (self.job / 'rooms.json').open() as reader:
+            room_.prepare(self.job, 'design-b', self.root / 'rooms/b', self.brief())
+            self.assertEqual(json.loads(reader.read()), {'design-a': str(self.root / 'rooms/a')}, 'the old record, whole')
+        self.assertEqual(sorted(json.loads((self.job / 'rooms.json').read_text())), ['design-a', 'design-b'])
+
+    def test_f10_a_brief_given_from_home(self):
+        home = self.root / 'home'
+        home.mkdir()
+        (home / 'brief.md').write_text(BRIEF)
+        _, copy = room_.prepare(self.job, 'design-a', self.root / 'rooms/a', '~/brief.md')
+        self.assertEqual(copy.read_text(), BRIEF)
+
     def test_claude_and_codex_in_a_room_get_no_job_folder(self):
         room_.prepare(self.job, 'design-a', self.root / 'rooms/a', self.brief())
         for kind in ('claude', 'codex'):

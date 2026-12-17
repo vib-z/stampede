@@ -7,7 +7,7 @@ Two or three rooms, on different models, each rethink the same thing from scratc
 
 - The owner wants something rethought from scratch: a site, a page, a product, a feature, a flow, an API, pricing.
 - The ask says "rethink", "fresh eyes", "from first principles", or "what would this be if we started today".
-- Not for a fix, a small change, or work where the project's constraints are the point. Those are ordinary workers.
+- Not for a fix, a small change, or work where the project's constraints are the point.
 
 ## The brief
 
@@ -32,10 +32,10 @@ Write it once in `<job>/briefs/rethink.md`. Each room gets its own copy as `BRIE
 
 ## The rooms
 
-- **Two or three.** One gives no choice; four is more than the owner will read.
-- **Different models.** For example one Claude, one Codex, a third on another model of either.
-- **Named by letter:** `rethink-a`, `rethink-b`, `rethink-c`. The side-by-side then does not show which model made which. Keep the model of each in `plan.md`, not in the names.
-- **One folder each,** empty, outside every repo and the job folder, under no `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`. stampede checks this and refuses a folder that fails, before it makes anything.
+- **Two or three.** One gives no choice; four is too many to read.
+- **Different models.** Say one Claude, one Codex, a third on another model of either.
+- **Named by letter:** `rethink-a`, `rethink-b`, `rethink-c`, so the side-by-side hides which model made which; keep the models in `plan.md`.
+- **One folder each,** empty, outside every repo and the job folder, under no `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`. stampede refuses one that fails, before it makes anything.
 - **Under a trusted folder.** Put the rooms under the folder both CLIs already trust, the setting `trust_root` (default `~/code`), for example `~/code/rooms/<topic>/a`. On Rex and Herdr Core nobody can clear a trust dialog, so a room outside it may never start.
 
 `rethink` is no built-in role, so a room takes `roles.default` unless you name its kind and model on the start line: name them.
@@ -49,7 +49,7 @@ stampede start <job> rethink-a --kind claude --model <model> --brief <job>/brief
 stampede start <job> rethink-b --kind codex --model <model> --brief <job>/briefs/rethink.md --clean-room ~/code/rooms/<topic>/b
 ```
 
-On the Herdr TUI, make the folder and open a pane whose shell already sits in it, then start the agent in that pane:
+On the Herdr TUI, make the folder and open a pane in it, then start the agent there. A pane opened elsewhere and `cd`'d in is refused: its reopen record keeps the folder it was opened in.
 
 ```bash
 mkdir -p ~/code/rooms/<topic>/a
@@ -63,11 +63,11 @@ What each start does:
 
 - copies the brief into the room as `BRIEF.md`; the agent's first prompt names that copy;
 - gives the agent no `--add-dir <job>`: it never gets the job folder;
-- makes `REPORT.md` in the room its report, unless you pass `--report`;
+- makes `REPORT.md` in the room its report; a `--report` names another file in the room, and one outside it is refused;
 - records the room in `<job>/rooms.json`;
 - for a Claude room, turns off every project MCP server of the folders above the room, in `<room>/.claude/settings.local.json` (`disabledMcpjsonServers`), so Claude never stops at its prompt about one. To turn one on, delete its name from that file.
 
-Starting the same room again with the same brief is allowed: its `BRIEF.md` already matches. You may also pass the room's own `BRIEF.md` as `--brief`. Started without `--clean-room`, that name is an ordinary worker again.
+The same room started again with the same brief is allowed. You may also pass the room's own `BRIEF.md` as `--brief`. Started without `--clean-room`, that name is an ordinary worker again.
 
 ## What each room writes
 
@@ -77,13 +77,13 @@ In its own folder:
 - a rough prototype (a page, a sketch, a small app) or a spec, whichever the brief asked for;
 - `QUESTIONS.md`, if it got stuck.
 
-A Claude room that tries to stop without a done report is sent back once to write it, or to put its question in `QUESTIONS.md`. You hear `REPORT <room>/REPORT.md` when a Claude room is done, and `TURN <agent> ...` when it stopped with a question or a Codex room ended a turn: read its `QUESTIONS.md` or `REPORT.md`.
+On the TUI and Rex, a Claude room that stops without a done report is sent back once to write it, or its question in `QUESTIONS.md`. You hear `REPORT <room>/REPORT.md` when a Claude room is done, and `TURN <agent> ...` when it stopped with a question or a Codex room ended a turn. On native Core no hook runs: the helper sends its parent one line with its report's path itself.
 
 ## While they work
 
-- **Wait. Do not steer.** A hint from you carries the project's context into the room. Answer only a question the room asked, and answer with facts, not with how the project does it today.
+- **Wait. Do not steer.** A hint from you carries the project's context into the room. Answer only its questions, with facts, not with how the project does it today.
 - `stampede tell <job> rethink-a "..."` reaches a room as it reaches any agent.
-- Never copy project files into a room, and never point a room at the repo.
+- Never copy project files into a room or point one at the repo.
 
 ## Line them up
 
@@ -110,7 +110,7 @@ The rooms never saw the project. The project's lead does:
 2. The project's lead maps it onto the real code, the real constraints and the team's decisions, and says what fits, what does not, and what it would cost.
 3. From there it is ordinary work, in the project, with the usual gates.
 
-Leave the room folders as they are until the job is finished: they record where the direction came from.
+Keep the room folders until the job is finished: they record where the direction came from.
 
 ## The limits
 

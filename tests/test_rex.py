@@ -490,6 +490,23 @@ class Start(JobCase):
         self.assertIn('--add-dir', program[program.index('--') + 1:], 'an ordinary worker again: it gets the job folder')
         self.assertEqual(json.loads((self.jobdir / 'rooms.json').read_text()), {'design-b': str(room.resolve())})
 
+    def test_f8_a_missing_cli_is_refused_before_the_room_is_entered(self):
+        (self.bin / 'claude').unlink()
+        room = self.root / 'rethink/a'
+        code, out, err = self.start('design-a', '--clean-room', room, kind='claude')
+        self.assertEqual(code, 2, out + err)
+        self.assertFalse(room.exists())
+        self.assertFalse((self.jobdir / 'rooms.json').exists())
+        self.assertFalse((self.jobdir / 'hooks/design-a.json').exists())
+
+    def test_f10_a_brief_from_home_is_read_where_it_was_checked(self):
+        brief = Path(os.environ['HOME']) / 'design-a.md'
+        brief.write_text(self.brief(self.jobdir, 'design-a').read_text())
+        room = self.root / 'rethink/a'
+        code, out, err = self.cli('start', self.jobdir, 'design-a', '--kind', 'claude', '--brief', '~/design-a.md', '--clean-room', room)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual((room / 'BRIEF.md').read_text(), brief.read_text())
+
     def test_a_clean_room_is_refused_before_anything_is_made_or_opened(self):
         room, before = self.root / 'rethink/x', len(self.rex_calls('split'))
         brief = self.brief(self.jobdir, 'design-x')

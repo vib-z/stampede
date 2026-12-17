@@ -248,6 +248,34 @@ class Room(NativeCase):
         self.assertEqual(len(self.runs()), 1, 'only the lead runs')
 
 
+class RoomUnderTheLock(NativeCase):
+    """F6: the room is entered, or an ordinary start leaves one, only once native.start's own checks pass."""
+    def setUp(self):
+        super().setUp()
+        self.started(max_helpers=1)
+        self.room = self.root / 'rethink/a'
+
+    def start_in(self, name, **kw):
+        return self.quiet(cli_.start, self.job, name, 'claude', None, str(self.brief(self.job, name)), room=str(self.room), **kw)
+
+    def test_a_start_refused_by_native_makes_no_room(self):
+        for name, kw, said in ((LEAD, {}, 'is taken'), ('design-a', {'tab': 'Bad Tab'}, '--tab takes'),
+                               ('design-a', {'parent': 'nobody'}, 'no agent nobody')):
+            with self.subTest(said=said), self.assertRaises(ValueError) as refused:
+                self.start_in(name, **kw)
+            self.assertIn(said, str(refused.exception))
+            self.assertFalse(self.room.exists())
+            self.assertFalse((self.job / 'rooms.json').exists())
+
+    def test_a_refused_ordinary_start_keeps_a_queued_room(self):
+        self.start('build-api')
+        code, out = self.start_in('design-a')
+        self.assertIn('QUEUED design-a', out)
+        with self.assertRaises(ValueError):
+            self.start('design-a')
+        self.assertEqual(json.loads((self.job / 'rooms.json').read_text()), {'design-a': str(self.room.resolve())})
+
+
 class Cap(NativeCase):
     def setUp(self):
         super().setUp()
