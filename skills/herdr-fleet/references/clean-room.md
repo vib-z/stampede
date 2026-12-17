@@ -28,12 +28,12 @@ It still has the seven sections of [brief.md](brief.md), filled for a room:
 - **If blocked:** write the question to `QUESTIONS.md` in this folder and end your turn.
 - **Constraints:** work only in this folder; do not look for an existing version of the thing.
 
-Write it once, in `<job>/briefs/rethink.md`. Each room gets its own copy as `BRIEF.md`.
+Write it once in `<job>/briefs/rethink.md`. Each room gets its own copy as `BRIEF.md`.
 
 ## The rooms
 
 - **Two or three.** One gives no choice; four is more than the owner will read.
-- **Different models.** For example one Claude, one Codex, and a third on another model of either.
+- **Different models.** For example one Claude, one Codex, a third on another model of either.
 - **Named by letter:** `rethink-a`, `rethink-b`, `rethink-c`. The side-by-side then does not show which model made which. Keep the model of each in `plan.md`, not in the names.
 - **One folder each,** empty, outside every repo and the job folder, under no `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`. stampede checks this and refuses a folder that fails, before it makes anything.
 - **Under a trusted folder.** Put the rooms under the folder both CLIs already trust, the setting `trust_root` (default `~/code`), for example `~/code/rooms/<topic>/a`. On Rex and Herdr Core nobody can clear a trust dialog, so a room outside it may never start.
@@ -67,7 +67,7 @@ What each start does:
 - records the room in `<job>/rooms.json`;
 - for a Claude room, turns off every project MCP server of the folders above the room, in `<room>/.claude/settings.local.json` (`disabledMcpjsonServers`), so Claude never stops at its prompt about one. To turn one on, delete its name from that file.
 
-Starting the same room again, with the same brief, is allowed: its `BRIEF.md` already matches. You may also pass the room's own `BRIEF.md` as `--brief`.
+Starting the same room again with the same brief is allowed: its `BRIEF.md` already matches. You may also pass the room's own `BRIEF.md` as `--brief`. Started without `--clean-room`, that name is an ordinary worker again.
 
 ## What each room writes
 
@@ -77,21 +77,21 @@ In its own folder:
 - a rough prototype (a page, a sketch, a small app) or a spec, whichever the brief asked for;
 - `QUESTIONS.md`, if it got stuck.
 
-A Claude room that tries to stop without a done report is sent back once to write it, or to put its question in `QUESTIONS.md`. You hear `REPORT <room>/REPORT.md` when it is done, and `TURN <agent> ended without a report` when it stopped with a question: read its `QUESTIONS.md`.
+A Claude room that tries to stop without a done report is sent back once to write it, or to put its question in `QUESTIONS.md`. You hear `REPORT <room>/REPORT.md` when a Claude room is done, and `TURN <agent> ...` when it stopped with a question or a Codex room ended a turn: read its `QUESTIONS.md` or `REPORT.md`.
 
 ## While they work
 
 - **Wait. Do not steer.** A hint from you carries the project's context into the room. Answer only a question the room asked, and answer with facts, not with how the project does it today.
-- `stampede tell <job> rethink-a "..."` reaches a room agent as it reaches any agent.
+- `stampede tell <job> rethink-a "..."` reaches a room as it reaches any agent.
 - Never copy project files into a room, and never point a room at the repo.
 
 ## Line them up
 
 When every room has reported:
 
-1. Read each `REPORT.md` and look at each prototype or spec.
+1. Read each `REPORT.md` and open each prototype or spec.
 2. Write one page for the owner, `<job>/rethink-options.md`: for each room, by letter only, the direction in three to five lines, what it would change for the people it is for, what it would cost, and a link to its folder.
-3. Add one line on what the rooms agree on: that is usually the strongest signal.
+3. Add one line on what the rooms agree on: usually the strongest signal.
 4. Post it to the owner: `stampede post <job> "Three directions for <topic>: pick one" --file <job>/rethink-options.md`.
 
 Do not say which model made which until the owner has picked.
@@ -110,7 +110,7 @@ The rooms never saw the project. The project's lead does:
 2. The project's lead maps it onto the real code, the real constraints and the team's decisions, and says what fits, what does not, and what it would cost.
 3. From there it is ordinary work, in the project, with the usual gates.
 
-Leave the room folders as they are until the job is finished: they are the record of where the direction came from.
+Leave the room folders as they are until the job is finished: they record where the direction came from.
 
 ## The limits
 
@@ -122,7 +122,7 @@ A room is a clean start, not a sandbox.
 
 **Check a room afterwards** from its own session log:
 
-- Claude: `~/.claude/projects/<the room's path, with every / as ->/<session>.jsonl`.
+- Claude: `~/.claude/projects/<the room's path, with all but letters and digits as ->/<session>.jsonl`.
 - Codex: the newest `~/.codex/sessions/<yyyy>/<mm>/<dd>/rollout-*.jsonl` whose first line names the room as its `cwd`.
 
 Search it for the repo's path and the job folder's: `grep -c '<repo path>' <log>` should print 0. A room that read the project is not a clean result: say so next to its direction.

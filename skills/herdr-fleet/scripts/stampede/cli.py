@@ -29,6 +29,8 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
                 raise ValueError('agent names are <role>-<scope>, lowercase, and lead names the job\'s lead')
             check_brief(job, brief)
             cwd, brief, reports = enter(job, agent, kind, room, brief, reports)
+        else:
+            room_.leave(job, agent)
         return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program)
     if (tab and backend != 'rex') or parent or outlive or program:
         raise ValueError('--tab, --parent, --outlive-parent and a program after -- are for a native job (new --core)'
@@ -72,6 +74,8 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     if room is not None:
         tui_.pane_room(pane, room)
         _, brief, reports = enter(job, agent, kind, room, brief, reports)
+    else:
+        room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None  # only once every check passed
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=yolo_in)
@@ -155,6 +159,8 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     if room is not None:
         folder, brief, reports = enter(job, agent, kind, room, brief, reports)
         folder = Path(folder)
+    else:
+        room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)

@@ -71,13 +71,26 @@ def prepare(job, agent, folder, brief, kind=None):
         (folder / BRIEF).write_text(text)
     if kind == 'claude':
         decline(folder)
+    record(job, agent, folder)
+    return folder, folder / BRIEF
+
+
+def record(job, agent, folder):
+    """Set the agent's room in <job>/rooms.json, or drop it when folder is None, under the job's rooms lock."""
     path = Path(job) / 'rooms.json'
     with (Path(job) / '.rooms.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         rooms = json.loads(path.read_text()) if path.is_file() else {}
-        rooms[agent] = str(folder)
+        rooms.pop(agent, None)
+        if folder:
+            rooms[agent] = str(folder)
         path.write_text(json.dumps(rooms, indent=2, sort_keys=True) + '\n')
-    return folder, folder / BRIEF
+
+
+def leave(job, agent):
+    """A name started again without --clean-room is an ordinary worker: forget its room, so it gets the job folder."""
+    if of(job, agent):
+        record(job, agent, None)
 
 
 def decline(folder):

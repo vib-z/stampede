@@ -50,7 +50,7 @@ Your brief from `stampede new` names the exact `stampede` to run. Each worker ge
 - Never a lane or a review as a hidden subagent: a subagent only for a quick lookup you read.
 - Never sleep, poll or Monitor for a worker.
 - Never substitute a model the owner named; other lanes take their [fallback](references/agents-and-models.md#fallback).
-- Never answer a permission prompt or work around a denial: give the owner the `!` lines.
+- Never answer a permission prompt for an action, or work around a denial: give the owner the `!` lines.
 - Never run bare `herdr`; never start, stop or restart a Herdr Core.
 - Never read, copy or print credentials or `.env` files.
 - Always one reviewer on another model than the builder.
@@ -70,7 +70,7 @@ Your brief from `stampede new` names the exact `stampede` to run. Each worker ge
 - [front-door.md](references/front-door.md): a `--front-door` job.
 - [gates.md](references/gates.md): before a merge, push, deploy, publish, send, spend or close.
 - [brief.md](references/brief.md): writing a brief.
-- [clean-room.md](references/clean-room.md): rethinking from scratch.
+- [clean-room.md](references/clean-room.md): a rethink.
 - [agents-and-models.md](references/agents-and-models.md): a worker's model, or a usage limit.
 - [clis.md](references/clis.md): a CLI's flags, resume or quirks.
 - [collaboration.md](references/collaboration.md): the job's files, agent messages, `_common.md`.

@@ -481,6 +481,14 @@ class Start(JobCase):
         self.assertEqual(json.loads((self.jobdir / 'rooms.json').read_text()),
                          {'design-a': str(room.resolve()), 'design-b': str(room.resolve())})
         self.assertEqual(job_.agent_rows(self.jobdir)['design-a']['brief'], str(room.resolve() / 'BRIEF.md'))
+        state = self.rex_state()
+        del state['blocks'][self.agent_block(self.jobdir, 'design-a')]
+        self.rex_shape(**state)
+        code, out, err = self.start('design-a')
+        self.assertEqual(code, 0, out + err + ': the name again, without the flag')
+        program = self.rex_calls('split')[-1]
+        self.assertIn('--add-dir', program[program.index('--') + 1:], 'an ordinary worker again: it gets the job folder')
+        self.assertEqual(json.loads((self.jobdir / 'rooms.json').read_text()), {'design-b': str(room.resolve())})
 
     def test_a_clean_room_is_refused_before_anything_is_made_or_opened(self):
         room, before = self.root / 'rethink/x', len(self.rex_calls('split'))
