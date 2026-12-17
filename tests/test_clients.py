@@ -41,8 +41,8 @@ WORKERS = {'tui': ('claude', 'codex', 'cursor'), 'core': ('claude', 'codex', 'cu
            'rex': ('claude', 'codex')}
 HANDED = ('cursor', 'hermes', 'kimi')
 # the leads new takes on each backend (--lead; none given is claude), and why a backend refuses one, before making anything
-LEADS = {'tui': ('claude', 'codex'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude',)}
-LEAD_REFUSED = {'rex': 'a Rex job runs a Claude lead'}
+LEADS = {'tui': ('claude', 'codex'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude', 'codex')}
+LEAD_REFUSED = {'rex': 'Rex takes a Claude or a Codex lead'}  # any other kind (test_rex: CodexLead)
 KINDS = tuple(dict.fromkeys(kind for kinds in WORKERS.values() for kind in kinds))  # O3 starts each on every backend
 REFUSED = {'tui': {kind: kind + ' runs only as a handed agent of a Herdr Core job' for kind in ('hermes', 'kimi')},
            'native': {kind: f'a native job starts claude or codex helpers; run {kind} as a program' for kind in HANDED},
@@ -244,8 +244,19 @@ class Outcomes(unittest.TestCase):
                 self.assertIn(f'If this job is coding work (a feature, a fix, a refactor or a code review), load it first with {command} ',
                               (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
-                if job.on_rex:
+                if job.on_rex and job.lead_kind == 'claude':
                     self.assertIn(f'--model {LEAD_MODEL} --effort low', ' '.join(job.rex_block(Job.LEAD)['argv']))
+                    continue
+                if job.on_rex:  # a Codex lead: its block's command, pointer last; its inbox is typed into its pane
+                    argv = job.rex_block(Job.LEAD)['argv']
+                    self.assertTrue(argv[-1].startswith(pointer), 'the brief pointer is the first prompt')
+                    lead = ' '.join(argv)
+                    self.assertIn('-m gpt-6.2-sol -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
+                    self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
+                    self.assertIn('codex-notify', lead)
+                    brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                    self.assertIn('fleet-job types each new line of', brief)
+                    self.assertNotIn('typed in your pane', brief)
                     continue
                 if job.lead_kind == 'claude' and job.on_core:
                     (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
