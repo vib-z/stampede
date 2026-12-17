@@ -10,6 +10,7 @@ A job runs here only when you ask for it. The default is the Herdr TUI.
 - [One Rex job, start to finish](#one-rex-job-start-to-finish)
 - [Telling an agent](#telling-an-agent)
 - [Questions and gates](#questions-and-gates)
+- [A Codex lead](#a-codex-lead)
 - [Status heard from Rex](#status-heard-from-rex)
 - [A bot's job on Rex](#a-bots-job-on-rex)
 - [What Rex trusts](#what-rex-trusts)
@@ -37,9 +38,9 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 | the job | one session, labelled `stampede-<job name>` | `stampede new --rex` |
 | the lead | the first pane, in the tab `lead`, labelled `lead-<name>` | `new` |
 | a workstream | a tab, labelled with its name (`start --tab` for a separate workstream or after four agents) | the first `start` in it |
-| a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split beside the tab's last agent; a name whose pane is still there is refused |
+| a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split of the tab's largest agent pane, to its right when it is wide, else below it, so four make a two by two grid ([`helpers.layout`](CONFIGURE.md): `columns` or `rows` split the tab's last agent; when Rex does not show the layout, right of the tab's newest agent); a name whose pane is still there is refused |
 
-- **The lead** is Claude Code. The pane's command is the agent CLI itself, with the brief pointer as its first prompt: nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
+- **The lead** is Claude Code, or Codex with `--lead codex` ([A Codex lead](#a-codex-lead)). The pane's command is the agent CLI itself, with the brief pointer as its first prompt: nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
 - **The repo** is `--cwd`, else the git root of the folder `new` runs in, under `trust_root`. A worker starts in the repo, or in `--cwd <dir>`, its own worktree.
 - **Focus.** Every pane opens with focus left where it is. `rex new` does not show the new session; open it in the Rex app by its label.
 - **What lives where.** Rex holds the panes and their status. The job folder holds the ask, the plan, the briefs, the reports and your gates, as on every backend, plus `backend` (`rex`), `rex.json` (the session, the tabs and each agent's pane) and `workspace` (the job's key, `rex-<12 hex>`). Every agent runs with that key in `STAMPEDE_JOB_KEY`, the job folder in `STAMPEDE_JOB_DIR`, and your `PATH` and settings as on Herdr Core (Rex would give it the login shell's), so the `pre-push` hook knows it is a job's agent and finds the job ([Safety](SAFETY.md)).
@@ -136,7 +137,7 @@ A second job, started from a plain terminal's environment (no `REX_` variable, `
 
 ## Telling an agent
 
-`stampede tell <job> lead "..."`, and a tell to a Claude worker, add a line to the agent's inbox file, which its hooks read, as on the Herdr TUI. Nothing types into the lead's pane.
+`stampede tell <job> lead "..."`, and a tell to a Claude worker, add a line to the agent's inbox file. A Claude agent's hooks read it, as on the Herdr TUI, and nothing types into a Claude lead's pane; a Codex lead gets the line typed in ([A Codex lead](#a-codex-lead)).
 A tell to a Codex worker types the line into its pane, under every rule of `herdr-send`, a little stricter:
 - never into the pane the owner may be typing in: the focused pane of the session's active tab;
 - never into a working agent, one held at a dialog, or a pane where nothing reports a status;
@@ -149,7 +150,7 @@ It prints `SUBMITTED <name>` or `FAILED <name> (<why>)`, and exits 2 on a `FAILE
 ## Questions and gates
 
 - **A bot's job** works as on Herdr Core: its questions, gates and posts are events on the bot's route, and the bot records your yes over ssh ([A bot's job on Rex](#a-bots-job-on-rex)).
-- **A job started locally** (no `--front-door`) has no phone yet. `stampede ask` and `ask --gate` are refused: the lead asks you with its own question card in its pane, and your yes typed there counts for a gate, as on the TUI. A merge or a push to the default branch takes only a recorded yes, which such a job cannot get: those stay yours to do.
+- **A job started locally** (no `--front-door`) has no phone yet. `stampede ask` and `ask --gate` are refused: a Claude lead asks you with its own question card in its pane, and your yes typed there counts for a gate, as on the TUI. A Codex lead can get no gate approved ([A Codex lead](#a-codex-lead)). A merge or a push to the default branch takes only a recorded yes, which such a job cannot get: those stay yours to do.
 - **A `--front-door` job** works as on the TUI: questions and gates go to the outbox, the front door relays them with `stampede wait`, and records your yes with the item's `approve-gate` line.
 - **`approve-gate`, and `approve` in a bot's job or a `--front-door` job, never run inside Rex**, as inside Herdr: an agent's own say-so never counts. Such an `approve` also takes only a plan exactly as the lead posted it: it refuses a plan changed since the post, or a post's copy that differs from it now. The post's copies in `outbox/<n>/` are read-only (an older stampede's stay writable), so an edit in place fails. `approve` cannot see what the bot or the front door read: a copy replaced after the post and put back before the yes goes unseen, as [What Rex trusts](#what-rex-trusts) says. (On a job started locally, `approve`, the plan's yes, is the owner's to run, on every backend.) stampede knows it is inside Rex by `REX_BLOCK`, or by a Rex process (`rex` or `Rex`) above it, and refuses when it cannot tell. Run the line in a plain terminal, or over ssh.
 
@@ -165,7 +166,7 @@ It hands each event to `fleet-job _rex-event`, which finds the agent by its pane
 With them it does three things:
 
 - **One line for each turn and each end.** A worker's turn end and a pane that is gone are lines in the lead's `inbox.log`, written by the agent's own hook. The hook and the watcher share one record per pane, `<job>/rex-events.json`: whoever comes first writes the line, and the other writes none. When no hook wrote it within 10 seconds, the watcher writes `TURN <agent> (heard from Rex: done)` or `GONE <agent> (heard from Rex: pane closed)`. A hook that comes later writes no second line, though a report it names is still announced. A changed report's `REPORT` line stands for the turn that wrote it; a later turn whose report is unchanged gets `TURN <agent> (its report is unchanged)`. A turn is the pane's turn as Rex numbers it: each `working` or `blocked` after a turn end begins one, so a dialog then `idle` is a turn, and a turn end with no start before it is a turn of its own. While the job is watched (`doctor --rex` says so), a second claim of the same turn, by a hook or the watcher, writes nothing, so a hook that fires twice for one turn writes one line. While it is not, nothing numbers its turns, so each turn end a hook reports is a line, and a hook that fires twice writes two. A hook claims for the pane it runs in (`REX_BLOCK`), and an old pane of a reused name tells nothing. The record of a line is kept only once the line is in `inbox.log`, so a failed write stops no later one. A line the watcher could not write (`NOT WRITTEN ...` in its log) stays due, with its pane's later lines behind it, and is written at the job's next Rex event or attach.
-- **A line the lead's hook missed.** When the lead's turn ends with lines its file hook did not take, a bot's reply in `inbox/<lead>.md` included, each such file gets one line, `UNREAD <lead>: your file hook did not take the <n> line(s) before this one in <file>; they come with it`. That makes its hook fire again, and it takes every line since its last read, once. Nothing is typed into any pane.
+- **A line the lead's hook missed.** When the lead's turn ends with lines its file hook did not take, a bot's reply in `inbox/<lead>.md` included, each such file gets one line, `UNREAD <lead>: your file hook did not take the <n> line(s) before this one in <file>; they come with it`. That makes its hook fire again, and it takes every line since its last read, once. Nothing is typed into its pane. A Codex lead has no file hook: its turn end starts the deliverer, which types the lines ([A Codex lead](#a-codex-lead)).
 - **A bot's alert**, in a bot's job only. A notice of `done`, `blocked` or `idle` right after a turn, and `dead` (a pane that ended while working or blocked, unless its CLI exited 0) go to `herdr-event-post` as source `rex`, with the agent, its tab, `previous_state` and the pane's last 40 lines (`output_tail`; a closed pane has none). Each names its episode (`event_id`), so a second dialog in the same pane is a new event and a repeat is not. Each alert stays in the pane's record in `<job>/rex-events.json` until `herdr-event-post` takes it: one it failed to queue is logged as failed and sent at the job's next Rex event, or the next time the watch starts, even once its pane is gone. It is queued marked `owned`, so if its route loses its URL before it is sent, `herdr-event-flush` holds it in `dead/` and logs it. While the job is open, `done` and `idle` stay on the machine.
 
 A job started locally or with `--front-door` sends none of these, and nothing else of its Rex panes either: `herdr-event-post` keeps every event of a Rex job whose folder names no bot on this computer, from the watcher, `finish` or the owner's Claude and Codex hooks in its panes (`StopFailure` and permission prompts included), while it is open and after `finish`.
@@ -197,6 +198,24 @@ On 5 Dec 2026, a bot's job ([below](#a-bots-job-on-rex), with a local stand-in f
 
 The watcher's own log, `~/Library/Logs/herdr-event-rex.log`, has a line per watch started and stopped, and one per thing it did, such as `RELAY dead slow-w: queued ...` with what `herdr-event-post` did. After `stopped watching`, it has the `Error: interrupted` of the `rex do` it stopped. Once `finish` clears the job, the lead's last turn end is an ordinary one and reaches the bot, as on Herdr Core.
 
+## A Codex lead
+
+`stampede new --rex --lead codex` starts Codex as the lead, in the tab `lead`, with its notify hook, the network on, and its brief pointer as its first prompt. Its model and effort are the settings `lead.codex.model` and `lead.codex.effort`. `--fork` takes a Claude lead only.
+Rex takes a Claude or a Codex lead, nothing else: before stampede types into the pane you look at, it must read that prompt as empty, and it can read only those two. Any other lead is refused before anything is made, with `Rex takes a Claude or a Codex lead, ...: a <kind> lead runs on the Herdr TUI (drop --rex)`.
+
+- **Its inbox is typed into its pane.** Codex has no file hook. Each line for it (your `tell`, a worker's report, a `TURN` or `GONE` line) goes to its inbox, and the deliverer types the unread lines into its pane as one prompt, marked `[fleet-job inbox for <lead>, not typed by the owner]`. It runs after each line, and when the lead's turn ends.
+- **One exception to the focus rule: the job's own lead.** The lead is the focused pane of its session, the pane you look at. The deliverer types there all the same; workers keep the rule. Every other rule of [Telling an agent](#telling-an-agent) holds: only while the lead is idle or done, never over a draft, which is never cleared, and the lines count as read only once its status moves. While it works, waits at a dialog or holds a draft, the deliverer looks again every 5 seconds; after 4 hours it gives up and tells whoever started the job. So finish what you type in the lead's pane: a draft there holds its inbox back until you send or clear it.
+- **Only the recorded yes counts.** stampede types into its pane, so a yes typed there never opens a gate. In a bot's job or a `--front-door` job, a gate goes through `ask --gate` and opens only once `gate-ok` prints `APPROVED`.
+- **A job started locally has no phone**, so `ask` is refused and no gate can be approved: the lead stops at a gate and says so in its report. An undecided question is its last message, and you answer it in its pane.
+- **A restarted lead.** Once its old pane is closed, `stampede start <job> <lead> --kind claude|codex --brief <job>/briefs/<lead>.md` starts it on either CLI, and rewrites its brief for that CLI.
+
+```text
+$ stampede tell $J lead "Take the second option"
+DELIVERED lead-demo (inbox file; typed into its pane once it is idle)
+```
+
+That line is from a live run on 17 Dec 2026 (Rex 1.0.2, Codex 0.177.3): the lead got its lines typed while idle, and a line that came while it worked was typed after its turn. A draft in its prompt, a bot's job and a gate were tested against the fake Rex only.
+
 ## A bot's job on Rex
 
 A bot over ssh starts a Rex job as it starts a Core one, with its slug in `HERDR_EVENTS_OWNER`:
@@ -220,7 +239,7 @@ The trust boundary is your Unix account, as on Herdr. A job's records, its key a
 
 | you ask for | you get |
 |---|---|
-| `--lead codex` | refused: a Rex job runs a Claude lead |
+| `--lead` with a lead other than Claude or Codex | refused: that lead runs on the Herdr TUI |
 | `start --kind cursor`, `hermes` or `kimi` | refused: start claude or codex |
 | `start --pane`, `--parent`, `--outlive-parent`, or a program after `--` | refused: `--tab` and `--cwd` place an agent |
 | `ask`, `ask --gate` on a job started locally | refused: ask in your own pane, or start the job with `--front-door` |
@@ -228,5 +247,5 @@ The trust boundary is your Unix account, as on Herdr. A job's records, its key a
 | finish closing the session | `finish` leaves it open for reading, and prints `rex kill <session>` to close it |
 | no Rex server | `Rex is not running: open the Rex app (stampede never starts its server)` |
 
-Planned, in [STATUS.md](STATUS.md): a Codex lead, reopen, the phone, Cursor, Hermes and Kimi workers, and jobs on another computer's Rex.
+Planned, in [STATUS.md](STATUS.md): reopen, the phone, Cursor, Hermes and Kimi workers, and jobs on another computer's Rex.
 The design, with the four questions answered before the build: [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md). The lead's playbook: [references/rex.md](../skills/herdr-fleet/references/rex.md).

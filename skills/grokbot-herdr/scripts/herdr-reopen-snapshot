@@ -254,14 +254,15 @@ def reopen_sh(ws, owner, tabs, when, job):
         '  jq -e \'.result.root_pane.pane_id\' <<<"$R" >/dev/null || { echo "HERDR_ERROR opening tab $1: $R" >&2; exit 4; }',
         '}',
         'start() {   # start <name> <kind> <pane> <session id> <brief> [agent args...]',
-        '  local n=$1 k=$2 p=$3 s=$4 b=$5 r=(); shift 5',
+        '  local n=$1 k=$2 p=$3 s=$4 b=$5 r=() again=$PROMPT; shift 5',
+        f'  case "$k" in {"|".join(RESUME)}) ;; *) again=1;; esac   # no resume command known: it starts fresh, so its brief again',
         '  if [ "$FRESH" = 0 ] && [ -n "$s" ]; then',
         '    case "$k" in claude|hermes) r=(--resume "$s");; codex) r=(resume "$s");; kimi) r=(-S "$s");; esac',
         '  fi',
         '  "$H" agent start "$n" --kind "$k" --pane "$p" --timeout 90000 -- ${r[@]+"${r[@]}"} "$@" >/dev/null \\',
         '    || echo "WARN $n: agent start did not confirm; read its pane" >&2',
         '  "$H" agent read "$n" --source visible --lines 30 || true   # clear any startup dialog first (herdr-fleet failure-modes)',
-        '  if [ "$PROMPT" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a stampede fleet. Read $b and do everything it says."; fi',
+        '  if [ "$again" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a stampede fleet. Read $b and do everything it says."; fi',
         '}',
     ]
     k = 0

@@ -89,6 +89,8 @@ def pstack():
     kind = loaded.get('lead.kind')
     if not loaded.get('dev.pstack'):
         return [check('pstack', 'ok', 'pstack is switched off for coding jobs (dev.pstack = false)')]
+    if kind not in pstack_.NAMES:
+        return [check('pstack', 'ok', f'pstack is for a Claude or Codex lead; a {kind} lead (lead.kind) runs coding jobs without it')]
     found = pstack_.find(kind, here)
     if found:
         return [check('pstack', 'ok', f'pstack for coding jobs: {found.how}, for a {pstack_.NAMES[kind]} lead')]

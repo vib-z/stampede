@@ -5,11 +5,14 @@ agent's block."""
 import contextlib, fcntl, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
-from . import base as base_, hcapi as hcapi_, job as job_, tui as tui_
+from . import base as base_, hcapi as hcapi_, job as job_, settings as settings_, tui as tui_
 
 READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
 SEND_WAIT = 15  # seconds a typed line has to move the agent's status
+# A typed lead (Codex) is its session's focused pane, so the deliverer types its inbox there past the focus rule, under
+# every other rule of send. False: nothing is typed into it while its pane is focused, which on Rex is always.
+TYPE_INTO_FOCUSED_LEAD = True
 STATUS = 'com.superlogical.terminal.program_status'
 PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
 FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
@@ -171,19 +174,57 @@ def open_session(job, label, cwd, lead, argv):
     return session, block
 
 
+LINES = {'columns': 'right', 'rows': 'below'}  # helpers.layout other than grid: each pane splits the tab's last agent this way
+
+
+def rects(seen, window):
+    """{block: [x, y, width, height]} of the window's panes in a `session inspect` answer, in fractions of the window
+    (tests/fixtures/rex-session-inspect.json); {} when it holds none."""
+    found, nodes = {}, [layer.get('layout') or {} for w in seen.get('windows') or [] if w.get('window_id') == window
+                        for layer in w.get('layers') or []]
+    while nodes:
+        node = nodes.pop()
+        if node.get('block_id') and len(node.get('rect') or ()) == 4:
+            found[node['block_id']] = node['rect']
+        split = node.get('split') or {}
+        nodes += [split[side] for side in ('before', 'after') if isinstance(split.get(side), dict)]
+    return found
+
+
+def anchors(job, data, tab, beside):
+    """(anchor, direction) for a new pane in the tab, in the order to try. helpers.layout grid: the tab's largest agent
+    pane as Rex lays it out now (on a tie the newest), right when it is wide (2 * width > height: a window is about twice
+    as wide as tall in cells), else below; so 2 goes right of 1, 3 below 2, 4 below 1. columns (rows): right of (below)
+    the tab's last agent. Then, and when the layout cannot be read, right of each agent from the newest back, as before."""
+    line = LINES.get(settings_.current(job).get('helpers.layout'))
+    later = [(block, line or 'right') for block in reversed(beside)]
+    if line or not beside:
+        return later
+    try:
+        laid = rects(rex('session', 'inspect', data['session'], '--json', as_json=True), data['tabs'].get(tab))
+    except RexError:
+        return later
+    ours = [(round(laid[b][2] * laid[b][3], 6), n, b) for n, b in enumerate(beside) if b in laid]
+    if not ours:
+        return later
+    block = max(ours)[2]
+    width, height = laid[block][2:]
+    return [(block, 'right' if 2 * width > height else 'below')] + [a for a in later if a[0] != block]
+
+
 def open_pane(job, agent, tab, cwd, argv):
     """A pane for an agent, running its CLI (argv), focus left where it is: the first agent of a tab opens it (rex run),
-    the next splits beside the tab's last agent. Returns (session, block)."""
+    the next splits a pane of the tab's agents as anchors() places it. Returns (session, block)."""
     with recording(job) as data:
         session = data['session']
         free(job, agent, data)
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))
         made = None
-        for anchor in reversed(beside):
-            # A closed pane (exit 3) lets us try the previous agent. A timeout may have made the split.
+        for anchor, how in anchors(job, data, tab, beside):
+            # A closed pane (exit 3) lets us try the next. A timeout may have made the split.
             try:
-                made = rex('split', '-s', session, '-b', anchor, '--split', 'right', *place, as_json=True)
+                made = rex('split', '-s', session, '-b', anchor, '--split', how, *place, as_json=True)
                 break
             except RexError as error:
                 if error.code != 3:
@@ -231,17 +272,18 @@ def mcp_prompt(session, block):
 
 
 # telling an agent: herdr-send's rules on Rex
-def send(job, name, text, kind):
+def send(job, name, text, kind, lead=False):
     """Type one line into an agent's pane and press Enter, under every rule of herdr-send: never into the pane the
     owner is focused on, a working agent, one held at a dialog or a pane with no agent; never over a draft (refused,
-    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line)."""
+    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line).
+    lead: the deliverer typing a typed lead's inbox, which alone may type into a focused pane (TYPE_INTO_FOCUSED_LEAD)."""
     session, block = where(job, name)
     with (Path(job) / f'.rex-send.{name}.lock').open('a') as lock:  # one tell at a time per agent: checks, line, Enter
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return send_locked(name, session, block, text, kind)
+        return send_locked(name, session, block, text, kind, lead and TYPE_INTO_FOCUSED_LEAD)
 
 
-def send_locked(name, session, block, text, kind):
+def send_locked(name, session, block, text, kind, past_focus=False):
     def failed(why):
         return False, f'FAILED {name} ({why})'
     try:
@@ -251,7 +293,7 @@ def send_locked(name, session, block, text, kind):
     state = before.get('state', '')
     if not state:
         return failed('not a live agent: nothing in its pane reports a status')
-    if focused(session, block):
+    if not past_focus and focused(session, block):
         return failed('the owner is focused on its pane')
     if state == 'working':
         return failed('working: tell it after its turn')
@@ -267,7 +309,7 @@ def send_locked(name, session, block, text, kind):
     rex('send', '-s', session, '-b', block, '--', line)
     rex('send-key', '-s', session, '-b', block, 'enter')
     moved, now = settle(session, block, before, exiting, SEND_WAIT)
-    if not moved and not exiting and now.get('state') in READY and not focused(session, block) and dropped(session, block, line):
+    if not moved and not exiting and now.get('state') in READY and (past_focus or not focused(session, block)) and dropped(session, block, line):
         rex('send-key', '-s', session, '-b', block, 'enter')  # the CLI dropped the Enter: once more
         moved, now = settle(session, block, before, exiting, 10)
     if moved == 'exited':
@@ -543,7 +585,8 @@ def heard(event):
     counts; prints what it did.
     - A worker's turn end (done, or idle right after working or blocked) or end (its CLI exited, or its pane closed):
       its TURN or GONE line, when its own hook wrote none within HOOK_WAIT seconds (claim).
-    - The lead's turn end with inbox lines its file hook did not take: a deliverer, which makes that hook fire again.
+    - The lead's turn end with inbox lines it was not given: a deliverer, which makes a Claude lead's file hook fire
+      again and types them into a Codex lead's pane.
     - In a bot's job, as Herdr's plugin and watchdog post them on the TUI: the notice of a done, a blocked or an idle
       right after a turn, and dead (it ended while busy, unless it exited 0 by itself), to that bot only: kept in the
       pane's record by episode until the relay takes it, and sent then, and at each later event of the job or attach

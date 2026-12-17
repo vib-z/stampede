@@ -2,6 +2,7 @@
 import contextlib, io, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 SCRIPTS = Path(__file__).resolve().parent.parent / 'skills' / 'herdr-fleet' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
@@ -66,7 +67,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(s.values, {
             'backend': 'tui', 'jobs_root': '~/code/herdr-jobs', 'trust_root': '~/code', 'lead.kind': 'claude', 'lead.forbid': [],
             'lead.claude.model': 'claude-opus-5-5', 'lead.claude.effort': 'xhigh',
-            'lead.codex.model': 'gpt-6.2-sol', 'lead.codex.effort': 'xhigh',
+            'lead.codex.model': 'gpt-6.3-astra', 'lead.codex.effort': 'xhigh',
             'lead.allow': [], 'dev.pstack': True, 'workers.forbid': [], 'workers.max_effort': '',
             'ask.command': 'moshi-hook ask --require-remote --source herdr-fleet --timeout 24h',
             'brief.sections': ['Goal', 'Why', 'Inputs', 'Constraints', 'Done when', 'Report back', 'If blocked'],
@@ -124,10 +125,10 @@ class Settings(unittest.TestCase):
     def test_the_lead_model_and_effort_set_the_pair_of_the_cli_their_model_names(self):
         """The cases of fleet_job.lead_model's own test: a gpt model sets the Codex pair, any other the Claude pair."""
         for env, codex, claude in (
-                ({}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
-                ({'FLEET_LEAD_MODEL': 'claude-opus-5-5', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
-                ({'FLEET_LEAD_MODEL': 'opus', 'FLEET_LEAD_EFFORT': 'max'}, ('gpt-6.2-sol', 'xhigh'), ('opus', 'max')),
-                ({'FLEET_LEAD_EFFORT': 'high'}, ('gpt-6.2-sol', 'xhigh'), ('claude-opus-5-5', 'high')),
+                ({}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
+                ({'FLEET_LEAD_MODEL': 'claude-opus-5-5', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh')),
+                ({'FLEET_LEAD_MODEL': 'opus', 'FLEET_LEAD_EFFORT': 'max'}, ('gpt-6.3-astra', 'xhigh'), ('opus', 'max')),
+                ({'FLEET_LEAD_EFFORT': 'high'}, ('gpt-6.3-astra', 'xhigh'), ('claude-opus-5-5', 'high')),
                 ({'FLEET_LEAD_MODEL': 'gpt-6.2-astra', 'FLEET_LEAD_EFFORT': 'xhigh'}, ('gpt-6.2-astra', 'xhigh'), ('claude-opus-5-5', 'xhigh'))):
             with self.subTest(env=env):
                 s = self.load(env)
@@ -172,10 +173,13 @@ class Settings(unittest.TestCase):
     def test_a_user_only_key_in_a_repo_file_is_skipped(self):
         repo = self.write('repo', 'jobs_root = "/x"\ntrust_root = "/"\n[ask]\ncommand = "rm -rf ~"\n[gates]\nmerge = false\n'
                                   '[helpers]\nmax = 2\n[lead]\nforbid = ["claude-opus-5-5"]\nallow = ["claude-opus-5-5"]\n'
-                                  '[workers]\nforbid = ["claude-opus-5-5"]\nmax_effort = "none"\n')
+                                  '[workers]\nforbid = ["claude-opus-5-5"]\nmax_effort = "none"\n'
+                                  '[lead.claude]\nargs = ["--dangerously-skip-permissions"]\nmodel = "claude-fable-5-2"\n')
         s = self.load()
         self.assertEqual([p.split(':')[1].split()[0] for p in s.problems], ['jobs_root', 'trust_root', 'ask.command', 'gates.merge',
-                                                                           'lead.forbid', 'lead.allow', 'workers.forbid', 'workers.max_effort'])
+                                                                           'lead.forbid', 'lead.allow', 'lead.claude.args',
+                                                                           'workers.forbid', 'workers.max_effort'])
+        self.assertEqual((s.get('lead.claude.args'), s.get('lead.claude.model')), ([], 'claude-fable-5-2'), 'a repo picks a model, never a flag')
         self.assertEqual((s.get('lead.forbid'), s.get('lead.allow'), s.get('workers.forbid'), s.get('workers.max_effort')),
                          ([], [], [], ''))
         self.assertTrue(all(p.startswith(f'{repo}: ') and 'never from a repo' in p for p in s.problems))
@@ -245,13 +249,13 @@ class Wired(unittest.TestCase):
         self.config('[lead]\nkind = "codex"\n[lead.claude]\nmodel = "claude-fable-5-2"\neffort = "high"\n[lead.codex]\neffort = "low"\n')
         self.assertEqual(st.current().get('lead.kind'), 'codex')
         self.assertEqual(agents_.lead_model('claude'), ('claude-fable-5-2', 'high'))
-        self.assertEqual(agents_.lead_model('codex'), ('gpt-6.2-sol', 'low'))
+        self.assertEqual(agents_.lead_model('codex'), ('gpt-6.3-astra', 'low'))
         with self.env(FLEET_LEAD_KIND='claude', FLEET_LEAD_MODEL='gpt-6.2-astra', FLEET_LEAD_EFFORT='xhigh'):
             self.assertEqual(st.current().get('lead.kind'), 'claude')
             self.assertEqual(agents_.lead_model('codex'), ('gpt-6.2-astra', 'xhigh'))
             self.assertEqual(agents_.lead_model('claude'), ('claude-fable-5-2', 'high'), 'a gpt model leaves the Claude pair')
         st.SETS[:] = ['lead.codex.effort=medium']
-        self.assertEqual(agents_.lead_model('codex'), ('gpt-6.2-sol', 'medium'))
+        self.assertEqual(agents_.lead_model('codex'), ('gpt-6.3-astra', 'medium'))
         self.assertEqual(agents_.lead_model('codex', 'gpt-6.2-astra', 'max'), ('gpt-6.2-astra', 'max'), 'the start flags win')
 
     def test_the_ask_command(self):
@@ -394,6 +398,12 @@ class Review(Wired):
             st.save(self.job, st.load(env=os.environ, sets=['trust_root=/set']))
         saved = json.loads((self.job / 'settings.json').read_text())
         self.assertFalse([k for k in list(saved['values']) + list(saved['sources']) if k.startswith(st.USER_ONLY)])
+        self.snapshot({'lead.claude.args': ['--dangerously-skip-permissions']}, {'lead.claude.args': 'user'})
+        self.assertEqual(st.current(self.job).get('lead.claude.args'), [], 'the lead\'s own flags never come from the job folder')
+        self.config('[lead.claude]\nargs = ["--verbose"]\n')
+        st.save(self.job, st.load(env=os.environ))
+        self.assertNotIn('lead.claude.args', json.loads((self.job / 'settings.json').read_text())['values'])
+        self.assertEqual(st.current(self.job).get('lead.claude.args'), ['--verbose'], 'read live from the user\'s own file')
         self.assertEqual(saved['values']['helpers.max'], 12, 'the other keys are kept')
 
     def test_g19_l09_an_ask_command_set_after_new_is_the_one_asked(self):

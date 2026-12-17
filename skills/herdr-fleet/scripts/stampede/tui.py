@@ -22,8 +22,28 @@ def herdr_send(job, name, text):
     return sent.returncode == 0, said.strip()
 
 
+def kinds():
+    """The agents the Herdr TUI starts, read from `herdr agent start --help` ([possible values: ...]); None when that
+    cannot be read, so Herdr's own refusal shows instead."""
+    try:
+        done = subprocess.run([os.environ.get('HERDR', 'herdr'), 'agent', 'start', '--help'], capture_output=True, text=True,
+                              timeout=DELIVER_CALL, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r'--kind\b.*?\[possible values: ([^\]]*)\]', done.stdout, re.S)
+    return [kind.strip() for kind in found.group(1).split(',') if kind.strip()] if found else None
+
+
+def check_kind(kind):
+    """Refuse a lead Herdr does not start, before anything is made."""
+    known = kinds()
+    if known is not None and kind not in known:
+        raise ValueError(f'Herdr does not start {kind}, so it cannot lead a job on the Herdr TUI; Herdr starts '
+                         f'{", ".join(known)} (herdr agent start --help)')
+
+
 def type_pointer(job, agent, who, brief, pointer):
-    """A Codex lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
+    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
     herdr-send's SUBMITTED line, or 1 and a BLOCKED line with the tell that hands the brief over."""
     submitted, said = herdr_send(job, agent, pointer)
     if submitted:
@@ -43,14 +63,16 @@ def deliver_soon(job):
 
 DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 1500  # seconds between looks, seconds one deliverer waits, characters per prompt
 DELIVER_CALL, DELIVER_SEND = 15, 120  # seconds a Herdr look and a herdr-send may take before the deliverer stops waiting
+SETTLE = 1.5  # seconds the screen of a lead with no draft check must stay the same before a line is typed
 HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line before the deliverer types it
 
 
 def wakes(job):
-    """True when a deliverer serves this job's lead: a Codex lead (it has no file hook), and a Claude lead on the Herdr
-    TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on 24 Nov 2026)."""
+    """True when a deliverer serves this job's lead: a typed lead (any but Claude: it has no file hook), and a Claude lead
+    on the Herdr TUI or Rex, whose file hook can miss a change (Claude Code's file watcher dropped two in one live job on
+    24 Nov 2026)."""
     kind = job_.lead_kind(job)
-    return kind == 'codex' or (kind == 'claude' and job_.backend(job) in ('tui', 'rex'))
+    return job_.typed(kind) or job_.backend(job) in ('tui', 'rex')
 
 
 def wake_lead(job):
@@ -60,8 +82,10 @@ def wake_lead(job):
 
 
 def deliver(job):
-    """Type a Codex lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done
+    """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done
     and not focused, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may type at all).
+    A typed lead on Rex (Codex): the same loop through rex.send, which types into the lead's pane past the focus rule
+    (rex.TYPE_INTO_FOCUSED_LEAD) and under every other rule of send. A Claude lead on Rex: deliver_rex, which types nothing.
     A Claude lead on the Herdr TUI: its file hook reads the lines and moves the same offsets, so the deliverer first
     gives it HOOK_GRACE seconds and then types only what the hook did not take, once the lead is idle with an empty prompt;
     it exits at once when Herdr shows no Claude agent in the lead's name.
@@ -70,7 +94,7 @@ def deliver(job):
     herdr-send says SUBMITTED. Exit 3 when the lead stayed busy, focused, drafting or gone for DELIVER_FOR seconds; exit 4
     at once when Herdr does not answer (a deliverer started inside a sandbox without network), so it never holds the lock.
     ponytail: polls Herdr every DELIVER_EVERY seconds while it waits; a Herdr event stream would replace the polling."""
-    from . import relay as relay_
+    from . import relay as relay_, rex as rex_
     job = Path(job).absolute()
     lead = job_.roster(job)[1]
     kind = job_.lead_kind(job)
@@ -79,7 +103,8 @@ def deliver(job):
     if job_.backend(job) == 'core':
         hcapi_.target(job)
         return relay_.deliver_core(job, lead)
-    if job_.backend(job) == 'rex':
+    rex = job_.backend(job) == 'rex'
+    if rex and kind == 'claude':
         return deliver_rex(job, lead)
     if kind == 'claude':  # only a live Claude agent in the lead's name: anything else is not this deliverer's to type into
         try:
@@ -103,11 +128,11 @@ def deliver(job):
                     print(f'{datetime.now():%Y-%m-%d %H:%M} GAVE UP after {DELIVER_FOR}s: {lead} stayed busy, focused, drafting or gone')
                     gave_up(job, lead)
                     return 3
-                try:
-                    if ready(lead, kind) and type_unread(job, lead):
+                try:  # on Rex, rex.send checks the status, the prompt and a draft itself
+                    if (rex or ready(lead, kind)) and type_unread(job, lead):
                         continue
-                except ValueError as error:  # the next kick from outside the sandbox delivers the line
-                    print(f'{datetime.now():%Y-%m-%d %H:%M} CANNOT REACH HERDR ({base_.line(error)}): left for the next deliverer')
+                except (ValueError, rex_.RexError) as error:  # the next kick from outside the sandbox delivers the line
+                    print(f'{datetime.now():%Y-%m-%d %H:%M} CANNOT REACH {"REX" if rex else "HERDR"} ({base_.line(error)}): left for the next deliverer')
                     return 4
                 time.sleep(DELIVER_EVERY)
         if not unread(job, lead):
@@ -168,6 +193,7 @@ def screen_of(agent):
 ESCAPE = base_.ESCAPE
 # Codex's footer of hints, whole or cut to fit a narrow pane, with or without its warnings count: the row it hides
 # behind a draft, keeping only the count.
+CODEX_RULE = re.compile('─+')  # the row under the prompt line of Codex 0.177's composer
 CODEX_FOOTER = re.compile(r' *(← for agents( ·( \?( for( [a-z]*)?)?)?)?|\? for shortcuts)( +⚠ .*)?')
 SPARKLE = re.compile('[' + chr(0x2800) + '-' + chr(0x28ff) + ']')  # Codex's startup sparkles, braille dots: not text
 
@@ -202,7 +228,9 @@ def composer_empty(screen):
     be blank (a draft's next line sits there), and the prompt line must hold no scroll arrow. In a screen read with
     its styles (screen_of), the prompt line must also hold Codex's dim placeholder: typed text is never dim, so a
     draft that quotes the footer in a pane too short for the status rows is still a draft. Any other screen is a
-    draft. Live tests: tests/fixtures/codex-0.170."""
+    draft. Live tests: tests/fixtures/codex-0.170. Codex 0.177.3 (read live in tmux and in a Rex pane on 17 Dec 2026,
+    tests/fixtures/codex-0.177) draws a rule above and below its composer, so the row under the prompt line is that rule,
+    not a blank row; a draft's second line still sits between the two, and its footer reads 'tab to queue message'."""
     lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in cells(row)] for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     while rows and not rows[-1]:
@@ -211,7 +239,8 @@ def composer_empty(screen):
     if not prompts or prompts[-1] >= len(rows) - 2 or len([row for row in rows[prompts[-1]:] if row]) > 8:
         return False
     prompt = rows[prompts[-1]]
-    if rows[prompts[-1] + 1] or '↑' in prompt or '↓' in prompt or not CODEX_FOOTER.fullmatch(rows[-1]):
+    under = rows[prompts[-1] + 1]
+    if (under and not CODEX_RULE.fullmatch(under)) or '↑' in prompt or '↓' in prompt or not CODEX_FOOTER.fullmatch(rows[-1]):
         return False
     if '\x1b[' not in screen:  # plain text: a placeholder and a draft look alike
         return True
@@ -235,14 +264,22 @@ def claude_prompt_empty(screen):
 
 def ready(agent, kind='codex'):
     """True when Herdr shows the agent idle or done, nobody focused on its pane and nothing typed in its prompt (herdr-send
-    would clear a draft the owner left there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when
-    it has no such agent."""
+    would clear a draft the owner left there). A draft is seen only in Claude's prompt and Codex's composer: for any other
+    kind stampede cannot read one, so it takes a screen unchanged over SETTLE seconds (an agent can look idle to Herdr
+    while it still works), and a line may be typed after a draft the owner left (herdr-send never clears it with ctrl+c
+    there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when it has no such agent."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
         return False
-    empty = claude_prompt_empty if kind == 'claude' else composer_empty
-    return shown.get('agent_status') in ('idle', 'done') and not shown.get('focused') and empty(screen_of(agent))
+    if shown.get('agent_status') not in ('idle', 'done') or shown.get('focused'):
+        return False
+    empty = {'claude': claude_prompt_empty, 'codex': composer_empty}.get(kind)
+    if empty:
+        return empty(screen_of(agent))
+    before = screen_of(agent)
+    time.sleep(SETTLE)
+    return screen_of(agent) == before
 
 
 def unread(job, agent):
@@ -259,7 +296,7 @@ def type_unread(job, lead, limit=None):
     On Herdr Core a send can end with no answer (None): the lines may have been typed or not, so they are never typed
     again. Their offsets move, with no acknowledgement of a reopen's line among them, and the lead is owed a pointer to
     them (point_owed), which says where to read them."""
-    from . import relay as relay_
+    from . import relay as relay_, rex as rex_
     found = unread(job, lead)
     text = f'[fleet-job inbox for {lead}, not typed by the owner] ' + ' '.join(
         f'{path.name}: ' + ' | '.join(lines) for path, lines, _ in found)
@@ -267,7 +304,8 @@ def type_unread(job, lead, limit=None):
         text = text[:DELIVER_MAX - 120].rstrip() + ' ... (cut: read the rest at the end of ' + ' and '.join(
             str(path) for path, _, _ in found) + ')'
     text = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', text)  # typed into a prompt: no control characters
-    submitted, said = relay_.send_core(job, lead, text, limit) if job_.backend(job) == 'core' else herdr_send(job, lead, text)
+    submitted, said = (relay_.send_core(job, lead, text, limit) if job_.backend(job) == 'core' else
+                       rex_.send(job, lead, text, job_.lead_kind(job), lead=True) if job_.backend(job) == 'rex' else herdr_send(job, lead, text))
     print(f'{datetime.now():%Y-%m-%d %H:%M} {said}')
     if submitted is not False:
         with (Path(job) / 'hooks/.wake.lock').open('a') as lock:

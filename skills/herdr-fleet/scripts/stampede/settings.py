@@ -34,13 +34,23 @@ ENV_ONLY = (  # read by other programs too, so they stay environment variables: 
     ('HC_SESSION', 'default', 'which core'),
     ('HC_SOCKET', '', "that core's socket; empty is Core's default path for the session"),
     ('STAMPEDE_APP_SPACE', '0', '1: every new --core --relay job labels its agents for the Herdr app'),
-    ('STAMPEDE_NO_UPDATE_CHECK', '0', '1 turns the daily check for a newer release off'),
-    ('STAMPEDE_UPDATE_URL', 'https://api.github.com/repos/vib-z/stampede/releases/latest', 'where it reads the latest release'))
+    ('STAMPEDE_NO_UPDATE_CHECK', '0', "1 turns every check for a newer release off: the daily notice, and the note new prints"),
+    ('STAMPEDE_UPDATE_URL', 'https://api.github.com/repos/vib-z/stampede/releases/latest', 'where it reads the latest release and its notes, at most once a day'))
 KEY = re.compile(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*')
 ROLE = re.compile(r'roles\.[a-z0-9_]+\.(kind|model|effort)')  # a role of the user's own is a setting too: strings only
+# A lead of any kind has its model and effort (strings, empty for the CLI's own default) and its own flags (a list).
+AGENT = re.compile(r'[a-z][a-z0-9_-]{0,31}')  # an agent's name, as base.NAME (settings imports nothing of the package)
+LEAD_KEY = re.compile(r'lead\.[a-z][a-z0-9_-]{0,31}\.(model|effort|args)')
+
+
+def user_only(key):
+    """A key taken only from the user's own file, the environment, a flag or --set: never from a repo's file or a job's
+    settings.json. lead.<kind>.args is one: it is the lead's own command line, where a never-ask flag would go."""
+    return key.startswith(USER_ONLY) or bool(LEAD_KEY.fullmatch(key)) and key.endswith('.args')
+LEAD_DEFAULT = {'model': '', 'effort': '', 'args': []}
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')
 CHOICES = {'backend': ('auto', 'tui', 'core', 'rex'), 'helpers.layout': ('grid', 'columns', 'rows'), 'review.step': ('end', 'each', 'none'),
-           'lead.kind': ('claude', 'codex'), 'merge.method': ('squash', 'merge', 'rebase'),
+           'merge.method': ('squash', 'merge', 'rebase'),
            'workers.max_effort': (*EFFORTS, ''),
            'roles.kind': ('claude', 'codex', 'cursor', 'hermes', 'kimi')}  # roles.kind: every roles.<role>.kind
 
@@ -226,10 +236,13 @@ class Settings:
         self.exported = set(exported)  # the environment-only names set in the environment (even to their default)
 
     def get(self, key):
+        """A key's value; lead.<kind>.model, .effort or .args of a kind with no default is empty."""
+        if key not in self.values and LEAD_KEY.fullmatch(key):
+            return copy.copy(LEAD_DEFAULT[key.rpartition('.')[2]])
         return self.values[key]
 
     def source(self, key):
-        return self.sources[key]
+        return self.sources.get(key, 'default') if LEAD_KEY.fullmatch(key) else self.sources[key]
 
 
 def parse_set(pair):
@@ -362,15 +375,19 @@ def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
     values, sources, problems = dict(DEFAULTS), dict.fromkeys(DEFAULTS, 'default'), []
 
     def put(key, value, source, where):
-        if source == 'repo' and key.startswith(USER_ONLY):
+        if source == 'repo' and user_only(key):
             problems.append(f'{where}: {key} is taken only from your own {user}, the environment or a flag, '
                             f'never from a repo; skipped')
         elif ROLE.fullmatch(key) and key not in DEFAULTS and not (isinstance(value, str) and value):
             problems.append(f'{where}: {key} must be a str, not {value!r}; skipped')
-        elif key not in DEFAULTS and not ROLE.fullmatch(key):
+        elif LEAD_KEY.fullmatch(key) and not fits(value, LEAD_DEFAULT[key.rpartition('.')[2]]):
+            problems.append(f'{where}: {key} must be {"a list of str" if key.endswith(".args") else "a str"}, not {value!r}; skipped')
+        elif key == 'lead.kind' and not (isinstance(value, str) and AGENT.fullmatch(value)):
+            problems.append(f'{where}: lead.kind must be an agent\'s name in lowercase, such as claude, codex or hermes, not {value!r}; skipped')
+        elif key not in DEFAULTS and not ROLE.fullmatch(key) and not LEAD_KEY.fullmatch(key):
             close = difflib.get_close_matches(key, DEFAULTS, n=1)
             problems.append(f'{where}: {key} is not a setting' + (f' (did you mean {close[0]}?)' if close else '') + '; skipped')
-        elif key in DEFAULTS and not fits(value, DEFAULTS[key]):
+        elif key in DEFAULTS and not fits(value, DEFAULTS[key]) and not LEAD_KEY.fullmatch(key):
             problems.append(f'{where}: {key} must be {kind(DEFAULTS[key])}, not {value!r}; skipped')
         elif value not in (choices(key) or (value,)):
             allowed = ', '.join(option or '""' for option in choices(key))
@@ -395,7 +412,7 @@ def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
         put(key, int(text) if number else text, 'env:' + name, 'environment ' + name)
     for key, value in (saved or {}).get('values', {}).items():
         source = saved['sources'].get(key, 'default')
-        if isinstance(source, str) and source != 'default' and not key.startswith(USER_ONLY):
+        if isinstance(source, str) and source != 'default' and not user_only(key):
             put(key, value, source, 'the job\'s settings.json')
     for key, value in (flags or {}).items():
         if value is not None:  # a flag the command was not given
@@ -449,7 +466,7 @@ def for_new(repo, flags):
 def save(job, settings):
     """<job>/settings.json: what the job resolved at new, so every later command for it keeps those choices."""
     version = VERSION_FILE.read_text().strip() if VERSION_FILE.is_file() else ''
-    mine = [key for key in settings.values if not key.startswith(USER_ONLY)]  # user-only keys stay the user's, live
+    mine = [key for key in settings.values if not user_only(key)]  # user-only keys stay the user's, live
     (Path(job) / 'settings.json').write_text(json.dumps({'values': {k: settings.values[k] for k in mine},
                                                          'sources': {k: settings.sources[k] for k in mine},
                                                          'version': version}, indent=2) + '\n')

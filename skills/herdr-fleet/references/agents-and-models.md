@@ -6,9 +6,9 @@ How to pick the agent, model and effort for each lane. The flags and quirks of e
 
 - `stampede start <job> <role>-<scope>` takes its kind, model and effort from the setting `roles.<role>` (the role is the name up to its first `-`), else `roles.default`. A flag given wins. A role's model and effort go only with its own kind.
 - `stampede config show` prints the current choice for every role and the layer that set it; `--set roles.build.effort=high` changes one for a command.
-- **Effort, by default:** the lead at `xhigh` on either CLI and every worker at `medium`. Per job `new --lead-effort <e>` or `new --set roles.<role>.effort=<e>`, per worker `start --effort <e>` ([Configure](../../../docs/CONFIGURE.md#effort-the-default-and-how-to-change-it)).
+- **Effort, by default:** a Claude or Codex lead at `xhigh` and every worker at `medium`. Per job `new --lead-effort <e>` or `new --set roles.<role>.effort=<e>`, per worker `start --effort <e>` ([Configure](../../../docs/CONFIGURE.md#effort-the-default-and-how-to-change-it)).
 - The roles: `build` (implementation against the spec), `research` (with the browser), `review` and `qa` (another vendor than build), `design` (direction and design review), `copy` (docs and copy), `test` (tests and quick mechanical edits), `default` (any other).
-- **The lead:** `stampede new --lead claude|codex` (the setting `lead.kind`), `--lead-model` and `--lead-effort` (the settings `lead.<its CLI>.model` and `.effort`).
+- **The lead:** `stampede new --lead <kind>` (the setting `lead.kind`): `claude` or `codex`, recommended, or on the Herdr TUI any agent Herdr starts. `--lead-model` and `--lead-effort` set the settings `lead.<its CLI>.model` and `.effort`, where stampede knows the flag; any other flag goes in `lead.<its CLI>.args` ([clis.md](clis.md#other-kinds)).
 - `FLEET_LEAD_MODEL` and `FLEET_LEAD_EFFORT` set them as a pair, only for the CLI the model belongs to: a `gpt-...` model sets a Codex lead, any other a Claude lead. A restarted lead keeps its CLI and model. `--fork` takes a Claude lead.
 - The owner can override any choice, the effort or the review shape per job.
 - The owner can enforce the lead list with `lead.allow` and cap workers with `workers.forbid` and `workers.max_effort` ([Configure](../../../docs/CONFIGURE.md)).
@@ -29,7 +29,7 @@ Every worker here runs at `medium`, the default; only the lead row names an effo
 
 | Task | Pick | Fallback |
 |---|---|---|
-| Lead, planning, briefs | Claude `claude-opus-5-5` or `claude-fable-5-2` at `xhigh`; Codex `gpt-6.2-sol` or `gpt-6.2-astra` at `xhigh` with `--lead codex` | another of these four |
+| Lead, planning, briefs | Claude `claude-fable-5-2` or `claude-opus-5-5`, or Codex `gpt-6.3-astra` with `--lead codex`, each at `xhigh`; or any agent Herdr starts, with `--lead <kind>` | another of these three |
 | Plan review (only if the owner asks, or the plan is high risk) | Codex `gpt-6.2-sol` for a Claude plan or Claude `claude-opus-5-5` for a Codex plan | choose a different model from the planner's |
 | Architecture, hard trade-offs | Claude `claude-opus-5-5`, with a Codex `gpt-6.2-sol` second opinion | Codex `gpt-6.2-sol` |
 | Implementation against the spec | Claude `claude-opus-5-5`; `claude-sonnet-5-5` for coding the spec fully covers; Codex `gpt-6.2-sol` for a parallel slice | the other vendor |
@@ -49,5 +49,5 @@ Every worker here runs at `medium`, the default; only the lead row names an effo
 - Never substitute a model the owner named: when it is unavailable or at capacity, say so and wait or ask.
 - Any other lane moves to its fallback on a usage limit, or on "at capacity" again after one retry. A Claude usage limit covers every Claude model, so Claude lanes fall back to Codex.
 - To move a lane: exit the agent, start the fallback in the same pane under the same name (on another CLI, with its `--model` and `--effort`: a role's model goes only with its own kind), and prompt it with its brief plus one line: it takes over from the stopped agent, whose work is on disk (`git status`) and in any partial report.
-- A lead falls back the same way: `stampede start <job> <lead> --kind claude|codex --pane <its pane> --brief <job>/briefs/<lead>.md` (the Herdr TUI only).
+- A lead falls back the same way: `stampede start <job> <lead> --kind <kind> --pane <its pane> --brief <job>/briefs/<lead>.md` (the Herdr TUI only), to any kind `new` takes there.
 - Note the switch in `register.md` and in the report.

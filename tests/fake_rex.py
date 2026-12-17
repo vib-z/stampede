@@ -6,7 +6,9 @@ live (2 Dec 2026): a session holds windows (tabs) and blocks (panes); `-s SESSIO
 block elsewhere is exit 3, `Error: block target not found`; with no server and --autostart=false, exit 4. State:
   server      false: no Rex server is running (exit 4)
   version     [rex_version, api_revision] (default 0.1.0-preview.25, 24)
-  sessions    {sid: {label, active_window, windows: {wid: {label, focused}}}}
+  sessions    {sid: {label, active_window, windows: {wid: {label, focused, tree}}, inspect: 'fail' (exit 1) or 'bare' (no layers)}}
+              tree: a window's layout, {"block": bid} or {"split": "right"|"below", "ratio", "before", "after"}; `session
+              inspect` writes it as Rex does (tests/fixtures/rex-session-inspect.json), with a rect per node, closed blocks pruned
   blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground, fail: a status read's exit}}
   on_start    {label: records}   the records a new block labelled so starts with (default: one idle record)
   on_send     {bid: change}      applied to the block after its next `send` (records, screen)
@@ -58,6 +60,31 @@ def make_block(state, session, window, label, cwd, argv):
     return block
 
 
+def layout(state, node, rect):
+    """A tree as Rex's `layout`: each node's rect [x, y, width, height] in fractions of the window; a closed block's
+    sibling takes its parent's place, as in Rex. None when nothing in it is left."""
+    if 'block' in node:
+        return {'rect': rect, 'block_id': node['block']} if node['block'] in state['blocks'] else None
+    x, y, w, h = rect
+    r = node.get('ratio', 0.5)
+    right = node['split'] == 'right'
+    first = [x, y, w * r, h] if right else [x, y, w, h * r]
+    second = [x + w * r, y, w * (1 - r), h] if right else [x, y + h * r, w, h * (1 - r)]
+    before, after = layout(state, node['before'], first), layout(state, node['after'], second)
+    if not (before and after):
+        return (layout(state, node['before'], rect) if before else layout(state, node['after'], rect)) if before or after else None
+    return {'rect': rect, 'split': {'direction': 'horizontal' if right else 'vertical', 'ratio': r, 'before': before, 'after': after}}
+
+
+def split_tree(node, anchor, block, how):
+    """The tree with the anchor's leaf split: the new block after it, to the right or below."""
+    if node.get('block') == anchor:
+        return {'split': how, 'ratio': 0.5, 'before': node, 'after': {'block': block}}
+    if 'split' in node:
+        return {**node, 'before': split_tree(node['before'], anchor, block, how), 'after': split_tree(node['after'], anchor, block, how)}
+    return node
+
+
 def block_in(state, opts):
     """The block -b names, inside the session -s names: exit 3 when it is not there."""
     block = state['blocks'].get(opts.get('-b'))
@@ -96,6 +123,13 @@ def command(state, argv):
         else:
             window = block_in(state, opts)[1]['window']
         block = make_block(state, opts['-s'], window, opts.get('--label'), opts.get('-c'), cmd)
+        tab = session['windows'][window]
+        if verb == 'run':
+            tab['tree'] = {'block': block}
+        else:
+            if opts.get('--split', 'right') not in ('right', 'below'):
+                fail(2, 'the fake rex splits right or below only')
+            tab['tree'] = split_tree(tab.get('tree') or {'block': opts['-b']}, opts['-b'], block, opts.get('--split', 'right'))
         if not session['windows'][window]['focused']:
             session['windows'][window]['focused'] = block
         if opts.get('--focus') != 'false':
@@ -113,8 +147,14 @@ def command(state, argv):
         session = state['sessions'].get(pos[1] if len(pos) > 1 else '')
         if not session:
             fail(3, 'session target not found')
+        if session.get('inspect') == 'fail':
+            fail(1, 'the server did not answer in time')
+
+        def layers(tab):
+            tree = layout(state, tab['tree'], [0, 0, 1, 1]) if tab.get('tree') and session.get('inspect') != 'bare' else None
+            return {'layers': [{'kind': 'tiled', 'bounds': [0, 0, 1, 1], 'layout': tree}]} if tree else {}
         return print(json.dumps({'session_id': pos[1], 'label': session['label'], 'active_window_id': session['active_window'],
-                                 'windows': [{'window_id': w, 'label': v['label'], 'focused_block_id': v['focused']}
+                                 'windows': [{'window_id': w, 'label': v['label'], 'focused_block_id': v['focused'], **layers(v)}
                                              for w, v in session['windows'].items()]}))
     if verb == 'do':
         _, block = block_in(state, opts)

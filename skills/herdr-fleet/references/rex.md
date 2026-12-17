@@ -21,7 +21,7 @@ The plan, briefs, review and finish are as in [SKILL.md](../SKILL.md); this page
 stampede start <job> <name> --brief <file> [--kind claude|codex] [--model <m>] [--effort <e>] [--tab <workstream>] [--cwd <dir>] [--yolo-in <worktree>] [--report <path>]
 ```
 
-- stampede opens the pane: the first agent of a tab opens the tab, and the next splits beside that tab's last agent. `--tab` names the tab (default `lead`); `--cwd` is the folder (default: the repo).
+- stampede opens the pane: the first agent of a tab opens the tab, and the next splits that tab's largest agent pane, to the right when it is wide and below when it is tall, so four make a two by two grid (`helpers.layout`: `columns` or `rows` split the tab's last agent instead). `--tab` names the tab (default `lead`); `--cwd` is the folder (default: the repo).
 - The pane's command is the agent CLI, with its brief pointer as the first prompt. Nothing is typed into a shell.
 - `STARTED <name> (Rex pane <block>, tab <tab>)`, exit 0. `BLOCKED <name>: Rex shows it at a dialog ...` or `NO_STATUS <name>: no status yet ...` (no proof of a dialog: still starting, or Codex at its trust screen), exit 0 too. Ask the owner to clear it in Rex, then `stampede tell` the line the output gives.
 - `--pane`, `--parent`, `--outlive-parent` and a program after `--` are refused: they belong to other backends.
@@ -40,6 +40,7 @@ rex --autostart=false capture -s <session> -b <block> --trim
 ## Wait and talk
 
 - Never sleep or poll. With nothing else to do, end your turn: your hooks wake you when a line lands in your inbox. When they miss one, the Rex watcher adds an `UNREAD` line to that file, so they fire again and hand you every line you missed.
+- A Codex lead has no hooks: once you are idle, fleet-job types each new line of your inbox into your pane as one prompt, marked `[fleet-job inbox for <you>, not typed by the owner]`. End your turn to get them.
 - A `TURN` or `GONE` line ending `(heard from Rex: ...)` was written by the Rex watcher, because the worker's own hook wrote none in time. It means the same, and each turn or end gets one line.
 - You to a worker: `stampede tell <job> <agent> "<one line pointing at a file>"`. A Claude worker gets it in its inbox. A Codex worker gets it typed in, and only at an empty prompt while idle or done, never while it works, and never in the pane the owner looks at: `FAILED <name> (<why>)` means nothing was typed. Tell it again after its turn.
 - A worker to you: `stampede tell <job> lead "<name>: <one line> <result file>"`.
@@ -49,7 +50,8 @@ rex --autostart=false capture -s <session> -b <block> --trim
 
 - **A bot's job** (`<job>/owner` names the bot): `stampede ask`, `ask --gate` and `post` go to the bot, as on Herdr Core. The bot records the owner's yes over ssh, and `gate-ok` then prints `APPROVED`. A plan the owner must see: post it (`stampede post <job> "PLAN READY" --file <job>/plan.md`); the bot runs `approve`.
 - **A job started locally** (no `--front-door`) has no phone. `stampede ask` and `ask --gate` are refused. Ask the owner with your own question card, in your pane.
-- A yes the owner types in your pane counts for a gate, as on the Herdr TUI ([gates.md](gates.md)). A merge and a push to the default branch take only a recorded yes, which a job started locally cannot get: leave those two to the owner, and say so in your report.
+- **A Codex lead:** fleet-job types into your pane, so a yes typed there never counts: a gate opens only once `gate-ok` prints `APPROVED`. In a job started locally no gate can be approved: stop at the gate and say so in your report. An undecided question is your last message; the owner answers in your pane.
+- A Claude lead: a yes the owner types in your pane counts for a gate, as on the Herdr TUI ([gates.md](gates.md)). A merge and a push to the default branch take only a recorded yes, which a job started locally cannot get: leave those two to the owner, and say so in your report.
 - **A `--front-door` job:** ask and post as [front-door.md](front-door.md) says; the front door records the yes from outside Rex.
 - `approve-gate`, and `approve` in a bot's or a `--front-door` job, refuse inside Rex. Never run either: their yes is the owner's alone.
 - The `pre-push` hook knows this job's agents by `STAMPEDE_JOB_KEY`: a push to the default branch without its gate is stopped.

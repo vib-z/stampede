@@ -15,7 +15,7 @@ echo "$*" >> "$FAKE_DIR/calls"
 st="$FAKE_STATUS"; [ -f "$FAKE_DIR/entered" ] && st=working
 case "$1 $2" in
   "agent get") [ -n "$st" ] || exit 1
-    echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$st\\",\\"focused\\":${FAKE_FOCUSED:-false}}}}";;
+    echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$st\\",\\"focused\\":${FAKE_FOCUSED:-false}${FAKE_AGENT:+,\\"agent\\":\\"$FAKE_AGENT\\"}}}}";;
   "agent read") if [ -f "$FAKE_DIR/prompted" ]; then printf '%s\\n' "$FAKE_SCREEN_AFTER"; else printf '%s\\n' "$FAKE_SCREEN"; fi;;
   "agent prompt") if [ -n "$FAKE_DROP_ENTER" ]; then touch "$FAKE_DIR/prompted"; echo '{"error":{"code":"timeout"}}'
     else echo '{"result":{"type":"agent_prompted"}}'; fi;;
@@ -27,7 +27,7 @@ esac
 
 
 class HerdrSend(unittest.TestCase):
-    def send(self, status, screen='', text='do it', after=None, exits=False, focused=False):
+    def send(self, status, screen='', text='do it', after=None, exits=False, focused=False, agent=''):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / 'bin').mkdir()
@@ -36,7 +36,7 @@ class HerdrSend(unittest.TestCase):
             herdr.chmod(0o755)
             env = dict(os.environ, PATH=f"{d / 'bin'}:{os.environ['PATH']}", FAKE_DIR=str(d),
                        FAKE_STATUS=status, FAKE_SCREEN=screen, FAKE_EXITS='1' if exits else '',
-                       FAKE_FOCUSED='true' if focused else 'false')
+                       FAKE_FOCUSED='true' if focused else 'false', FAKE_AGENT=agent)
             if after is not None:
                 env.update(FAKE_DROP_ENTER='1', FAKE_SCREEN_AFTER=after)
             r = subprocess.run(['bash', str(SCRIPT), 'build-a', text], env=env,
@@ -80,6 +80,15 @@ class HerdrSend(unittest.TestCase):
         quoted = '» line one             ↑\n  > quoted text\n  continuation\n  ← for agents'  # review R4
         out, calls = self.send('idle', quoted)
         self.assertLess(calls.index('agent send-keys build-a ctrl+c'), calls.index('agent prompt build-a'))
+
+    def test_a_kind_with_no_markers_never_gets_ctrl_c(self):  # ctrl+c on its empty prompt could quit it
+        for screen in ('> some draft of the owner', 'hermes ready\n  ✦ type a message'):
+            out, calls = self.send('idle', screen, agent='hermes')
+            self.assertEqual(out, 'SUBMITTED build-a')
+            self.assertNotIn('ctrl+c', calls)
+        for agent in ('codex', 'claude', ''):  # a kind it knows, or a Herdr that names none: a draft is cleared as before
+            out, calls = self.send('idle', '› my half-written draft', agent=agent)
+            self.assertLess(calls.index('agent send-keys build-a ctrl+c'), calls.index('agent prompt build-a'), agent)
 
     def test_bare_claude_prompt_gets_no_ctrl_c(self):
         out, calls = self.send('done', '──────\n❯ \n──────')

@@ -4,6 +4,7 @@ import contextlib, hashlib, io, json, os, re, shutil, signal, subprocess, sys, t
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'skills/herdr-fleet/scripts'

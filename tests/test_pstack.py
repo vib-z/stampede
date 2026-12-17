@@ -3,6 +3,7 @@ prints when it does not, and doctor's check. Every test builds its own home and 
 import json, os, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_choices import Choices, LEAD  # noqa: E402  a scratch HOME, repo and fake Herdr Core
@@ -307,6 +308,13 @@ class Doctor(Homes):
                                         'text': 'pstack is not installed for a Claude lead, so coding jobs run without it',
                                         'fix': INSTALL + '; or switch it off: stampede setup --pstack no'})
         self.assertIn('codex plugin add pstack@pstack-claude', self.check('[lead]\nkind = "codex"\n')['fix'])
+
+    def test_a_lead_of_another_kind_is_ok_and_new_says_nothing(self):
+        self.assertEqual(self.check('[lead]\nkind = "hermes"\n'), {'name': 'pstack', 'level': 'ok', 'fix': '',
+                         'text': 'pstack is for a Claude or Codex lead; a hermes lead (lead.kind) runs coding jobs without it'})
+        settings = settings_.load()
+        self.assertEqual(pstack_.missing(settings, 'hermes'), '')
+        self.assertIsNone(pstack_.find('hermes'))
 
     def test_found_and_switched_off_are_both_ok(self):
         self.claude_plugin()
