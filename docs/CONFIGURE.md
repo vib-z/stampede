@@ -31,7 +31,7 @@ stampede new --file ask.md --set helpers.max=6 --set lead.kind=codex
 **What a job remembers.** `stampede new` saves the settings it worked out, with the layer of each value, in `<job>/settings.json`. Every later command of that job reads them there.
 Anything not saved then follows your current config. A later command's own `--set` still wins for that command, and `<job>/max-helpers` for its job.
 
-**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `gates.` key and every `finish.` key are yours alone to set.
+**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `gates.` key, every `dashboard.` key and every `finish.` key are yours alone to set.
 stampede reads these only from your file, the environment or a flag. It skips each one in a repo's `.stampede.toml`, with a problem line. It never saves them in `settings.json`, because the job's agents can write that file.
 
 **Model lists.** The lists match exact model names. stampede refuses a model in `lead.forbid` even when it is also in `lead.allow`. Use these lists for your own choices, for example to let only Claude Opus 5.5, Claude Fable 5.2, GPT-6.2 Sol and GPT-6.2 Astra lead.

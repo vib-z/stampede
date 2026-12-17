@@ -643,7 +643,7 @@ def parse_and_run(argv):
     p = command('dashboard', 'Your stampede jobs on a live Faceplate board (dashboards/stampede.toml in this checkout): the jobs\n'
                              'waiting on your yes, then each recent job with its state and newest line. Without faceplate on PATH,\n'
                              'or with the setting dashboard.app = "text", the same jobs print as text. It only reads the job\n'
-                             'folders under jobs_root. Exit 0.')
+                             'folders under jobs_root. Exit 0; once Faceplate opens, its own exit code.')
     p.add_argument('--text', action='store_true', help='print the jobs as text, one line each, and never open the board')
     json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}: the document the board reads (docs/DASHBOARD.md)')
     p = command('doctor', 'Check this machine and this checkout: one line per check, ok, warn or PROBLEM with its fix.\n'

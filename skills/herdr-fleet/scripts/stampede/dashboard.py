@@ -25,25 +25,38 @@ def newest_line(path):
 
 
 def open_gates(folder):
-    """Each gate asked in this job that has no recorded yes, as its question, in gate id order. One it cannot read is left out."""
+    """Each gate asked in this job that has no recorded yes, oldest asked first, as its question. One it cannot read is
+    left out. A no leaves no file, so a refused gate stays open here until the job finishes."""
     found = []
-    for path in sorted((folder / 'gates').glob('*.json')):
+    for path in (folder / 'gates').glob('*.json'):
         try:
             if not path.with_suffix('.approved').exists():
-                found.append(owner_.gate_question(json.loads(path.read_text())))
-        except (OSError, ValueError, KeyError, TypeError):
+                gate = json.loads(path.read_text())
+                found.append((str(gate.get('asked', '')), gate['gate'], owner_.gate_question(gate)))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
-    return found
+    return [question for *_, question in sorted(found)]
+
+
+def last_change(folder):
+    """The newest change in the folder, one level down too: a worker that rewrites reports/<lane>.md counts."""
+    paths = [folder]
+    for child in folder.iterdir():
+        paths.append(child)
+        if child.is_dir() and not child.is_symlink():
+            paths.extend(child.iterdir())
+    return max(path.lstat().st_mtime for path in paths)
 
 
 def row(folder, now):
-    """One job as the board reads it. state uses Faceplate's words: blocked (a gate waits for your yes), done (finish ran),
+    """One job as the board reads it. state uses Faceplate's words: done (finish ran), blocked (a gate waits for your yes),
     idle (unfinished, nothing changed for a day) or working."""
-    gates = open_gates(folder)
-    changed = max([folder.stat().st_mtime] + [p.stat().st_mtime for p in folder.iterdir()])
     finished = folder / 'finished'
-    summary = base_.line(finished.read_text(errors='replace'))[:300] if finished.is_file() else ''
-    state = 'blocked' if gates else 'done' if finished.is_file() else 'idle' if now - changed > IDLE else 'working'
+    done = finished.is_file()
+    gates = [] if done else open_gates(folder)
+    changed = last_change(folder)
+    summary = base_.line(finished.read_text(errors='replace'))[:300] if done else ''
+    state = 'done' if done else 'blocked' if gates else 'idle' if now - changed > IDLE else 'working'
     question = gates[0] if gates else ''
     owner = (folder / 'owner').read_text().strip() if (folder / 'owner').is_file() else ''
     lead = (folder / 'lead').read_text().strip() if (folder / 'lead').is_file() else ''
@@ -93,6 +106,7 @@ def main(as_text=False, as_json=False):
     board_wanted, faceplate = not as_text and settings.get('dashboard.app') == 'faceplate', shutil.which('faceplate')
     if board_wanted and faceplate:
         board = settings.get('dashboard.board')
+        os.environ['FLEET_JOBS_ROOT'] = str(root)  # the board runs its source from its own folder: a relative root would move
         sys.stdout.flush()
         try:
             os.execv(faceplate, ['faceplate', 'dash', os.path.expanduser(board) if board else str(BOARD)])

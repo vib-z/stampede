@@ -57,7 +57,7 @@ class Dashboard(unittest.TestCase):
     def faceplate(self):
         """A faceplate on PATH that records how it was called."""
         fake = self.bin / 'faceplate'
-        fake.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/faceplate-args"\necho drawn\n')
+        fake.write_text('#!/bin/bash\nprintf "%s\\n" "$@" "$FLEET_JOBS_ROOT" > "$HOME/faceplate-args"\necho drawn\n')
         fake.chmod(0o755)
         return self.home / 'faceplate-args'
 
@@ -75,22 +75,28 @@ class Dashboard(unittest.TestCase):
         now = time.time()
         gate = {'gate': 'aaaaaaaaaaaa', 'action': 'merge PR 12', 'pr': 12, 'sha': 'a' * 40, 'route': 'local', 'kind': 'merge'}
         answered = {**gate, 'gate': 'bbbbbbbbbbbb'}
-        self.job('2026-01-01-local-done', now - 3 * 3600, {'finished': 'PR 12 merged; report in reports/lead.md\n', 'owner': 'sample-bot'})
-        self.job('2026-01-02-local-waits', now - 2 * 3600, {'gates/aaaaaaaaaaaa.json': json.dumps(gate), 'finished': 'stuck'})
+        older, newer = {**gate, 'gate': 'ffffffffffff', 'asked': '2026-01-02 09:00'}, {**gate, 'gate': '000000000000', 'asked': '2026-01-02 10:00'}
+        self.job('2026-01-01-local-done', now - 3 * 3600, {'finished': 'PR 12 merged; report in reports/lead.md\n', 'owner': 'sample-bot',
+                                                         'gates/dddddddddddd.json': json.dumps({**gate, 'gate': 'dddddddddddd'})})
+        self.job('2026-01-02-local-waits', now - 2 * 3600, {'gates/000000000000.json': json.dumps(newer),
+                                                          'gates/ffffffffffff.json': json.dumps(older)})
         self.job('2026-01-03-local-runs', now - 3600, {'gates/bbbbbbbbbbbb.json': json.dumps(answered),
                                                         'gates/bbbbbbbbbbbb.approved': '{}', 'gates/cccccccccccc.json': '{not json',
                                                         'inbox.log': 'REPORT reports/build-api.md\nTURN build-api DONE\n\n',
                                                         'backend': 'native'}, changed=now - 60)
         self.job('2026-01-04-local-stale', now - 3 * DAY, {'inbox.log': 'TURN lead\n'})
+        report = self.job('2026-01-05-local-report', now - 4 * DAY, {'reports/build.md': 'Status: DONE\n'}) / 'reports/build.md'
+        os.utime(report, (now - 120, now - 120))
         (self.jobs / 'not-a-job').mkdir()
         rows, order = self.rows()
-        self.assertEqual(order, ['2026-01-03-local-runs', '2026-01-02-local-waits', '2026-01-01-local-done', '2026-01-04-local-stale'],
-                         'newest start first; a folder with no lead or ask.md is no job')
-        runs, waits, done, stale = (rows[n] for n in order)
-        self.assertEqual((done['state'], done['msg'], done['summary'], done['owner']),
-                         ('done', 'PR 12 merged; report in reports/lead.md', 'PR 12 merged; report in reports/lead.md', 'sample-bot'))
-        self.assertEqual((waits['state'], waits['gates_open']), ('blocked', 1), 'a gate with no yes waits on you, finished or not')
-        self.assertEqual(waits['question'], 'Gate aaaaaaaaaaaa (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?')
+        self.assertEqual(order, ['2026-01-03-local-runs', '2026-01-02-local-waits', '2026-01-01-local-done', '2026-01-04-local-stale',
+                                 '2026-01-05-local-report'], 'newest start first; a folder with no lead or ask.md is no job')
+        runs, waits, done, stale, report = (rows[n] for n in order)
+        self.assertEqual((done['state'], done['gates_open'], done['msg'], done['summary'], done['owner']),
+                         ('done', 0, 'PR 12 merged; report in reports/lead.md', 'PR 12 merged; report in reports/lead.md', 'sample-bot'),
+                         'a finished job waits on nobody, whatever gates it left')
+        self.assertEqual((waits['state'], waits['gates_open']), ('blocked', 2), 'a gate with no yes waits on you')
+        self.assertEqual(waits['question'], 'Gate ffffffffffff (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?', 'the oldest asked first')
         self.assertEqual(waits['msg'], waits['question'])
         self.assertEqual((runs['state'], runs['gates_open'], runs['msg'], runs['backend'], runs['owner'], runs['lead']),
                          ('working', 0, 'TURN build-api DONE', 'native', 'local', 'lead-runs'),
@@ -98,6 +104,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(stale['state'], 'idle', 'unfinished and untouched for a day')
         self.assertTrue(stale['age'].startswith('3d '), stale['age'])
         self.assertLess(abs(runs['since'] - (now - 60)), 2)
+        self.assertEqual((report['state'], report['age']), ('working', '2m'), 'a rewritten report counts as a change')
 
     def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):
         self.job('2026-01-01-local-one', time.time() - 600, {'finished': 'all done'})
@@ -111,13 +118,17 @@ class Dashboard(unittest.TestCase):
         called = self.faceplate()
         result = self.run_stampede()
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, 'drawn\n', ''))
-        self.assertEqual(called.read_text().splitlines(), ['dash', str(ROOT / 'dashboards/stampede.toml')])
+        self.assertEqual(called.read_text().splitlines(), ['dash', str(ROOT / 'dashboards/stampede.toml'), str(self.home / 'jobs-root')])
+        self.env['FLEET_JOBS_ROOT'] = 'jobs-root'
+        subprocess.run([str(STAMPEDE), 'dashboard'], env=self.env, cwd=self.home, capture_output=True, timeout=30)
+        self.assertEqual(called.read_text().splitlines()[-1], str(self.home / 'jobs-root'),
+                         'the board gets the jobs root whole: its source runs from the board\'s own folder')
 
     def test_the_board_setting_names_another_board_and_text_needs_no_faceplate(self):
         called = self.faceplate()
         self.settings('[dashboard]\nboard = "~/boards/mine.toml"\n')
         self.run_stampede()
-        self.assertEqual(called.read_text().splitlines(), ['dash', str(self.home / 'boards/mine.toml')])
+        self.assertEqual(called.read_text().splitlines()[:2], ['dash', str(self.home / 'boards/mine.toml')])
         called.unlink()
         self.settings('[dashboard]\napp = "text"\n')
         result = self.run_stampede()

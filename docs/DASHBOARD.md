@@ -25,7 +25,7 @@ On Linux, with Faceplate's shell installer, or with cargo: see [Faceplate's inst
 stampede dashboard
 ```
 
-- **The first time,** Faceplate shows the exact command its source runs, `stampede dashboard --json`, and asks y or N. Press `y`. It asks again only if the command changes.
+- **The first time,** Faceplate shows the exact command its source runs, `stampede dashboard --json`, and asks y or N. Press `y`. It asks again when the command, the path of the program it runs or the folder the board lives in changes, as it does once after you save the board in Faceplate's library ([below](#settings)).
 - **Where it opens:** in the current terminal. Inside Rex it opens in a new pane beside yours. With its output piped, Faceplate prints the board once as text; until you have said yes, its panels say `not confirmed`.
 - **It refreshes** every 10 seconds while it is open.
 
@@ -62,9 +62,9 @@ Each job has one state, in Faceplate's words:
 
 | state | when |
 |---|---|
-| `blocked` | a gate in the job has no yes yet (`gates/<id>.json` with no `gates/<id>.approved`) |
-| `done` | `stampede finish` ran; its newest line is the summary |
-| `idle` | not finished, and nothing in the folder changed for a day |
+| `done` | `stampede finish` ran; its newest line is the summary. A gate it left open waits on nobody |
+| `blocked` | not finished, and a gate in the job has no recorded yes (`gates/<id>.json` with no `gates/<id>.approved`). A no is not written in the job folder, so a gate you refused stays here until the job asks again or finishes |
+| `idle` | not finished, and nothing in the folder, or in its folders one level down, changed for a day |
 | `working` | any other job; its newest line is the last line of `inbox.log` |
 
 The board shows the 20 jobs that started most recently, newest first. It has no actions: a gate still takes your yes where the job asked it, in chat or on your phone. Nothing on the board can approve, merge or close.
@@ -139,9 +139,9 @@ Then `stampede dashboard` and `faceplate dash stampede` open the same board. Wri
 | `backend` | `tui`, `native` (Herdr Core), `core` (a `--relay` job) or `rex` |
 | `lead` | the lead's name |
 | `state` | `blocked`, `done`, `idle` or `working`, as above |
-| `since`, `age` | when anything in the folder last changed, in seconds since 1970, and how long ago in words |
-| `gates_open`, `question` | how many gates wait for a yes, and the oldest one as it was asked |
+| `since`, `age` | when anything in the folder, or one level down, last changed, in seconds since 1970, and how long ago in words |
+| `gates_open`, `question` | how many gates of an unfinished job wait for a yes, and the one asked first, as it was asked |
 | `msg` | the job's newest line: the open gate, else the finish summary, else the last line of `inbox.log` |
 | `summary` | the line `stampede finish` left, or empty |
 
-It reads only the job folders under `jobs_root`: no Herdr, no Herdr Core, no network. It exits 0, and leaves out a folder it cannot read at that moment.
+It reads only the job folders under `jobs_root`: no Herdr, no Herdr Core, no network, and it writes nothing in them. It exits 0, and leaves out a folder it cannot read at that moment.
