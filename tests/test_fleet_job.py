@@ -1469,7 +1469,9 @@ class LeadChoice(unittest.TestCase):
         send.write_text('#!/bin/bash\nprintf "%s %s\\n" "$1" "$2" >> "$(dirname "$0")/sent"\necho "SUBMITTED $1"\n')
         send.chmod(0o755)
         mock.patch.object(tui_, 'HERDR_SEND', send).start()
-        mock.patch.dict(os.environ, {'HERDR_EVENTS_DIR': str(folder / 'events'), 'HERDR_EVENTS_HOME': str(folder / 'queue')}).start()
+        mock.patch.dict(os.environ, {'HERDR_EVENTS_DIR': str(folder / 'events'), 'HERDR_EVENTS_HOME': str(folder / 'queue'),
+                                     'HOME': str(folder)}).start()  # a home with no settings file: these tests name the defaults
+        os.environ.pop('XDG_CONFIG_HOME', None)
         self.kick = mock.patch.object(tui_, 'deliver_soon').start()
         self.addCleanup(mock.patch.stopall)
         self.job = job_with([('lead-demo', 'codex'), ('build-x', 'claude')])
