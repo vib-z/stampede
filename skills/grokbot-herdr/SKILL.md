@@ -29,7 +29,7 @@ stampede new --file /tmp/ask-<task>.md --pane <root pane id>   # or --workspace 
 HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cwd <repo>   # Herdr Core; Rex: --rex for --core
 ```
 
-   - `--lead codex` when the owner asks for one; `--review` to show the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
+   - `--lead <kind>` when the owner asks for one; `--review` to show the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
    - The ask names every parallel step as a pane (`research-web`), or the lead runs it as a hidden subagent.
    - It prints `<lead> <job dir>`: tell the owner its name and any [update note](../../remote/README.md#update-note). Read the screen once: `herdr agent read <lead> --source visible --lines 30` (Core, Rex: [relay.md](references/relay.md)); a dialog: [workspace.md](references/workspace.md).
 6. **End your turn.** Only an event wakes you; hooks wake the lead.

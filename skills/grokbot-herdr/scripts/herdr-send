@@ -1,7 +1,8 @@
 #!/bin/bash
 # herdr-send <agent> <text>: submit a prompt to a Herdr agent (name or pane id); prints SUBMITTED, or FAILED (exit 1).
 # Clears leftover typed input with ctrl+c only when the agent is idle or done AND its prompt is not empty
-# (ctrl+c on an EMPTY idle Codex prompt quits Codex). Never sends keys to a working, blocked or focused agent.
+# (ctrl+c on an EMPTY idle Codex prompt quits Codex), and only for a kind whose empty prompt it knows (Claude, Codex):
+# on any other agent a draft stays and the prompt is typed after it. Never sends keys to a working, blocked or focused agent.
 # If Claude dropped the Enter (prompt visibly in its box, still idle), presses Enter once more; never ctrl+c there.
 set -u
 if [ $# -lt 2 ]; then echo "usage: herdr-send <agent-name-or-pane> <text>" >&2; exit 2; fi
@@ -9,19 +10,21 @@ P="$1"; T="$2"
 H="$(command -v herdr 2>/dev/null || echo ~/.local/bin/herdr)"
 [ -x "$H" ] || H=~/.local/bin/herdr
 STATUS="$("$H" agent get "$P" 2>/dev/null | python3 -c 'import sys,json
-try: a=json.load(sys.stdin)["result"]["agent"]; print(a.get("agent_status","") + (" focused" if a.get("focused") else ""))
+try: a=json.load(sys.stdin)["result"]["agent"]; print(a.get("agent_status","") + (" focused" if a.get("focused") else "") + "\t" + str(a.get("agent") or ""))
 except Exception: print("")' 2>/dev/null)"
+KIND="${STATUS#*$'\t'}"; STATUS="${STATUS%%$'\t'*}"
 case "$STATUS" in
   "") echo "FAILED $P (not a live agent)"; exit 1;;
   *focused) echo "FAILED $P focused: the owner is in that pane; retry later"; exit 1;;
   blocked) echo "FAILED $P (blocked at a dialog; read the screen)"; exit 1;;
   idle|done)
+    case "$KIND" in claude|codex|"") ;; *) KIND=unmarked;; esac   # a Herdr that names no kind: as before
     # Empty-prompt markers: Codex placeholder and footer, Claude hint, a bare prompt line (Claude's ends in a no-break
     # space). Or Codex 0.170's footer cut to fit a narrow pane ('← for agents ⚠ 2 · f2'), where its placeholder is cut
     # too: only as the last row, right under a status row, with no scroll arrow from the last prompt line (column 0) down
     # (a draft can quote it). Keep in step with EMPTY_PROMPT and narrow_footer in skills/herdr-fleet/scripts/stampede/handed.py.
     SCREEN="$("$H" agent read "$P" --source visible --lines 8 2>/dev/null)"
-    if ! printf '%s\n' "$SCREEN" | grep -qiE 'Ask Codex to do anything|for shortcuts|To get started|describe a task|Try "|^ *(>|❯|›)[  ]*$' \
+    if [ "$KIND" != unmarked ] && ! printf '%s\n' "$SCREEN" | grep -qiE 'Ask Codex to do anything|for shortcuts|To get started|describe a task|Try "|^ *(>|❯|›)[  ]*$' \
         && ! printf '%s\n' "$SCREEN" | awk '{ sub(/[ \t\r]+$/, ""); row[NR] = $0; if ($0 ~ /^(»|›|❯|>)( |$)/) p = NR }
             END { n = NR; while (n > 0 && row[n] == "") n--
                   for (i = (p ? p : 1); i <= n; i++) if (row[i] ~ /↑|↓/) arrow = 1

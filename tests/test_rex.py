@@ -1424,14 +1424,10 @@ class CodexLead(JobCase):
     def test_another_kind_of_lead_is_refused_before_anything_is_made(self):
         code, out, err = self.new('--lead', 'hermes')
         self.assertEqual(code, 2, out + err)
+        self.assertIn(cli_.REX_LEAD.format(kind='hermes'), err)
+        self.assertIn('a hermes lead runs on the Herdr TUI (drop --rex)', err)
         self.assertIsNone(self.job_of())
         self.assertEqual(self.rex_calls('new'), [])
-        with self.assertRaises(ValueError) as refused:  # the line new_rex says once lead.kind takes any agent
-            cli_.new_rex(self.root / 'ask.md', 'demo', False, None, self.repo, False, 'hermes', None)
-        self.assertEqual(str(refused.exception), cli_.REX_LEAD.format(kind='hermes'))
-        self.assertIn('runs on the Herdr TUI', str(refused.exception))
-        self.assertIsNone(self.job_of())
-        self.assertEqual(self.rex_calls(), [])
 
     def test_its_inbox_is_typed_into_its_focused_pane_once_idle_with_an_empty_prompt_and_the_offsets_move(self):
         job = self.codex_job()

@@ -194,7 +194,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
 
 1. **You ask once,** in plain words, in a [front door](#front-doors). It writes your ask to a file and runs `stampede new --file <ask.md>`. Then it tells you the lead's name and steps back.
 2. **One lead plans, then goes.** The lead, named `lead-<slug>`, starts in auto mode. On Rex and the Herdr TUI its tab is called `lead`. Rex workers split there by default. Native Core groups the lead and workers in `main`. On the Herdr TUI the lead splits beside the last agent and passes the pane to the worker. Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
-   - By default it runs on Claude (Opus 5.5) at extra high effort (`xhigh`). With `--lead codex` it runs on Codex (GPT-6.2 Sol), also at `xhigh`.
+   - By default it runs on Claude (Opus 5.5) at extra high effort (`xhigh`). With `--lead codex` it runs on Codex (GPT-6.3 Astra), also at `xhigh`. On the Herdr TUI any agent Herdr starts can lead too (below).
    - Every worker's role defaults to `medium` effort, whatever its model. A worker moved to another CLI with `--kind` may get another effort, and Cursor takes no effort setting.
    - You can change both, for one job, one worker or every job: [Configure](CONFIGURE.md#effort-the-default-and-how-to-change-it).
    - It writes `plan.md`: the tasks, who does each, questions with a safe default, and the gates. Then it starts work.
@@ -297,8 +297,8 @@ With none of them, `new` refuses and makes nothing ([skills/stampede](../skills/
 The lead starts as a fork (a copy) of that chat, with `claude --resume <id> --fork-session`. It keeps the whole conversation and writes the agreed plan into `plan.md`. Your chat stays as it was.
 Put the agreed plan in the ask file too: the ask file stays the source of truth. Guide: [remote/claude-code.md](../remote/claude-code.md#plan-here-then-fork-the-lead).
 
-**Pick the lead.** The lead is Claude unless you ask for Codex. Then the front door adds `--lead codex`. To make Codex your standing choice, set `FLEET_LEAD_KIND=codex`.
-A Codex lead defaults to GPT-6.2 Sol at `xhigh`, with its hooks and `--approve-for-me` (Codex's auto mode). stampede types its brief pointer into its pane at once. `--fork` takes only a Claude lead:
+**Pick the lead.** The lead is Claude unless you ask for another. Claude (Fable 5.2 or Opus 5.5) and Codex (GPT-6.3 Astra), each at `xhigh`, are the recommended leads. Ask for Codex and the front door adds `--lead codex`. To make it your standing choice, set `FLEET_LEAD_KIND=codex` or the setting `lead.kind`.
+A Codex lead defaults to GPT-6.3 Astra at `xhigh`, with its hooks and `--approve-for-me` (Codex's auto mode). stampede types its brief pointer into its pane at once. `--fork` takes only a Claude lead:
 
 ```console
 $ stampede new --file ask.md --lead codex
@@ -306,14 +306,27 @@ recorded lead-make-hello-txt-with-hi (codex) in ~/code/herdr-jobs/jobs/2026-11-0
 SUBMITTED lead-make-hello-txt-with-hi
 lead-make-hello-txt-with-hi ~/code/herdr-jobs/jobs/2026-11-03-local-make-hello-txt-with-hi
 $ stampede new --file ask.md --lead codex --fork "$CLAUDE_CODE_SESSION_ID"
-stampede new: --fork forks a Claude chat, so it takes a Claude lead: drop --lead codex, or start without --fork
+stampede new: --fork forks a Claude chat, so it takes a Claude lead, not codex: drop --lead codex, or start without --fork
 ```
 
-**How the lead gets news.** A Codex lead has no file hook. Instead, a short-lived deliverer types its new inbox lines into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`.
-It types only once the pane is idle, not focused, and has nothing typed in its prompt. On Herdr Core, Core delivers them.
+**Any agent Herdr starts can lead,** on the Herdr TUI: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). It is started like a Codex lead: its brief pointer is typed at once, its inbox is typed by the deliverer, and only the recorded yes counts for a gate. Its brief also names the herdr-fleet playbook by its path, since that agent may not have the skill installed.
+stampede starts it in its CLI's auto mode with its model and effort flags where it knows them (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)). Herdr Core runs a Claude or a Codex lead only, because Core tracks no other agent:
+
+```console
+$ stampede new --file ask.md --lead fable
+stampede new: Herdr does not start fable, so it cannot lead a job on the Herdr TUI; Herdr starts pi, claude, codex, gemini, cursor, devin, agy, cline, omp, mastracode, opencode, copilot, kimi, kiro, droid, amp, grok, hermes, kilo, qodercli, qwen, letta, maki, muse (herdr agent start --help)
+$ stampede new --file ask.md --lead opencode --lead-model x/big
+stampede new: stampede has no model flag for opencode, so it cannot give the lead 'x/big': drop --lead-model and lead.opencode.model, and put the CLI's own flag in the setting lead.opencode.args, such as [lead.opencode] args = ["--model", "x/big"] in your config.toml
+$ stampede new --core --file ask.md --lead hermes
+on Herdr Core (--core), repo ~/code/my-app
+stampede new: the lead runs on claude or codex on Herdr Core, not hermes: Core tracks no other agent, so run a hermes lead on the Herdr TUI (new without --core)
+```
+
+**How the lead gets news.** A Codex lead, and any lead but Claude, has no file hook. Instead, a short-lived deliverer types its new inbox lines into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`.
+It types only once the pane is idle, not focused, and has nothing typed in its prompt. stampede reads a draft only in Claude's and Codex's prompts: for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Herdr Core, Core delivers them.
 A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's file watcher can miss a change, so after 30 seconds the deliverer types any line the hook did not take, once the lead is idle with an empty prompt.
 If a lead's lines stay unread for 4 hours, the deliverer sends one `blocked` event (`kind` `undelivered`).
-Since this text is typed in, a Codex lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.
+Since this text is typed in, such a lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.
 
 **The lead plans and starts a reviewer.** The lead reads `ask.md`, writes `plan.md` and goes on at once. Here it writes `briefs/review-hello.md` on the [hand-off template](../skills/herdr-fleet/references/brief.md), then starts one reviewer on another model:
 

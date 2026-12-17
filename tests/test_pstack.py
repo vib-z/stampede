@@ -309,6 +309,13 @@ class Doctor(Homes):
                                         'fix': INSTALL + '; or switch it off: stampede setup --pstack no'})
         self.assertIn('codex plugin add pstack@pstack-claude', self.check('[lead]\nkind = "codex"\n')['fix'])
 
+    def test_a_lead_of_another_kind_is_ok_and_new_says_nothing(self):
+        self.assertEqual(self.check('[lead]\nkind = "hermes"\n'), {'name': 'pstack', 'level': 'ok', 'fix': '',
+                         'text': 'pstack is for a Claude or Codex lead; a hermes lead (lead.kind) runs coding jobs without it'})
+        settings = settings_.load()
+        self.assertEqual(pstack_.missing(settings, 'hermes'), '')
+        self.assertIsNone(pstack_.find('hermes'))
+
     def test_found_and_switched_off_are_both_ok(self):
         self.claude_plugin()
         self.assertEqual(self.check(), {'name': 'pstack', 'level': 'ok', 'fix': '',

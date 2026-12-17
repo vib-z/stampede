@@ -38,9 +38,13 @@ ENV_ONLY = (  # read by other programs too, so they stay environment variables: 
     ('STAMPEDE_UPDATE_URL', 'https://api.github.com/repos/vib-z/stampede/releases/latest', 'where it reads the latest release and its notes, at most once a day'))
 KEY = re.compile(r'[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*')
 ROLE = re.compile(r'roles\.[a-z0-9_]+\.(kind|model|effort)')  # a role of the user's own is a setting too: strings only
+# A lead of any kind has its model and effort (strings, empty for the CLI's own default) and its own flags (a list).
+AGENT = re.compile(r'[a-z][a-z0-9_-]{0,31}')  # an agent's name, as base.NAME (settings imports nothing of the package)
+LEAD_KEY = re.compile(r'lead\.[a-z][a-z0-9_-]{0,31}\.(model|effort|args)')
+LEAD_DEFAULT = {'model': '', 'effort': '', 'args': []}
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')
 CHOICES = {'backend': ('auto', 'tui', 'core', 'rex'), 'helpers.layout': ('grid', 'columns', 'rows'), 'review.step': ('end', 'each', 'none'),
-           'lead.kind': ('claude', 'codex'), 'merge.method': ('squash', 'merge', 'rebase'),
+           'merge.method': ('squash', 'merge', 'rebase'),
            'workers.max_effort': (*EFFORTS, ''),
            'roles.kind': ('claude', 'codex', 'cursor', 'hermes', 'kimi')}  # roles.kind: every roles.<role>.kind
 
@@ -226,10 +230,13 @@ class Settings:
         self.exported = set(exported)  # the environment-only names set in the environment (even to their default)
 
     def get(self, key):
+        """A key's value; lead.<kind>.model, .effort or .args of a kind with no default is empty."""
+        if key not in self.values and LEAD_KEY.fullmatch(key):
+            return copy.copy(LEAD_DEFAULT[key.rpartition('.')[2]])
         return self.values[key]
 
     def source(self, key):
-        return self.sources[key]
+        return self.sources.get(key, 'default') if LEAD_KEY.fullmatch(key) else self.sources[key]
 
 
 def parse_set(pair):
@@ -367,10 +374,14 @@ def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
                             f'never from a repo; skipped')
         elif ROLE.fullmatch(key) and key not in DEFAULTS and not (isinstance(value, str) and value):
             problems.append(f'{where}: {key} must be a str, not {value!r}; skipped')
-        elif key not in DEFAULTS and not ROLE.fullmatch(key):
+        elif LEAD_KEY.fullmatch(key) and not fits(value, LEAD_DEFAULT[key.rpartition('.')[2]]):
+            problems.append(f'{where}: {key} must be {"a list of str" if key.endswith(".args") else "a str"}, not {value!r}; skipped')
+        elif key == 'lead.kind' and not (isinstance(value, str) and AGENT.fullmatch(value)):
+            problems.append(f'{where}: lead.kind must be an agent\'s name in lowercase, such as claude, codex or hermes, not {value!r}; skipped')
+        elif key not in DEFAULTS and not ROLE.fullmatch(key) and not LEAD_KEY.fullmatch(key):
             close = difflib.get_close_matches(key, DEFAULTS, n=1)
             problems.append(f'{where}: {key} is not a setting' + (f' (did you mean {close[0]}?)' if close else '') + '; skipped')
-        elif key in DEFAULTS and not fits(value, DEFAULTS[key]):
+        elif key in DEFAULTS and not fits(value, DEFAULTS[key]) and not LEAD_KEY.fullmatch(key):
             problems.append(f'{where}: {key} must be {kind(DEFAULTS[key])}, not {value!r}; skipped')
         elif value not in (choices(key) or (value,)):
             allowed = ', '.join(option or '""' for option in choices(key))
