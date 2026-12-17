@@ -9,7 +9,7 @@ from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcap
 
 
 def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yolo_in=None, cwd=None, tab=None, parent=None,
-          outlive=False, program=()):
+          outlive=False, program=(), room=None):
     """Start one agent and record it: in an existing pane at its shell prompt, then send its brief pointer (TUI); or in a
     Herdr Core terminal with its brief pointer as the first prompt (a Core job). A native job: core_native.start."""
     from . import handed as handed_, relay as relay_
@@ -487,6 +487,8 @@ def parse_and_run(argv):
     p.add_argument('--parent', help='a native job: the agent it runs under (default: the caller, else the lead)')
     p.add_argument('--outlive-parent', action='store_true', help='a native job: keep it running when its parent ends')
     p.add_argument('--cwd', help='a Herdr Core job: the folder the agent starts in (default: the repo)')
+    p.add_argument('--clean-room', metavar='DIR', help='a worker that starts in DIR, an empty folder outside every repo, '
+                   'with only its brief: no job folder, no project files (claude or codex; not with --cwd or --yolo-in)')
     p.add_argument('--model', help='its model (default: the role\'s, roles.<role>.model, when the kind is the role\'s; a restarted '
                    'lead keeps the lead\'s)')
     p.add_argument('--effort', help='its reasoning effort, where the CLI takes one (default: the role\'s, as for --model: '
@@ -807,7 +809,7 @@ def run(a):
         return owner_.wait(a.job, a.timeout)
     if a.cmd == 'start':
         return start(a.job, a.agent, a.kind, a.pane, a.brief, a.model, a.effort, a.report, a.yolo_in, a.cwd, a.tab, a.parent,
-                     a.outlive_parent, a.program)
+                     a.outlive_parent, a.program, a.clean_room)
     if a.cmd == 'tell':
         return owner_.tell(a.job, a.agent, ' '.join(a.text)) or 0
     if a.cmd == 'ask' and a.gate:

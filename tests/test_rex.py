@@ -448,6 +448,23 @@ class Start(JobCase):
         self.assertEqual(sorted(job_.roster(self.jobdir)[0]), ['build-api', 'build-web', 'docs-api', 'lead-demo'])
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
 
+    def test_a_clean_room_worker_starts_in_its_empty_folder_with_only_its_brief(self):
+        room = self.root / 'rethink/a'
+        code, out, err = self.start('design-a', '--clean-room', room, kind='claude')
+        self.assertEqual(code, 0, out + err)
+        run = self.rex_calls('split')[-1]
+        self.assertEqual(run[run.index('-c') + 1], str(room.resolve()), 'the pane opens in the room')
+        program = run[run.index('--') + 1:]
+        self.assertNotIn('--add-dir', program, 'a room does not get the job folder')
+        self.assertEqual((room / 'BRIEF.md').read_text(), (self.jobdir / 'briefs/design-a.md').read_text())
+        self.assertEqual(run[-1], f'You are design-a in a stampede fleet. Read {room.resolve() / "BRIEF.md"} and do everything it says.')
+        self.assertEqual(json.loads((self.jobdir / 'hooks/design-a.json').read_text())['reports'], [str(room.resolve() / 'REPORT.md')])
+        git('init', '-q', cwd=self.repo)
+        code, out, err = self.start('design-b', '--clean-room', self.repo / 'rethink/b', kind='claude')
+        self.assertEqual(code, 2)
+        self.assertIn('git', err)
+        self.assertFalse((self.repo / 'rethink').exists(), 'a refused room is not made')
+
     def test_yolo_only_in_a_linked_worktree(self):
         git('init', '-q', cwd=self.repo)
         git('commit', '-q', '--allow-empty', '-m', 'x', cwd=self.repo)
