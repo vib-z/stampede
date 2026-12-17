@@ -165,7 +165,7 @@ def screen_of(agent):
         raise ValueError(f'herdr agent read did not answer in {DELIVER_CALL} s') from None
 
 
-ESCAPE = re.compile(r'\x1b(?:\[([0-9;:?]*)([@-~])|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)')  # CSI, OSC, or a two-byte escape
+ESCAPE = base_.ESCAPE
 # Codex's footer of hints, whole or cut to fit a narrow pane, with or without its warnings count: the row it hides
 # behind a draft, keeping only the count.
 CODEX_FOOTER = re.compile(r' *(← for agents( ·( \?( for( [a-z]*)?)?)?)?|\? for shortcuts)( +⚠ .*)?')
@@ -316,37 +316,16 @@ def mark_read(job, agent, path, end, lines, ack=True):
         os.replace(temporary, ack_path)  # reopen reads it without the wake lock
 
 
-MCP_ONE = re.compile(r'New MCP server found in (this project|\.mcp\.json): \S')
-MCP_SAFE = 'Continue without using this MCP server'
-MCP_FOOTER = re.compile(r'enter to confirm · esc to reject', re.I)
-MCP_SKIPPED = f'Claude asked about a new project MCP server: stampede pressed Enter on its default, "{MCP_SAFE}"'
-
-
-def claude_mcp_prompt(screen):
-    """True only when the screen ends in Claude's prompt about one new project MCP server with its safe choice selected,
-    so Enter turns no server on: 'New MCP server found in this project: <name>', the marker ❯ on 'Continue without
-    using this MCP server', and 'enter to confirm · esc to reject' as the last row. A narrow pane wraps the rows, so
-    they are read joined. Claude asks about two or more servers with a checklist that has every server ticked, where
-    Enter turns them all on: never matched, nor any other dialog. Read live from Claude Code 2.1.352 on 17 Dec 2026:
-    tests/fixtures/claude-2.1.352."""
-    rows = [row for row in (' '.join(ESCAPE.sub('', row).split()) for row in screen.splitlines()) if row]
-    marks = [i for i, row in enumerate(rows) if row.startswith('❯')]
-    if not marks or not MCP_FOOTER.fullmatch(rows[-1]):
-        return False
-    chosen = ' '.join(rows[marks[-1]:-1])[1:].strip()
-    return chosen == MCP_SAFE and bool(MCP_ONE.search(' '.join(rows[:marks[-1]])))
-
-
 def mcp_skipped(agent):
-    """Enter for a Claude agent whose screen shows its MCP prompt with the safe choice selected (claude_mcp_prompt);
+    """Enter for a Claude agent whose screen shows its MCP prompt with the safe choice selected (base.claude_mcp_prompt);
     True when it was pressed. A screen Herdr does not give is no prompt."""
     try:
-        if not claude_mcp_prompt(screen_of(agent)):
+        if not base_.claude_mcp_prompt(screen_of(agent)):
             return False
     except ValueError:
         return False
     herdrapi_.herdr('agent', 'send-keys', agent, 'enter')
-    print(MCP_SKIPPED)
+    print(base_.MCP_SKIPPED)
     return True
 
 

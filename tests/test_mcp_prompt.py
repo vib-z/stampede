@@ -10,11 +10,11 @@ from test_native import NativeCase  # noqa: E402
 from test_rex import RexCase, CLAUDE_EMPTY_VT  # noqa: E402
 from test_core import CoreCase, LEAD  # noqa: E402
 from quiet import setUpModule, tearDownModule  # noqa: E402,F401
-from stampede import cli as cli_, hcapi as hcapi_, native as native_, rex as rex_, tui as tui_  # noqa: E402
+from stampede import base as base_, cli as cli_, hcapi as hcapi_, native as native_, rex as rex_, tui as tui_  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures/claude-2.1.352'
 MCP = (FIXTURES / 'mcp-one-w120.txt').read_text()
-SKIPPED = tui_.MCP_SKIPPED + '\n'
+SKIPPED = base_.MCP_SKIPPED + '\n'
 CODEX_UPDATE = ('  ✨ Update available! 0.170.0 -> 0.171.0\n\n  Release notes: https://github.com/openai/codex/releases/latest\n\n'
                 '› 1. Update now (runs `npm install -g @openai/codex`)\n  2. Skip\n  3. Skip until next version\n\n'
                 '  Press enter to continue\n')
@@ -35,7 +35,8 @@ OTHERS = {
     'Claude login': CLAUDE_LOGIN,
     'the safe words under another heading': CLAUDE_SWITCH,
     'the prompt above an empty prompt box': MCP + '\n' + CLAUDE_EMPTY_VT,
-    'more after the safe choice': MCP.replace(tui_.MCP_SAFE, tui_.MCP_SAFE + ' and enable all'),
+    'more after the safe choice': MCP.replace(base_.MCP_SAFE, base_.MCP_SAFE + ' and enable all'),
+    'a footer where Enter does not confirm': MCP.replace('enter to confirm · esc to reject', 'space to select · esc to reject all'),
     'no heading': MCP.replace('New MCP server found in this project: shadcn', ''),
     'an empty Claude prompt': CLAUDE_EMPTY_VT,
     'nothing': '',
@@ -45,11 +46,11 @@ OTHERS = {
 class Screen(unittest.TestCase):
     def test_the_one_server_prompt_with_its_safe_choice_selected_is_matched_at_any_width_and_with_styles(self):
         for name in ('mcp-one-w120.txt', 'mcp-one-w120.ansi', 'mcp-one-w60.txt', 'mcp-one-w40.txt'):
-            self.assertTrue(tui_.claude_mcp_prompt((FIXTURES / name).read_text()), name)
+            self.assertTrue(base_.claude_mcp_prompt((FIXTURES / name).read_text()), name)
 
     def test_no_other_screen_is_matched(self):
         for name, screen in OTHERS.items():
-            self.assertFalse(tui_.claude_mcp_prompt(screen), name)
+            self.assertFalse(base_.claude_mcp_prompt(screen), name)
 
 
 class HerdrTui(MixedCase):

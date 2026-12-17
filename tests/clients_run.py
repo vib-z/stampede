@@ -419,6 +419,21 @@ class Job:
         """O3: the lead starts one worker of every kind, each in its pane on the TUI; a kind this backend does not take is
         refused. On Core a handed kind is first started without --pane (refused), then handed to its pane. A native job
         hands nothing: a kind it does not take is refused with or without --pane, and any CLI runs as a program instead."""
+        try:
+            self.start_workers()
+        finally:
+            self.pressed = self.keys_pressed()
+
+    def keys_pressed(self):
+        """Every key pressed into an agent so far: Herdr's send-keys, Core's keys, Rex's send-key."""
+        keys = [c for c in self.herdr_calls() if c.startswith('agent send-keys ')]
+        if self.on_core:
+            keys += [k for t in self.state()['terminals'].values() for k in t.get('keys', [])]
+        if self.on_rex:
+            keys += [k for b in self.rex_state()['blocks'].values() for k in b.get('keys', [])]
+        return keys
+
+    def start_workers(self):
         if self.backend == 'native':
             for n, kind in enumerate(self.kinds, 2):
                 brief = valid_brief(self.job, 'build-' + kind)

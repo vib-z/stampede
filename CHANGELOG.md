@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A new Claude agent no longer waits at Claude's MCP prompt.** Claude Code asks once per folder about a project MCP server it has not seen ("New MCP server found in this project"), and until someone answered in the pane, the agent sat there. Now `stampede new` and `start` read a new Claude agent's screen on every backend (the Herdr TUI, Herdr Core relay and native, Rex), and when it shows that prompt for one server with the default, "Continue without using this MCP server", selected, press Enter once and print `Claude asked about a new project MCP server: stampede pressed Enter on its default, "Continue without using this MCP server"`. That choice turns no server on. Nothing else gets a key: the checklist Claude shows for two or more servers (Enter there turns them all on), folder trust, Codex's update prompt, a login and any unknown screen stay held as before. A native job's Claude helper is checked in the background (`_mcp-skip`, logged to `<job>/mcp-skip.log`), so `next` never waits on it. Tested with screens read live from Claude Code 2.1.352 and with the fakes, and live on Rex 1.0.2 ([docs/SAFETY.md](docs/SAFETY.md#always-true)).
+
 ## 0.3.1 (17 Dec 2026)
 
 stampede finds the Rex CLI where Rex installs it or where `REX` says, even in a shell where `rex` is not on `PATH`, such as one over `ssh`. To update: `stampede update`, or `herdr plugin update stampede --yes` in a plugin install.

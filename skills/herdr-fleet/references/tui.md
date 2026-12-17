@@ -51,7 +51,7 @@ herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 - `start` renames the pane, adds auto mode, the job's hooks, `--add-dir <job>` and the start record, then sends the brief pointer. `--kind`, `--model` and `--effort` default to the role.
 - Before the first start in a repo: `herdr-trust <repo dir>` (its worktrees are covered).
 - `BLOCKED <agent>: clear the startup dialog ...`: clear it ([unattended-setup.md](unattended-setup.md#startup-dialogs-the-lead-clears)), then send the printed `stampede tell` line.
-- Read every new agent's screen before its first prompt: Herdr reports most startup dialogs as `idle`.
+- Read every new agent's screen before its first prompt: Herdr reports most startup dialogs as `idle`. Claude's prompt about one new MCP server is the one `start` clears itself.
 - With no [unattended setup](unattended-setup.md), or a start the classifier denies: finish every other step, then give the owner the exact lines to run as `!` commands.
 - Restart a lead on the other CLI: `stampede start <job> <lead> --kind claude|codex --pane <its pane> --brief <job>/briefs/<lead>.md`.
 

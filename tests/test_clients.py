@@ -315,7 +315,12 @@ class Outcomes(unittest.TestCase):
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
             if job.on_rex:  # both workers split in the lead tab
                 self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split'])
+            self.no_key(job)
         self.outcome('O3', check)
+
+    def no_key(self, job):
+        """No start presses a key: the fakes show no Claude MCP prompt, the one screen a start answers (tests/test_mcp_prompt.py)."""
+        self.assertEqual(job.pressed, [], 'a start pressed a key with no MCP prompt on the screen')
 
     def native_helpers(self, job, runs):
         """O3 on a native job: claude and codex helpers as Core children of the lead, a program helper the same way, and
@@ -340,6 +345,7 @@ class Outcomes(unittest.TestCase):
         self.assertEqual([place(n) for n in (Job.LEAD, 'build-claude', 'build-codex', 'watch-ci')],  # the owner's 2x2 on main
                          [('main', '1', None, None), ('main', '2', 'right', Job.LEAD), ('main', '3', 'down', 'build-claude'),
                           ('main', '4', 'down', Job.LEAD)])
+        self.no_key(job)
 
     def heard(self, job):
         """What reached the lead: its inbox file, or on a native job what Core typed into its terminal."""

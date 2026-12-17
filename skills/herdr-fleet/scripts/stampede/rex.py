@@ -204,14 +204,14 @@ def wait_started(session, block, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
     none at its trust dialog, and a slow start none yet). Until the pane works, its screen is read too: on Claude's MCP
-    prompt with the safe choice selected (tui.claude_mcp_prompt) stampede presses Enter once, never twice."""
+    prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Enter once, never twice."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
     pressed = False
     while True:
         state = status(session, block).get('state', '')
-        if not pressed and state != 'working' and tui_.claude_mcp_prompt(screen(session, block)):
+        if not pressed and state != 'working' and base_.claude_mcp_prompt(screen(session, block)):
             rex('send-key', '-s', session, '-b', block, 'enter')
-            print(tui_.MCP_SKIPPED)
+            print(base_.MCP_SKIPPED)
             pressed = True
             continue
         if state in READY + ('working',):

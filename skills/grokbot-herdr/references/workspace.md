@@ -24,7 +24,8 @@ After every start, read the screen once: `herdr agent read <name> --source visib
 | dialog | do |
 |---|---|
 | Codex "Update available" | `herdr agent send-keys <name> esc`. Never Enter: the default, "Update now", runs npm |
-| Claude "New MCP server found in this project" | `herdr agent send-keys <name> enter` on the default, "Continue without using this MCP server" |
+| Claude "New MCP server found in this project" (one server) | nothing: `stampede new` and `start` press Enter on it, only on the default, "Continue without using this MCP server" |
+| Claude "2 new MCP servers found in this project" (a checklist, every server ticked) | `herdr agent send-keys <name> esc` rejects them all. Never Enter: it turns on every ticked server |
 | login, payment, account switch, anything unfamiliar | stop and ask the owner |
 
 - In a folder `herdr-trust` refuses (not a git repo), prevent the MCP dialog before the start: write `{"disabledMcpjsonServers": ["<server>"]}` to `<cwd>/.claude/settings.local.json`.
