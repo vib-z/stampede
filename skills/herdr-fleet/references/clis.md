@@ -25,7 +25,7 @@ What `stampede start` passes each CLI, and each one's quirks. Which model to pic
 
 ## Codex (`--kind codex`)
 
-- Models `gpt-6.2-sol` (workhorse) and `gpt-6.2-astra` (frontier). Effort: `-c 'model_reasoning_effort="<level>"'`, `low` to `ultra`.
+- Models `gpt-6.2-sol` (workhorse), `gpt-6.2-astra` (frontier) and `gpt-6.3-astra` (a Codex lead's default). Effort: `-c 'model_reasoning_effort="<level>"'`, `low` to `ultra`.
 - A bare `codex` may run with full access and no approvals, by the owner's own config: always start it through `stampede start`.
 - `--approve-for-me` keeps writes inside the cwd's sandbox (`/tmp` too); each other folder needs an `--add-dir` (`stampede start` adds the job folder). Dropping the flag means full access: only on the owner's OK.
 - `--search` turns on web search. Quit with `/quit`, never `/exit`; never `ctrl+c` an empty idle prompt (it quits).
@@ -44,9 +44,13 @@ Run one when the plan or the owner names it. The owner's prerequisites, never do
 |---|---|---|
 | `hermes` | `--reasoning <level>` (`none` to `ultra`); `-m` overrides `~/.hermes/config.yaml`; `--yolo` only with `--yolo-in` | `/exit`; session id after the first turn. No `STALL?` cover. Herdr 0.9.5 does not detect Hermes 0.22.5, so a handed start ends `FAILED` (end it with `/exit`). |
 | `kimi` | `-y`; `-m <model>`; no effort flag | `/exit`; its trust dialog shows `idle`; it stays `working` after an error turn. |
-| `gemini` | `--approval-mode auto_edit` | Optional. Its sign-in picker shows `idle`, and keys there press "Sign in with Google": close the pane you made. Updates itself through npm. |
+| `gemini` | `--approval-mode auto_edit`; as a lead also `-m <model>`, no effort flag (`gemini --help`, 0.74.0) | Optional. Its sign-in picker shows `idle`, and keys there press "Sign in with Google": close the pane you made. Updates itself through npm. |
 | `cursor` | `--model <model>` (`--force` only if `cursor-agent --help` lists it) | With the keychain locked it exits at once and the start returns `timeout`. Check its flags with `cursor-agent --help` first. |
-| `grok` | | Not a herdr agent. |
+| `grok` | as a lead only: `--permission-mode auto`, `-m <model>`, `--reasoning-effort <level>` (`grok --help`, 2.0.21) | Herdr 0.9.5 lists it (`herdr agent start --help`); not a worker kind. |
+
+**Any of them as the lead**, on the Herdr TUI: `stampede new --lead <kind>` takes any agent `herdr agent start --help` lists.
+It gets the flags above (a Cursor lead has no stop hook: its own turn would wake it), never a never-ask or yolo flag.
+A kind not in this table gets only the setting `lead.<kind>.args`; stampede refuses a model or effort it has no flag for.
 
 On Herdr Core, Cursor, Hermes and Kimi run as a program (`stampede start <job> <name> -- <cli> ...`, [core.md](core.md#start-a-helper)); only a `--core --relay` job hands them to a TUI pane ([core-relay.md](core-relay.md#hand-an-agent-to-a-tui-pane)).
 
@@ -54,7 +58,7 @@ On Herdr Core, Cursor, Hermes and Kimi run as a program (`stampede start <job> <
 
 - The session id: `herdr agent get <name> | jq -r .result.agent.agent_session.value`. Claude has it at start; Codex, Hermes and Kimi after their first turn: record it in the register then.
 - Each CLI prints its resume command on exit: `claude --resume <id>`, `codex resume <id>`, `hermes --resume <id>`, `kimi -S <id>`.
-- `reopen.sh` resumes them all ([tui.md](tui.md#reopen-record)).
+- `reopen.sh` resumes them all ([tui.md](tui.md#reopen-record)); an agent of another kind starts fresh there, with its brief pointer sent again.
 
 ## zsh and herdr flags
 

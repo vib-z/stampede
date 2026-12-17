@@ -591,7 +591,7 @@ def record_yes(job, ident, sha, by, asked=None):
 
 def pane_yes(job):
     """True when a yes typed in the lead's pane can only be the owner's: a Claude lead on the Herdr TUI or Rex (stampede
-    never types into a Rex lead: its inbox is a file and it is its session's focused pane). fleet-job types inbox lines
+    never types into a Claude lead on Rex: its inbox is a file and it is its session's focused pane). fleet-job types inbox lines
     into a Codex lead's pane, and on Herdr Core anything can type, so there only gate-ok's recorded yes counts."""
     return job_.backend(job) in ('tui', 'rex') and job_.lead_kind(job) == 'claude'
 

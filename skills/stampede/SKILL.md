@@ -11,7 +11,7 @@ Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). G
 
 ## Steps
 
-1. **Size it** by herdr-fleet's sizing rule ([SKILL.md](../herdr-fleet/SKILL.md)). Small: do it here, or in one tagged Herdr pane, with no job. Big: go on.
+1. **Size it** by herdr-fleet's sizing rule ([SKILL.md](../herdr-fleet/SKILL.md), the lead's playbook). Small: do it here, or in one tagged Herdr pane, with no job. Big: go on.
 2. **Check:** `stampede doctor`. A `PROBLEM` stops you; a `warn` is the owner's to fix.
 3. **Repo:** `R=$(git rev-parse --show-toplevel)`, unless the owner names another. It must sit under the trust root (`stampede config show`). Then `herdr-trust "$R"`.
 4. **Ask file**, outside the repo (`ASK=$(mktemp)`): the owner's words and, when the plan was worked out here, the agreed plan and every fact the lead must not miss. It is the source of truth.
@@ -25,11 +25,12 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 ```
 
    - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md): it finds `rex` off PATH too), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
-   - `--lead codex` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
+   - `--lead <kind>` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
    - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).
    - On Core, drop `--front-door` only if the owner watches the lead's terminal. `--core --relay` only to hand Cursor, Hermes or Kimi to a TUI pane ([core-relay.md](../herdr-fleet/references/core-relay.md)); it refuses `--front-door`.
-6. **Read what it prints.** `<lead> <job dir>`: tell the owner the lead's name and, on the TUI, the workspace label. `BLOCKED <lead>: ...` on the TUI: `herdr agent read <lead> --source visible --lines 30`, clear the startup dialog, then send the `stampede tell` line it printed. Any other `BLOCKED` or `NOT READY`: do what the line says; never start a second lead. Exit 2: refused, nothing made.
+6. **Read what it prints.** `<lead> <job dir>`: tell the owner the lead's name and, on the TUI, the workspace label. `BLOCKED <lead>: ...` on the TUI: `herdr agent read <lead> --source visible --lines 30`, clear the dialog, then send the `stampede tell` line it printed. Any other `BLOCKED` or `NOT READY`: do what the line says; never start a second lead. Exit 2: nothing made.
+   - A note that a newer release is out: the job started; [pass it on](../../remote/README.md#update-note).
 7. **Relay** (a `--front-door` job): run `stampede wait <job dir>` in the background, and again after each return, until the job is done.
 
 | `wait` returns | do |
@@ -44,7 +45,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 | `LEAD_GONE` | TUI: look at its workspace, tell the owner. Core: `stampede tree <job dir>`, then `stampede reopen <job dir>` or tell the owner |
 | `TIMEOUT` (exit 3) | wait again |
 
-8. **Pass the owner's words on:** `stampede tell <job dir> lead "<their words, verbatim>"`. `DELIVERED`: the lead reads it from its inbox. `SUBMITTED`: Core typed it into the lead's terminal. `BLOCKED_ON_CARD` (exit 3): queued behind a card; handle the card first. `FAILED`: nothing went.
+8. **Pass the owner's words on:** `stampede tell <job dir> lead "<their words, verbatim>"`. `DELIVERED`: in the lead's inbox. `SUBMITTED`: typed into its terminal. `BLOCKED_ON_CARD` (exit 3): queued behind a card; handle the card first. `FAILED`: nothing went.
 
 ## Hard rules
 
@@ -58,7 +59,6 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 
 ## Read when
 
-- Sizing and the lead: [herdr-fleet](../herdr-fleet/SKILL.md).
 - The lead's side of the outbox: [front-door.md](../herdr-fleet/references/front-door.md).
 - A front door on Core: [CORE-NATIVE.md, Front door](../../docs/CORE-NATIVE.md#front-door) and [core.md](../herdr-fleet/references/core.md).
-- Front doors other than this chat: [remote/README.md](../../remote/README.md).
+- Other front doors: [remote/README.md](../../remote/README.md).

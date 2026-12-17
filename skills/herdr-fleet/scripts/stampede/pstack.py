@@ -108,8 +108,9 @@ def brief_text(job, kind=None, end=' '):
 
 
 def missing(settings, kind, repo=None, core=False):
-    """stampede new's one line when dev.pstack is on and the lead's CLI has no pstack: the job runs without it."""
-    if not settings.get('dev.pstack') or find(kind, repo, lead_env(core)):
+    """stampede new's one line when dev.pstack is on and the lead's CLI has no pstack: the job runs without it. pstack
+    exists for Claude and Codex only, so a lead of any other kind gets no line."""
+    if not settings.get('dev.pstack') or kind not in INSTALL or find(kind, repo, lead_env(core)):
         return ''
     return (f'note: pstack is not installed for a {NAMES[kind]} lead, so this job runs without it. To use it for coding jobs: '
             f'{INSTALL[kind]}. To stop this line: stampede setup --pstack no')

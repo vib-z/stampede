@@ -6,7 +6,7 @@ and a yes came: typed at the last prompt (Enter alone is a no), or --yes on the 
 import difflib, json, os, sys
 from collections import namedtuple
 
-from . import agents as agents_, out as out_, pstack as pstack_, settings as settings_
+from . import agents as agents_, base as base_, out as out_, pstack as pstack_, settings as settings_
 
 HEADER = ('# stampede settings, written by `stampede setup`. Edit this file by hand, or run setup again.\n'
           '# Every key with its default: config.example in the stampede checkout. What applies now: stampede config show\n')
@@ -28,8 +28,25 @@ def yes_no(answer):
 
 def lead_model(answer, values, rules):
     if not answer.isprintable() or ' ' in answer:
-        raise ValueError(f'a model is one word, such as {values["lead." + values["lead.kind"] + ".model"]}, not {answer!r}')
+        raise ValueError(f'a model is one word, such as {settings_.DEFAULTS["lead.claude.model"]}, not {answer!r}')
+    agents_.check_lead_flags(values['lead.kind'], answer, None)
     return answer
+
+
+def lead_kind(answer):
+    if not base_.NAME.fullmatch(answer):
+        raise ValueError(f'it takes an agent\'s name in lowercase, such as claude, codex or hermes, not {answer!r}')
+    return answer
+
+
+def lead_effort(answer, values):
+    agents_.check_lead_flags(values['lead.kind'], None, answer)
+    return one_of(answer, settings_.EFFORTS)
+
+
+def lead_value(values, field):
+    """The lead's model or effort in values, empty for a kind with no default."""
+    return values.get(f'lead.{values["lead.kind"]}.{field}', '')
 
 
 def worker_effort(answer, values, rules):
@@ -58,13 +75,13 @@ QUESTIONS = (
     Question('pstack', 'pstack for coding jobs', 'yes or no',
              'Use pstack for coding jobs? It is a set of working rules for a coding agent. yes or no',
              lambda v: 'yes' if v['dev.pstack'] else 'no', lambda a, v, r: {'dev.pstack': yes_no(a)}),
-    Question('lead', 'the agent that leads a job', 'claude or codex', 'Which agent leads a job? claude or codex',
-             lambda v: v['lead.kind'], lambda a, v, r: {'lead.kind': one_of(a, settings_.CHOICES['lead.kind'])}),
+    Question('lead', 'the agent that leads a job', 'claude or codex (recommended), or any agent Herdr starts',
+             'Which agent leads a job? claude or codex (recommended), or any agent Herdr starts, such as hermes',
+             lambda v: v['lead.kind'], lambda a, v, r: {'lead.kind': lead_kind(a)}),
     Question('lead-model', "the lead's model", f'a model of that agent, such as {settings_.DEFAULTS["lead.claude.model"]}', "The lead's model",
-             lambda v: v[f'lead.{v["lead.kind"]}.model'], lambda a, v, r: {f'lead.{v["lead.kind"]}.model': lead_model(a, v, r)}),
+             lambda v: lead_value(v, 'model'), lambda a, v, r: {f'lead.{v["lead.kind"]}.model': lead_model(a, v, r)}),
     Question('lead-effort', "the lead's effort", EFFORTS, f"The lead's effort: {EFFORTS}",
-             lambda v: v[f'lead.{v["lead.kind"]}.effort'],
-             lambda a, v, r: {f'lead.{v["lead.kind"]}.effort': one_of(a, settings_.EFFORTS)}),
+             lambda v: lead_value(v, 'effort'), lambda a, v, r: {f'lead.{v["lead.kind"]}.effort': lead_effort(a, v)}),
     Question('worker-effort', "every worker's effort", EFFORTS, "Every worker's effort", shared,
              lambda a, v, r: {f'roles.{role}.effort': worker_effort(a, v, r) for role in roles(v)}),
     Question('backend', 'where jobs run', 'tui, core, rex or auto',
@@ -94,7 +111,7 @@ def answers(given, ask, say):
             try:
                 new = q.keys(raw.strip(), values, rules) if raw and raw.strip() else {}
                 if q.name == 'lead-model' and (new or 'lead.kind' in changes):
-                    agents_.check_lead_model(rules, {**values, **new}[f'lead.{values["lead.kind"]}.model'], suggest=False)
+                    agents_.check_lead_model(rules, lead_value({**values, **new}, 'model'), suggest=False)
                 break
             except ValueError as error:
                 if not typed or raw is None:  # a flag, or a kept answer with no one left to ask
@@ -114,7 +131,9 @@ def summary():
         lines.append(f'  {key} = {json.dumps(now.get(key))}  ({now.source(key)})')
     lines.append(f'  every worker\'s effort = {json.dumps(effort)}' if effort != 'mixed' else
                  '  the workers\' efforts differ by role: stampede config show')
-    if now.get('dev.pstack'):
+    if now.get('dev.pstack') and kind not in pstack_.NAMES:
+        lines.append(f'pstack is for a Claude or Codex lead: a {kind} lead runs coding jobs without it')
+    elif now.get('dev.pstack'):
         found = pstack_.find(kind)
         lines.append(f'pstack: {found.how}' if found else
                      f'pstack is not installed for a {pstack_.NAMES[kind]} lead yet. Install it with: {pstack_.INSTALL[kind]}')

@@ -266,6 +266,26 @@ class ReopenSnapshot(unittest.TestCase):
         self.assertIn(f'herdr-send lead-demo You are lead-demo in a stampede fleet. Read {self.job}/lead.md and do everything it says.', calls)
         self.assertEqual(calls.count('herdr-send'), 2)    # review-api has no brief recorded
 
+    def test_a_lead_of_a_kind_with_no_known_resume_starts_fresh_with_its_brief(self):
+        self.panes[0].update(agent='hermes')
+        self.panes[0]['agent_session']['agent'] = 'hermes'
+        self.panes[1].update(agent='opencode')
+        self.panes[1]['agent_session']['agent'] = 'opencode'
+        self.run_cmd('record', str(self.job), 'lead-demo', 'hermes', str(self.job / 'lead.md'), '--')
+        self.run_cmd('record', str(self.job), 'build-api', 'opencode', str(self.job / 'build-api.md'), '--', '--model', 'x/big')
+        self.state(workspaces=[{'workspace_id': 'wJ', 'label': 'demo-job', 'tokens': {'owner': 'bot-alpha'}}])
+        self.run_cmd('wJ', str(self.job))
+        self.state(workspaces=[])
+        r, calls = self.reopen()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        starts = [l for l in calls.splitlines() if l.startswith('agent start')]
+        self.assertIn('agent start lead-demo --kind hermes --pane', starts[0])
+        self.assertTrue(starts[0].endswith('-- --resume s-lead'), starts)                     # Hermes resumes as it did
+        self.assertTrue(any(l.startswith('agent start build-api --kind opencode') and l.endswith('--timeout 90000 -- --model x/big')
+                            for l in starts), starts)                                         # opencode: fresh, its own flags
+        self.assertIn(f'herdr-send build-api You are build-api in a stampede fleet. Read {self.job}/build-api.md', calls)
+        self.assertNotIn('herdr-send lead-demo', calls)
+
     def test_refuses_when_label_is_open(self):
         self.snapshot_all()
         self.state(workspaces=[{'workspace_id': 'wK', 'label': 'demo-job'}])

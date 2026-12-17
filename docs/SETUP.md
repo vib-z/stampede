@@ -131,6 +131,20 @@ stampede 0.3.1 is out, this is 0.3.0: run stampede update
 - Any failure (offline, rate-limited, a malformed reply) prints nothing, and is kept too.
 - Turn the check off with `export STAMPEDE_NO_UPDATE_CHECK=1` ([Configure](CONFIGURE.md)). How a release is made: [RELEASING.md](../RELEASING.md).
 
+**At `new`.** The same check runs before `stampede new` makes anything. When a newer release is out, `new` prints a note on stderr, once per release, then starts the job all the same:
+
+```text
+stampede 0.3.2 is out, this is 0.3.1: run stampede update
+What is new in 0.3.2:
+  <the first 15 lines of the release's notes>
+  https://github.com/vib-z/stampede/releases/tag/v0.3.2
+The job starts on 0.3.1 all the same.
+```
+
+- The notes come from the same reply, and are kept beside it for the day. With no notes, the "What is new" lines are left out.
+- It never asks, never waits, never changes the exit code and never updates. stdout is as without it. With `--json` the object gains an `update` fact ([CLI-JSON](CLI-JSON.md#facts)).
+- Once per release: the tag goes in `${XDG_CACHE_HOME:-~/.cache}/stampede/noted-release`, and the note comes back only for a newer release. A front door passes it to you once ([Update note](../remote/README.md#update-note)).
+
 **`stampede update`** updates only a clean checkout on `main`, and never overwrites a file of yours.
 - It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.0 -> 0.3.1`.
 - It refuses, says why and changes no file when the checkout has local changes or untracked files, is on another branch, or holds an ignored file at a path the update adds.
@@ -202,7 +216,7 @@ stampede setup: your default preferences for new jobs.
 Press Enter to keep the answer in [brackets]. Nothing is saved before the end.
 
 1 of 7  Use pstack for coding jobs? It is a set of working rules for a coding agent. yes or no [yes]:
-2 of 7  Which agent leads a job? claude or codex [claude]:
+2 of 7  Which agent leads a job? claude or codex (recommended), or any agent Herdr starts, such as hermes [claude]:
 3 of 7  The lead's model [<model id>]:
 4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]:
 5 of 7  Every worker's effort [medium]:
@@ -241,9 +255,9 @@ The command prints your home folder in full where this page shows `~`, and the m
 | question | flag | answers | the setting it writes |
 |---|---|---|---|
 | pstack for coding jobs | `--pstack` | `yes` or `no` | `dev.pstack` |
-| which agent leads a job | `--lead` | `claude` or `codex` | `lead.kind` |
-| the lead's model | `--lead-model` | a model of that agent program | `lead.claude.model` or `lead.codex.model`, for the agent that leads |
-| the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra` | `lead.claude.effort` or `lead.codex.effort` |
+| which agent leads a job | `--lead` | `claude` or `codex` (recommended), or any agent Herdr starts, such as `hermes` | `lead.kind` |
+| the lead's model | `--lead-model` | a model of that agent program, where stampede knows its model flag | `lead.<kind>.model`, for the agent that leads |
+| the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, where stampede knows its effort flag | `lead.<kind>.effort` |
 | every worker's effort | `--worker-effort` | the same levels | `roles.<role>.effort`, for every role |
 | where jobs run | `--backend` | `tui`, `core`, `rex` or `auto` | `backend` |
 | when the work is reviewed | `--review` | `end`, `each` or `none` | `review.step` |

@@ -1,0 +1,30 @@
+
+  >_ OpenAI Codex (v0.177.3)
+     ~/code/herdr-jobs/jobs/2026-12-17-local-lead-agents-1217/scratch/live/repo
+  permissions: YOLO mode
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+› fix the login bug
+────────────────────────────────────────────────────────────────────────────────
+  GPT-6.3-Astra xhigh · ~/code/herdr-jobs/jobs/2026-12-17-local-lead-agents-
+  1217/scratch/live/repo
+  tab to queue message

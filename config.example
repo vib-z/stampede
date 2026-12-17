@@ -11,16 +11,19 @@ jobs_root = "~/code/herdr-jobs"  # every job folder goes in <root>/jobs/<date>-<
 trust_root = "~/code"            # herdr-trust trusts repos only under this folder; a Core job's repo must be there (user only; env FLEET_TRUST_ROOT)
 
 [lead]
-kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex; --fork takes claude (env FLEET_LEAD_KIND)
+kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any agent Herdr starts, on the Herdr TUI; --fork takes claude (env FLEET_LEAD_KIND)
 forbid = []      # models that may not lead a job: new and a restarted lead refuse one, however it was chosen (user only; env FLEET_LEAD_FORBID, comma-separated)
 allow = []       # when set, the only models that may lead a job: new and a restarted lead refuse any other, however it was chosen (user only; env FLEET_LEAD_ALLOW, comma-separated)
 
+# [lead.<kind>] for a lead of any kind: model and effort (strings; empty is the CLI's own default), and args, a list of
+# the CLI's own flags added after stampede's, such as args = ["--model", "<model>"] for a CLI stampede has no model flag for
+# (args is user only: never taken from a repo's .stampede.toml).
 [lead.claude]
 model = "claude-opus-5-5"  # a Claude lead's model (env FLEET_LEAD_MODEL, when it is not a gpt-... model)
 effort = "xhigh"           # a Claude lead's effort (env FLEET_LEAD_EFFORT, with that model or none)
 
 [lead.codex]
-model = "gpt-6.2-sol"  # a Codex lead's model (env FLEET_LEAD_MODEL, when it is a gpt-... model)
+model = "gpt-6.3-astra"  # a Codex lead's model (env FLEET_LEAD_MODEL, when it is a gpt-... model)
 effort = "xhigh"       # a Codex lead's effort (env FLEET_LEAD_EFFORT, with a gpt-... model)
 
 [dev]  # coding jobs: a feature, a fix, a refactor or a code review
@@ -84,7 +87,7 @@ sections = ["Goal", "Why", "Inputs", "Constraints", "Done when", "Report back", 
 
 [helpers]
 max = 12       # a Core job: helpers that may work at once in the lead's tree; more starts queue; <job>/max-helpers wins (env STAMPEDE_MAX_HELPERS)
-layout = "grid"  # a Core job: how a tab's terminals split: grid (2 right of 1, 3 below 2, 4 below 1), columns (each right of the one before) or rows (each below)
+layout = "grid"  # a Core or Rex job: how a tab's panes split: grid (2 right of 1, 3 below 2, 4 below 1; on Rex, the largest pane, right if wide, else below), columns (each right of the one before) or rows (each below)
 tab_panes = 4  # a Core job: live terminals per layout tab label (main, main-2, ...) before the next (env STAMPEDE_TAB_PANES)
 
 [timeouts]
@@ -130,6 +133,6 @@ close_after = 600   # seconds the workspace stays open after every agent went id
 # HC_SOCKET=  # that core's socket; empty is Core's default path for the session
 # REX=rex  # the Rex CLI, 0.1.0-preview.25 or later (API revision 24); unset: rex on PATH, then $REX_BIN_DIR/rex, then where Rex installs it; install.sh saves the one it finds here (docs/REX.md#the-rex-cli)
 # STAMPEDE_APP_SPACE=0  # 1: every new --core --relay job labels its agents for the Herdr app
-# STAMPEDE_NO_UPDATE_CHECK=0  # 1 turns the daily check for a newer release off
-# STAMPEDE_UPDATE_URL=https://api.github.com/repos/vib-z/stampede/releases/latest  # where it reads the latest release
+# STAMPEDE_NO_UPDATE_CHECK=0  # 1 turns every check for a newer release off: the daily notice, and the note new prints
+# STAMPEDE_UPDATE_URL=https://api.github.com/repos/vib-z/stampede/releases/latest  # where it reads the latest release and its notes, at most once a day
 # HERDR_EVENTS_OWNER is set per command by a bot, never here: at stampede new it names the bot that started the job.

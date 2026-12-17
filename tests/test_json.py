@@ -6,6 +6,7 @@ import ast, json, os, re, shutil, subprocess, sys, tempfile, threading, time, un
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clients_run  # noqa: E402

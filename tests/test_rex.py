@@ -3,12 +3,13 @@ to tests/fake_rex.py; nothing here starts a program or touches a real Rex."""
 import argparse, contextlib, fcntl, io, json, os, subprocess, sys, threading, time, unittest
 from pathlib import Path
 from unittest import mock
+os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, ROOT, SHA, git  # noqa: E402
 from quiet import setUpModule, tearDownModule  # noqa: E402,F401
 from test_core_relay import Shell  # noqa: E402
-from stampede import cli as cli_, gates as gates_, herdrapi as herdrapi_, hooks as hooks_, job as job_, owner as owner_, rex as rex_, \
+from stampede import agents as agents_, cli as cli_, gates as gates_, herdrapi as herdrapi_, hooks as hooks_, job as job_, owner as owner_, rex as rex_, \
     settings as settings_, tui as tui_  # noqa: E402
 
 FAKE_REX = ROOT / 'tests/fake_rex.py'
@@ -365,10 +366,7 @@ class New(JobCase):
             self.assertIn(f'--rex runs the job on Rex, and {flag[0]} is for another backend', err)
         self.assertIsNone(self.job_of())
 
-    def test_a_codex_lead_a_bots_front_door_and_a_rex_that_is_not_running_are_refused_before_anything_is_made(self):
-        code, out, err = self.new('--lead', 'codex')
-        self.assertEqual(code, 2)
-        self.assertIn('a Rex job runs a Claude lead', err)
+    def test_a_bots_front_door_and_a_rex_that_is_not_running_are_refused_before_anything_is_made(self):
         code, out, err = self.new('--front-door', HERDR_EVENTS_OWNER='grokbot')
         self.assertEqual(code, 2)
         self.assertIn("this job is the bot grokbot's (HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door", err)
@@ -493,6 +491,86 @@ class Start(JobCase):
         code, out, err = self.start('build-db')
         self.assertEqual(code, 0, err)
         self.assertIn('BLOCKED build-db: Rex shows it at a dialog: clear it in its Rex pane (tab lead)', out)
+
+
+class Grid(JobCase):
+    """Where a pane goes: helpers.layout grid splits the tab's largest pane, right when it is wide, else below."""
+
+    def start(self, job, agent, tab='g'):
+        code, out, err = self.cli('start', job, agent, '--kind', 'codex', '--brief', self.brief(job, agent), '--tab', tab)
+        self.assertEqual(code, 0, out + err)
+        return self.agent_block(job, agent)
+
+    def splits(self):
+        """(anchor, direction) of each split so far; every one keeps the owner's focus where it is."""
+        rows = self.rex_calls('split')
+        for row in rows:
+            self.assertIn('--focus=false', row)
+        return [(row[row.index('-b') + 1], row[row.index('--split') + 1]) for row in rows]
+
+    def window(self, job, tab='g'):
+        data = rex_.load(job)
+        return self.rex_state()['sessions'][data['session']]['windows'][data['tabs'][tab]]
+
+    def test_four_agents_make_a_two_by_two_grid_and_a_fifth_splits_a_quarter_right(self):
+        job = self.made()
+        one = self.start(job, 'build-1')
+        self.assertEqual(len(self.rex_calls('run')), 1, 'a tab\'s first agent opens it')
+        self.assertEqual(self.splits(), [])
+        two = self.start(job, 'build-2')
+        three = self.start(job, 'build-3')
+        four = self.start(job, 'build-4')
+        self.start(job, 'build-5')
+        self.assertEqual(self.splits(), [(one, 'right'), (two, 'below'), (one, 'below'), (four, 'right')])
+        self.assertEqual(len(self.rex_calls('session')), 4, 'one look at the layout per pane split, none for a new tab')
+        self.assertEqual(len(self.rex_calls('run')), 1)
+        self.assertEqual(rex_.load(job)['agents']['build-3'], {'block': three, 'tab': 'g'}, 'the record keeps its shape')
+
+    def test_the_layout_as_it_is_decides_after_the_owner_resized_or_closed_a_pane(self):
+        job = self.made()
+        one, two = self.start(job, 'build-1'), self.start(job, 'build-2')
+        state = self.rex_state()
+        data = rex_.load(job)
+        state['sessions'][data['session']]['windows'][data['tabs']['g']]['tree']['ratio'] = 0.7  # the owner widened build-1
+        self.rex_shape(**state)
+        self.start(job, 'build-3')
+        self.assertEqual(self.splits()[-1], (one, 'right'), 'build-1 is the largest, and wide')
+        job2 = self.made(name='closed')
+        one = self.start(job2, 'build-1')
+        two, three, four = (self.start(job2, f'build-{n}') for n in (2, 3, 4))
+        state = self.rex_state()
+        del state['blocks'][two]  # the owner closed the top right pane: build-3 takes the whole right half
+        self.rex_shape(**state)
+        self.start(job2, 'build-5')
+        self.assertEqual(self.splits()[-1], (three, 'below'))
+
+    def test_a_layout_that_cannot_be_read_splits_right_of_the_newest_agent_still_there(self):
+        for how in ('fail', 'bare'):
+            job = self.made(name='demo-' + how)
+            one, two = self.start(job, 'build-1'), self.start(job, 'build-2')
+            state = self.rex_state()
+            del state['blocks'][two]
+            state['sessions'][rex_.load(job)['session']]['inspect'] = how
+            self.rex_shape(**state)
+            self.start(job, 'build-3')
+            self.assertEqual(self.splits()[-2:], [(two, 'right'), (one, 'right')], how)
+
+    def test_columns_and_rows_split_the_tabs_last_agent_and_never_read_the_layout(self):
+        for layout, how in (('columns', 'right'), ('rows', 'below')):
+            job = self.made('--set', 'helpers.layout=' + layout, name='demo-' + layout)
+            before = len(self.rex_calls('session'))
+            one = self.start(job, 'build-1')
+            two, three = self.start(job, 'build-2'), self.start(job, 'build-3')
+            self.assertEqual(self.splits()[-2:], [(one, how), (two, how)], layout)
+            self.assertEqual(len(self.rex_calls('session')), before, layout)
+
+    def test_the_reader_takes_rexs_own_layout_json(self):
+        seen = json.loads((ROOT / 'tests/fixtures/rex-session-inspect.json').read_text())
+        window = seen['windows'][0]['window_id']
+        rects = rex_.rects(seen, window)
+        self.assertEqual(len(rects), 4)
+        self.assertEqual(rects['block:2'], [0.25, 0, 0.25, 1])
+        self.assertEqual(rex_.rects(seen, 'window:none'), {})
 
 
 class Owner(JobCase):
@@ -1289,6 +1367,140 @@ class DeliverRex(JobCase):
             tui_.mark_read(self.made_job, 'lead-demo', path.resolve(), end, lines)
         self.assertEqual(tui_.deliver(self.made_job), 0)
         self.assertEqual((self.made_job / 'inbox.log').read_text().splitlines(), ['TURN build-x'])
+
+
+class CodexLead(JobCase):
+    """A Codex lead on Rex: a typed lead. Its pointer is its first prompt, each new inbox line is typed into its pane, the
+    session's focused pane (rex.TYPE_INTO_FOCUSED_LEAD), once it is idle with an empty prompt, and only the recorded yes counts."""
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (('DELIVER_EVERY', 0.05), ('DELIVER_FOR', 0.5)):
+            mock.patch.object(tui_, name, value).start()
+        self.gave_up = mock.patch.object(tui_, 'gave_up').start()
+
+    def codex_job(self, *flags, **env):
+        job = self.made('--lead', 'codex', *flags, **env)
+        self.lead_block = self.agent_block(job, 'lead-demo')
+        self.block(self.lead_block, screen=CODEX_EMPTY, records=[{'state': 'idle', 'updated_at': 't1'}])
+        return job
+
+    def typed(self):
+        return self.rex_state()['blocks'][self.lead_block]['sent']
+
+    def test_new_starts_codex_as_the_lead_with_its_hooks_network_and_pointer_and_records_it(self):
+        job = self.codex_job()
+        (new,) = self.rex_calls('new')
+        program = new[new.index('--') + 1:]
+        cli = program.index(str(self.bin / 'codex'))
+        args = program[cli + 1:]
+        self.assertIn('"hook", "--agent", "lead-demo", "codex-notify"', ' '.join(args))
+        self.assertIn('sandbox_workspace_write.network_access=true', args)
+        model, effort = agents_.lead_model('codex', job=job)
+        self.assertEqual(args[args.index('-m') + 1], model)
+        self.assertIn(f'model_reasoning_effort="{effort}"', args)
+        self.assertEqual(program[-1], f'You are lead-demo. Read {job / "briefs/lead-demo.md"} and do everything it says.')
+        self.assertEqual(job_.roster(job), ({'lead-demo': 'codex'}, 'lead-demo'))
+        self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'its pointer is its first prompt: nothing typed')
+
+    def test_its_brief_is_a_typed_leads_for_a_job_started_locally_a_bots_and_a_front_doors(self):
+        for n, (flags, env, says) in enumerate((
+                ((), {}, ('no gate can be approved: stop at the gate and say so in your report',
+                          'an undecided question is your last message, and the owner answers in your pane')),
+                ((), {'HERDR_EVENTS_OWNER': 'grokbot'}, ('it goes back to grokbot, which asks the owner in chat',
+                                                         'Ask the owner with: fleet-job ask')),
+                (('--front-door',), {}, ('it goes to the front door, which asks the owner', 'Ask the owner with: fleet-job ask')))):
+            job = self.made('--lead', 'codex', *flags, name=f'demo{n}', **env)
+            brief = (job / f'briefs/lead-demo{n}.md').read_text()
+            for text in (*says, f'This job runs on Rex, in the session stampede-demo{n}',
+                         f'fleet-job types each new line of {job / "inbox.log"}', 'marked as from fleet-job, once you are idle',
+                         "so a yes typed here, an agent's word or a relayed yes never counts"):
+                self.assertIn(text, brief, (n, text))
+            for text in ('typed in your pane', 'question card', 'UNREAD', 'hooks wake you'):
+                self.assertNotIn(text, brief, (n, text))
+            if not (flags or env):
+                self.assertIn('Act only after fleet-job gate-ok', brief)
+
+    def test_another_kind_of_lead_is_refused_before_anything_is_made(self):
+        code, out, err = self.new('--lead', 'hermes')
+        self.assertEqual(code, 2, out + err)
+        self.assertIn(cli_.REX_LEAD.format(kind='hermes'), err)
+        self.assertIn('a hermes lead runs on the Herdr TUI (drop --rex)', err)
+        self.assertIsNone(self.job_of())
+        self.assertEqual(self.rex_calls('new'), [])
+
+    def test_its_inbox_is_typed_into_its_focused_pane_once_idle_with_an_empty_prompt_and_the_offsets_move(self):
+        job = self.codex_job()
+        self.assertTrue(rex_.focused(rex_.load(job)['session'], self.lead_block), 'the lead is its session\'s focused pane')
+        code, out, err = self.cli('tell', job, 'lead', 'GATE 1 yes')
+        self.assertEqual((code, out), (0, 'DELIVERED lead-demo (inbox file; typed into its pane once it is idle)\n'))
+        rex_.job_.base_.append(job / 'inbox.log', 'TURN build-x')
+        self.rex_shape(on_enter={self.lead_block: [{'records': [{'state': 'working'}]}]})
+        self.assertEqual(tui_.deliver(job), 0)
+        self.assertEqual(self.typed(), ['[fleet-job inbox for lead-demo, not typed by the owner] lead-demo.md: GATE 1 yes '
+                                        'inbox.log: TURN build-x'])
+        self.assertEqual(tui_.unread(job, 'lead-demo'), [], 'the offsets moved')
+        self.assertEqual(tui_.deliver(job), 0)
+        self.assertEqual(len(self.typed()), 1, 'once')
+
+    def test_nothing_is_typed_while_it_works_is_blocked_or_holds_a_draft_and_it_is_delivered_once_that_clears(self):
+        job = self.codex_job()
+        rex_.job_.base_.append(job / 'inbox.log', 'TURN build-x')
+        for fields in ({'records': [{'state': 'working'}]}, {'records': [{'state': 'blocked', 'kind': 'permission'}]},
+                       {'screen': CODEX_DRAFT}):
+            self.block(self.lead_block, **{'screen': CODEX_EMPTY, 'records': [{'state': 'idle'}], **fields})
+            self.assertEqual(tui_.deliver(job), 3, fields)
+            self.assertEqual((self.typed(), self.rex_state()['blocks'][self.lead_block]['keys']), ([], []), 'no key, no clear')
+        self.assertEqual(self.gave_up.call_count, 3)
+        self.assertEqual(len(tui_.unread(job, 'lead-demo')), 1, 'still unread')
+        self.block(self.lead_block, records=[{'state': 'working'}])
+        mock.patch.object(tui_, 'DELIVER_FOR', 10).start()
+        waiting = threading.Thread(target=tui_.deliver, args=(job,))
+        waiting.start()
+        time.sleep(0.3)
+        self.assertEqual(self.typed(), [])
+        self.rex_shape(on_enter={self.lead_block: [{'records': [{'state': 'working'}]}]})
+        self.block(self.lead_block, screen=CODEX_EMPTY, records=[{'state': 'idle', 'updated_at': 't2'}])  # its turn ended, the draft sent
+        waiting.join(10)
+        self.assertFalse(waiting.is_alive())
+        self.assertEqual(self.typed(), ['[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: TURN build-x'])
+
+    def test_the_focus_exception_is_the_leads_only_and_can_be_switched_off(self):
+        job = self.codex_job()
+        session = rex_.load(job)['session']
+        self.assertEqual(rex_.send(job, 'lead-demo', 'go', 'codex'), (False, 'FAILED lead-demo (the owner is focused on its pane)'))
+        code, out, err = self.cli('start', job, 'build-x', '--kind', 'codex', '--brief', self.brief(job, 'build-x'))
+        self.assertEqual(code, 0, out + err)
+        worker = self.agent_block(job, 'build-x')
+        state = self.rex_state()
+        state['sessions'][session]['windows'][state['blocks'][worker]['window']]['focused'] = worker
+        self.rex_shape(**state)
+        self.block(worker, screen=CODEX_EMPTY, records=[{'state': 'idle'}])
+        self.assertEqual(self.cli('tell', job, 'build-x', 'go')[1], 'FAILED build-x (the owner is focused on its pane)\n')
+        self.block(worker, records=[{'state': 'idle'}])
+        rex_.job_.base_.append(job / 'inbox.log', 'TURN build-x')
+        state = self.rex_state()
+        state['sessions'][session]['windows'][state['blocks'][self.lead_block]['window']]['focused'] = self.lead_block
+        self.rex_shape(**state)
+        with mock.patch.object(rex_, 'TYPE_INTO_FOCUSED_LEAD', False):
+            self.assertEqual(tui_.deliver(job), 3)
+        self.assertEqual(self.typed(), [])
+
+    def test_a_restarted_lead_on_the_other_cli_gets_its_brief_rewritten_for_rex(self):
+        job = self.codex_job()
+        brief = job / 'briefs/lead-demo.md'
+        for kind, says, never in (('claude', 'when they miss a line fleet-job writes an UNREAD line', 'fleet-job types each new line'),
+                                  ('codex', 'fleet-job types each new line', 'UNREAD')):
+            state = self.rex_state()
+            del state['blocks'][self.agent_block(job, 'lead-demo')]  # the owner closed the old lead's pane
+            self.rex_shape(**state)
+            code, out, err = self.cli('start', job, 'lead-demo', '--kind', kind, '--brief', brief)
+            self.assertEqual(code, 0, out + err)
+            text = brief.read_text()
+            self.assertIn(says, text, kind)
+            self.assertNotIn(never, text, kind)
+            self.assertIn('This job runs on Rex, in the session stampede-demo', text, kind)
+            self.assertEqual(job_.roster(job)[0]['lead-demo'], kind)
 
 
 class Watch(JobCase):

@@ -23,13 +23,21 @@ A front door is anything that can run a command on the machine where Herdr runs:
 stampede doctor                                       # first: a PROBLEM line stops the job
 stampede new --file <ask.md>                          # inside a Herdr pane only; add --review when the owner asks to see the plan first
 stampede new --file <ask.md> --pane <id>              # outside Herdr, on the Herdr TUI (or --workspace <id>)
-stampede new --file <ask.md> --pane <id> --lead codex # a Codex lead; the setting lead.kind is the default
+stampede new --file <ask.md> --pane <id> --lead codex # a Codex lead, or any agent Herdr starts; the setting lead.kind is the default
 stampede new --core --file <ask.md> --cwd <repo>      # the whole job on Herdr Core, inside or outside Herdr, only when the owner asks
 stampede new --core --relay --file <ask.md> --cwd <repo>      # only when the owner asks to hand Cursor, Hermes or Kimi to a TUI pane
 stampede tell <job dir> lead "<the owner's words>"    # a change or an answer, word for word
 stampede approve <job dir> --item <n> --by "<front door>"   # only in a review job, after the owner's yes to outbox <n>'s plan
 stampede approve-gate <job dir> <gate> --sha <commit> --digest <d> --by "owner in <bot> chat"   # a bot, outside Herdr: the gate event's approve line, after the owner's yes
 ```
+
+## Update note
+
+When a newer release is out, `stampede new` first prints, once per release on stderr, `stampede <latest> is out, this is <mine>: run <command>`, what is new in it, and `The job starts on <mine> all the same.` The job has started: go on as usual.
+- Pass the note to the owner once, with what is new.
+- Update only on the owner's yes, with the command it names, never by yourself and never in the middle of a job ([Update](../docs/SETUP.md#update)).
+
+## Every front door
 
 | front door | what it is | guide |
 |---|---|---|
