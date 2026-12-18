@@ -7,8 +7,8 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/herdr-fleet/scripts'
 PACKAGE = SCRIPTS / 'stampede'
-LOWER = {'settings': set(), 'base': set(), 'out': set(), 'job': {'base', 'settings'}, 'hcapi': {'base', 'job', 'settings', 'out'},
-         'herdrapi': {'base'}, 'room': {'base', 'job'}}  # all they may import at load: settings, base and out (--json) import nothing of the package
+LOWER = {'settings': set(), 'base': set(), 'out': set(), 'screen': set(), 'job': {'base', 'settings', 'screen'},
+         'hcapi': {'base', 'job', 'settings', 'out'}, 'herdrapi': {'base'}, 'room': {'base', 'job'}}
 NEVER = {'native': {'tui', 'relay', 'handed', 'hooks'}, 'tui': {'relay', 'handed', 'native'}}
 DELETED = {'relay', 'handed'}  # deleted in v0.3.0: only these reach them, each inside the function, besides each other
 LAZY = {
@@ -156,6 +156,9 @@ class Mutations(unittest.TestCase):
 
     def test_a_forbidden_relative_import(self):
         self.caught('native', 'from . import tui as tui_\n', 'native: imports tui, which it must never reach')
+
+    def test_screen_reader_has_no_package_dependencies(self):
+        self.caught('screen', 'from . import base as base_\n', 'screen: imports base at load')
 
     def test_a_forbidden_absolute_import(self):
         self.caught('native', 'import stampede.tui as tui_\n', 'native: imports tui, which it must never reach')

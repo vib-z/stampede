@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; img-src 'self' file:; font-src 'self' file:; media-src blob:; base-uri 'none'; form-action 'none'">
+  <title>Screen brief | stampede</title>
+  <link rel="icon" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="screen.css">
+  <script defer src="screen.js"></script>
+</head>
+<body>
+  <header class="row">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../brand/lockup-dark.svg">
+      <img src="../brand/lockup-light.svg" width="168" alt="stampede">
+    </picture>
+    <span class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>On this device</span>
+  </header>
+  <main>
+    <h1>Screen brief</h1>
+    <p class="intro">Pin the moments that show a bug and tell your team what should happen.</p>
+    <noscript>Enable JavaScript to open a recording locally.</noscript>
+    <div class="workspace">
+      <section aria-label="Recording and moments">
+        <input hidden type="file" id="file" accept=".mp4,.webm,video/mp4,video/webm">
+        <div id="drop">
+          <div id="empty">
+            <div class="target">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>
+              <h2>Drop a recording here</h2>
+              <p>MP4 or WebM · Up to 2 minutes</p>
+              <button id="choose" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>Choose file</button>
+            </div>
+          </div>
+          <div id="editor" hidden>
+            <div class="row">
+              <strong id="name"></strong>
+              <button id="replace">Replace</button>
+              <button id="clear">Clear</button>
+            </div>
+            <div id="player"></div>
+            <div class="row tools">
+              <output id="time" aria-live="off"></output>
+              <button id="suggest">Suggest moments</button>
+              <button id="pin" class="primary">Pin moment</button>
+            </div>
+            <p>Suggestions look for a large change and distinct moments. You decide what shows the bug.</p>
+          </div>
+        </div>
+        <p id="message" role="status"></p>
+        <div id="example">
+          <h2>A note disappears after closing</h2>
+          <div class="story" aria-hidden="true">
+            <div><small>My notes</small><strong>Pick up the keys</strong></div>
+            <svg viewBox="0 0 24 24"><path d="M2 12h20m-7-7 7 7-7 7"/></svg>
+            <div><small>My notes</small><span>No notes yet</span></div>
+          </div>
+          <p>Example pins before closing and after reopening. Mock-up, 17 Dec 2026.</p>
+        </div>
+        <div id="selection" hidden>
+          <div class="row"><h2>Pinned moments</h2><span class="mono" id="count"></span></div>
+          <p id="hint"></p>
+          <ol id="pins"></ol>
+        </div>
+      </section>
+      <aside>
+        <section class="form">
+          <h2><label for="expected">Expected behaviour</label></h2>
+          <p id="help">What should happen instead?</p>
+          <textarea rows="4" id="expected" aria-describedby="help length" placeholder="My note should still be there when I reopen the app." spellcheck="false" autocomplete="off" required></textarea>
+          <div id="length" class="mono">0 / 500</div>
+          <h3>Privacy check</h3>
+          <p>The file contains your pinned images, their times and your text. Agents may send these to their provider.</p>
+          <label class="check"><input type="checkbox" id="privacy" disabled>I’ve checked the images and text for private information.</label>
+          <button id="save" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>Save screen.stampede</button>
+          <p id="reason" role="status"></p>
+        </section>
+        <section class="next">
+          <h2>Start a job</h2>
+          <p>Saving starts no job. Use the matching stampede build with Screen brief support. Version 0.3.1 treats the file as plain text.</p>
+          <p>Run this from your project folder. Adjust the path if you saved the file elsewhere.</p>
+          <code>stampede new --file ~/Downloads/screen.stampede</code>
+          <p>Use a file you made and checked.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <dialog id="review" aria-labelledby="stamp">
+    <div class="row"><strong id="stamp" class="mono"></strong><button id="close">Close</button></div>
+    <div id="preview"></div>
+  </dialog>
+</body>
+</html>

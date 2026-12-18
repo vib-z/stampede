@@ -3,7 +3,7 @@ import contextlib, fcntl, hashlib, json, os, re, subprocess
 from datetime import datetime
 from pathlib import Path
 
-from . import base as base_, settings as settings_
+from . import base as base_, screen as screen_, settings as settings_
 
 
 def roster(job):
@@ -214,9 +214,16 @@ def workdir(job):
 
 def make_job(repo, job, ask, owner, review, name, front=False):
     """The job folder, its ask, workdir (the repo), owner, review and front-door files, and the lead's name."""
+    brief = screen_.decode(ask)
     job.mkdir(parents=True, exist_ok=False)
+    if brief.pictures:
+        evidence = job / 'screen'
+        evidence.mkdir(mode=0o700)
+        for number, png in enumerate(brief.pictures, 1):
+            with (evidence / screen_.filename(number)).open('xb') as picture:
+                picture.write(png)
     (job / 'workdir').write_text(str(repo) + '\n')
-    (job / 'ask.md').write_text(ask)
+    (job / 'ask.md').write_text(brief.ask)
     if owner:
         (job / 'owner').write_text(owner + '\n')
     if review:

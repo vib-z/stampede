@@ -11,6 +11,10 @@
 
 Agent chips group workers by availability. Each backend tile uses its product mark, and the phone examples use the Moshi icon. The roster puts the task below the worker name on narrow screens.
 
+## Screen brief
+
+The link below the job demo opens [a local recording editor](screen/index.html). It runs separately from the landing page. Choose a short clip, check up to four frames and save a file to start a job. See [the walkthrough](../docs/GUIDE.md#start-with-a-screen-recording) for privacy and version requirements.
+
 ## Product Hunt discussion
 
 The discussion link is off. It sits inside an HTML comment in [index.html](index.html), so visitors see the plugin badge alone. The page makes no request to Product Hunt.

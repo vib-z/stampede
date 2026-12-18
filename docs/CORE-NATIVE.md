@@ -119,6 +119,7 @@ A client that wants live changes follows Core: `hc events --label stampede.job=<
 | `gates/` | each gate asked and the owner's recorded yes |
 | `gates.log` | one line per gate switched off for the job (`<UTC time> OFF <name> (<layer>)`), and each merge or push made without one; read by people, never by stampede. The job's gates themselves are recorded outside the folder, in `$HERDR_EVENTS_DIR/gates/<key>.json` |
 | `merges.log` | one line per `stampede merge`: PR, reviewed commit, merge commit, method, review report, gate |
+| `screen/` | numbered PNGs for a [screen brief](GUIDE.md#start-with-a-screen-recording), absent for a plain ask |
 | `ask.md`, `plan.md`, `briefs/`, `reports/` | the ask, the lead's plan, each helper's brief, each helper's result |
 
 ## Commands

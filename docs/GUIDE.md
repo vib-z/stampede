@@ -108,6 +108,22 @@ The front door then runs `stampede new` with `--core`. A job runs on Herdr Core 
 
 The full install, with everything you need: [Install](SETUP.md#install). A whole job, command by command: [the walkthrough](#use-one-job-start-to-finish).
 
+## Start with a screen recording
+
+If a bug is easier to show than explain, open [Screen brief](../site/screen/index.html) in a browser from a local copy of the project. On GitHub, download the project and open `site/screen/index.html` from that folder. Use the matching command from that checkout. Older versions such as 0.3.1 read the whole file as plain text.
+
+1. Choose a recording your browser can play, up to two minutes long. Use test data. The page works locally and does not upload the video.
+2. Pause and pin the moments that show what happened. You can also ask the page to suggest moments. It looks for visible changes and can miss a small or quick one. Check the pictures and keep one to four.
+3. Write what should have happened in one line, up to 500 characters. For example, "Keep the draft when I close and reopen the note."
+4. Check every picture for sensitive details before saving. The download holds the text and the selected pictures with their times. It leaves out the original video, its name and its sound. Anyone with the file can recover the pictures.
+5. From your project in Herdr, use the saved file in place of the usual ask. For example, if you saved it in Downloads:
+
+   ```sh
+   stampede new --file ~/Downloads/screen.stampede
+   ```
+
+The lead gets a short `ask.md` and a numbered PNG for each moment in the job's `screen/` folder. It is asked to check the pictures, reproduce the problem, write a test that fails, fix the bug and have the result reviewed. A picture cannot prove a cause. If the agent cannot see pictures, give it a written description instead. [Check what the agent can share](SAFETY.md#screen-recordings).
+
 ## Works with
 
 **Agents.** The lead runs on Claude Code by default, or on Codex, the other recommended lead. It can be any other agent too: on the Herdr TUI one Herdr starts, on Herdr Core and [Rex](REX.md) one whose CLI is on your `PATH` ([Pick the lead](#use-one-job-start-to-finish)).
@@ -243,6 +259,7 @@ lead          the lead's name
 plan.md       the lead's plan
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
+screen/       selected pictures for a screen brief, named frame-01.png and so on
 inbox.log     REPORT, TURN, QUESTION, GONE and UNDELIVERED lines that wake the lead (not on Core); UNREAD on Rex
 inbox/        messages to each agent, one file per agent (not on Core); on Rex an UNREAD line when a hook missed one
 questions/    a worker's questions, as files for the lead

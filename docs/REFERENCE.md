@@ -38,7 +38,8 @@ AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plug
 skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path;
                         rex.md: a Rex job; clean-room.md: a rethink run in clean rooms), gemini-status/ (the Gemini extension that gives a Gemini lead a status),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
-                        the commands, one module per concern: base, job (the job folder), hcapi (Herdr Core),
+                        the commands, one module per concern: base, job (the job folder), screen (screen brief
+                        to text and PNGs), hcapi (Herdr Core),
                         herdrapi (Herdr), agents (per CLI), leads (one row per CLI that can lead: its flags, first prompt,
                         prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
@@ -64,6 +65,7 @@ docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TR
 assets/                 the poster, the teaser and the demo GIF
 site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
 site/brand/             the identity assets and the brand guide
+site/screen/            the local screen recording editor (index.html, screen.css and screen.js)
 tests/                  python3 -m unittest discover tests; fake_hc.py (a fake Herdr Core),
                         fake_herdr.py (a fake Herdr TUI, for mixed jobs), fake_rex.py (a fake Rex),
                         core_smoke.py (CI, a real one)

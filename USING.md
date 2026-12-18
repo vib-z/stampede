@@ -1,6 +1,6 @@
 # Using stampede
 
-stampede turns one ask into a job run by a lead agent in Herdr.
+A lead agent runs the job.
 The lead plans in `plan.md`, starts helpers when it pays, and brings the owner only questions and gates.
 A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) or [Rex](docs/REX.md) (a preview).
 
@@ -11,7 +11,7 @@ A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) o
 - `stampede <command> --help`: flags and an example. `--json` on any: one object ([CLI-JSON](docs/CLI-JSON.md)).
 - `herdr-trust <repo>` once per repo (under `FLEET_TRUST_ROOT`, default `~/code`), so agents skip the trust dialog.
 - `stampede config show`: every setting, the layer that set it, and your config file, shaped as [config.example](config.example).
-- Write the ask (the owner's words and plan) to a file outside the repo.
+- Keep the ask or [screen brief](docs/GUIDE.md#start-with-a-screen-recording) outside the repo.
 
 ## Start a job
 

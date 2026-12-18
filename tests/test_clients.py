@@ -204,6 +204,14 @@ class Outcomes(unittest.TestCase):
             if job.backend == 'native':
                 self.assertEqual(out.splitlines()[0], f'{ASKED_CORE}, repo {Path(job.repo).resolve()}', '--core names Herdr Core, and the repo')
             self.assertEqual((job.job / 'workdir').read_text().strip(), str(job.repo), 'the job folder is in the jobs root')
+            ask = (job.job / 'ask.md').read_text()
+            self.assertIn(f'Write hello-{job.client}-{job.backend}.txt with one worker.', ask)
+            if job.client == 'codex':
+                self.assertIn('00:00.250 screen/frame-01.png', ask)
+                self.assertNotIn('CQgH', ask)
+                self.assertTrue((job.job / 'screen/frame-01.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+            else:
+                self.assertFalse((job.job / 'screen').exists())
             self.assertIn('plan.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
             self.assertNotIn('poteto-mode', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text(), 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
