@@ -10,8 +10,11 @@ from . import base as base_, hcapi as hcapi_, job as job_, leads as leads_, sett
 READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
 SEND_WAIT = 15  # seconds a typed line has to move the agent's status
-# A typed lead (Codex) is its session's focused pane, so the deliverer types its inbox there past the focus rule, under
-# every other rule of send. False: nothing is typed into it while its pane is focused, which on Rex is always.
+STILL = 1.5  # seconds the screen of a lead that reports no status must stand still before a line is pasted
+QUIET = 5  # seconds such a lead's screen must stand still at start, its program running, before it counts as started
+SHOWN_WAIT = 5  # seconds a pasted line has to show on the screen before stampede gives up on it, with no Enter
+# A typed lead (any lead but Claude) is its session's focused pane, so the deliverer types its inbox there past the focus
+# rule, under every other rule of send. False: nothing is typed into it while its pane is focused, which on Rex is always.
 TYPE_INTO_FOCUSED_LEAD = True
 STATUS = 'com.superlogical.terminal.program_status'
 PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
@@ -241,17 +244,21 @@ def open_pane(job, agent, tab, cwd, argv):
     return session, block
 
 
-def wait_started(session, block, timeout=None):
+def wait_started(session, block, kind, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). Until the pane works, its screen is read too: on Claude's MCP
-    prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc once, never twice; after that key
-    blocked is the answer only at the timeout, since a blocked record may still be the prompt's own."""
+    none at its trust dialog, and a slow start none yet). An agent that reports no status is 'quiet' sooner: once its
+    program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
+    reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
+    A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
+    its pane works: on Claude's MCP prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc
+    once, never twice; after that key blocked is the answer only at the timeout, since a blocked record may still be the
+    prompt's own. No other kind ever gets that key, whatever its screen reads."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
-    pressed = False
+    pressed, still, since = False, None, time.monotonic()
     while True:
         state = status(session, block).get('state', '')
-        if not pressed and state != 'working' and mcp_prompt(session, block):
+        if kind == 'claude' and not pressed and state != 'working' and mcp_prompt(session, block):
             rex('send-key', '-s', session, '-b', block, base_.MCP_KEY)
             print(base_.MCP_SKIPPED)
             pressed = True
@@ -260,7 +267,65 @@ def wait_started(session, block, timeout=None):
             return 'started'
         if (state == 'blocked' and not pressed) or time.monotonic() > deadline:
             return state
+        if not state:
+            shown, empty = quiet_screen(session, block), leads_.get(kind).empty
+            if shown != still:
+                still, since = shown, time.monotonic()
+            elif shown is not None and time.monotonic() - since >= QUIET and (not empty or empty(shown)):
+                return 'quiet'
         time.sleep(0.5)
+
+
+def unseen(agent, kind, started):
+    """The one line new and start print for a lead stampede cannot fully see (wait_started said started or quiet), '' for
+    one that reports its status and has a prompt reader."""
+    if started == 'quiet' and leads_.get(kind).empty:
+        return (f'{agent} reports no status to Rex, so stampede cannot see whether it works or waits at a dialog: it pastes a '
+                f'line only while its program runs, its screen stands still and its prompt reads empty, and presses Enter only '
+                f'once the paste shows')
+    if started == 'quiet':
+        return (f'{agent} reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a draft: '
+                f'it pastes a line only while its program runs and its screen stands still, presses Enter only once the paste '
+                f'shows, and a draft left in its prompt goes with that line')
+    if not leads_.get(kind).empty:
+        return (f'stampede cannot read {agent}\'s prompt: it pastes a line only while Rex shows {agent} idle or done, presses '
+                f'Enter only once the paste shows, and a draft left in its prompt goes with that line')
+    return ''
+
+
+def quiet_screen(session, block):
+    """The block's screen while its program runs, None when it does not or Rex does not answer."""
+    try:
+        return screen(session, block) if running(session, block) else None
+    except RexError:
+        return None
+
+
+def call(session, block, method, args=None):
+    """One method of a block (rex block call), its JSON answer."""
+    return rex('block', 'call', '-s', session, '-b', block, method, *([json.dumps(args)] if args else []), as_json=True)
+
+
+def running(session, block):
+    """True while the program Rex started in the block runs: it has not exited, and a process is there."""
+    seen = call(session, block, 'process')
+    return seen.get('last_exit') is None and bool(seen.get('child'))
+
+
+def pastes(session, block):
+    """True when the block's program has turned on bracketed paste, so a paste arrives as one paste and never as keys."""
+    return any(m.get('name') == 'bracketed_paste' and m.get('set') for m in call(session, block, 'modes').get('modes') or [])
+
+
+def flat(shown):
+    """A screen or a line with its styles, spaces and box rules taken out, so a line a CLI wrapped reads as one."""
+    return re.sub(r'[\s│┃║|]+', '', tui_.ESCAPE.sub('', shown))
+
+
+def shows(before, after, line):
+    """True when the screen after a paste holds the line's end once more than the screen before it did."""
+    tail = flat(line)[-40:]
+    return bool(tail) and flat(after).count(tail) > flat(before).count(tail)
 
 
 def mcp_prompt(session, block):
@@ -276,22 +341,38 @@ def send(job, name, text, kind, lead=False):
     """Type one line into an agent's pane and press Enter, under every rule of herdr-send: never into the pane the
     owner is focused on, a working agent, one held at a dialog or a pane with no agent; never over a draft (refused,
     never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line).
-    lead: the deliverer typing a typed lead's inbox, which alone may type into a focused pane (TYPE_INTO_FOCUSED_LEAD)."""
+    lead: the deliverer typing a lead's inbox or brief pointer, which alone may type into a focused pane
+    (TYPE_INTO_FOCUSED_LEAD), and alone may type into a lead whose pane reports no status, by send_locked's rules for it."""
     session, block = where(job, name)
     with (Path(job) / f'.rex-send.{name}.lock').open('a') as lock:  # one tell at a time per agent: checks, line, Enter
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return send_locked(name, session, block, text, kind, lead and TYPE_INTO_FOCUSED_LEAD)
+        return send_locked(name, session, block, text, kind, lead and TYPE_INTO_FOCUSED_LEAD, lead,
+                           Path(job) / f'.rex-send.{name}.held')
 
 
-def send_locked(name, session, block, text, kind, past_focus=False):
+def send_locked(name, session, block, text, kind, past_focus=False, lead=False, held=None):
+    """send under its lock. The rule is chosen by what the pane reports now and what stampede can read of its prompt:
+    - a status and a prompt reader (leads.get(kind).empty): typed only while idle or done into a prompt that reads
+      empty, then Enter; it counts once the status moves (an Enter the CLI dropped is pressed once more);
+    - a status and no reader: idle or done, then the line is pasted with no Enter, and Enter follows only once the paste
+      shows on its screen; it counts once the status moves. A draft left in its prompt goes with the line;
+    - a lead with no status: only while its program runs and its screen stood still for STILL seconds (and its prompt
+      reads empty where it has a reader), the same paste, Enter once it shows; it counts once the screen moves after the
+      Enter. A worker with no status is no live agent.
+    A paste goes only into a program that turned on bracketed paste. After a paste that did not show, or a line that
+    did not count, nothing more is typed into the pane until its screen changed (held)."""
     def failed(why):
         return False, f'FAILED {name} ({why})'
     try:
         before = status(session, block)
+        if held and held.is_file():
+            if screen(session, block) == held.read_text():
+                return failed('a line stampede pasted may still sit in its prompt: nothing more is typed there until its screen changes')
+            held.unlink()
     except RexError as error:
         return failed('its pane is gone' if error.code == 3 else base_.line(error))
-    state = before.get('state', '')
-    if not state:
+    state, empty = before.get('state', ''), leads_.get(kind).empty
+    if not state and not lead:
         return failed('not a live agent: nothing in its pane reports a status')
     if not past_focus and focused(session, block):
         return failed('the owner is focused on its pane')
@@ -299,13 +380,17 @@ def send_locked(name, session, block, text, kind, past_focus=False):
         return failed('working: tell it after its turn')
     if state == 'blocked':
         return failed('blocked at a dialog: the owner answers it in Rex')
-    if state not in READY:
+    if state and state not in READY:
         return failed('status ' + state)
-    shown = screen(session, block)
-    empty = leads_.get(kind).empty
-    if not empty or not empty(shown):
-        return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     line = ''.join(' ' if ord(c) < 32 or ord(c) == 127 else c for c in text).strip()
+    if not state or not empty:
+        try:
+            return paste(name, session, block, line, empty, before if state else None, held)
+        except RexError as error:
+            return failed(base_.line(error))
+    shown = screen(session, block)
+    if not empty(shown):
+        return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     exiting = line in ('/exit', '/quit')
     rex('send', '-s', session, '-b', block, '--', line)
     rex('send-key', '-s', session, '-b', block, 'enter')
@@ -318,6 +403,50 @@ def send_locked(name, session, block, text, kind, past_focus=False):
     if moved:
         return True, 'SUBMITTED ' + name
     return failed(f'status before: {state}, now: {now.get("state") or "none"}')
+
+
+def paste(name, session, block, line, empty, before, held):
+    """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none."""
+    def failed(why, hold=None):
+        if hold is not None and held:
+            held.write_text(hold)
+        return False, f'FAILED {name} ({why})'
+    if before is None:
+        if not running(session, block):
+            return failed('its program is not running')
+        shown = screen(session, block)
+        time.sleep(STILL)
+        if screen(session, block) != shown:
+            return failed('it reports no status and its screen is moving: tell it once it stands still')
+    else:
+        shown = screen(session, block)
+    if empty and not empty(shown):
+        return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
+    if not pastes(session, block):
+        return failed('its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing')
+    call(session, block, 'input', {'parts': [{'paste': line}]})
+    deadline, now = time.monotonic() + SHOWN_WAIT, shown
+    while not shows(shown, now, line):
+        if time.monotonic() > deadline:
+            return failed('the paste did not show on its screen, so no Enter was pressed; it may sit in its prompt: '
+                          'nothing more is typed there until its screen changes', now)
+        time.sleep(0.25)
+        now = screen(session, block)
+    rex('send-key', '-s', session, '-b', block, 'enter')
+    if before is not None:
+        moved, after = settle(session, block, before, False, SEND_WAIT)
+        if moved:
+            return True, 'SUBMITTED ' + name
+        return failed(f'status before: {before.get("state")}, now: {after.get("state") or "none"}; the line may sit in its '
+                      'prompt: nothing more is typed there until its screen changes', screen(session, block))
+    deadline, after = time.monotonic() + SEND_WAIT, now
+    while after == now:
+        if time.monotonic() > deadline:
+            return failed('its screen did not move after the Enter; the line may sit in its prompt: nothing more is typed '
+                          'there until its screen changes', after)
+        time.sleep(0.25)
+        after = screen(session, block)
+    return True, 'SUBMITTED ' + name
 
 
 def settle(session, block, before, exiting, seconds):

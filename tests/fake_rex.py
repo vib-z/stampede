@@ -9,10 +9,14 @@ block elsewhere is exit 3, `Error: block target not found`; with no server and -
   sessions    {sid: {label, active_window, windows: {wid: {label, focused, tree}}, inspect: 'fail' (exit 1) or 'bare' (no layers)}}
               tree: a window's layout, {"block": bid} or {"split": "right"|"below", "ratio", "before", "after"}; `session
               inspect` writes it as Rex does (tests/fixtures/rex-session-inspect.json), with a rect per node, closed blocks pruned
-  blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground, fail: a status read's exit}}
+  blocks      {bid: {session, window, label, cwd, argv, records, screen, sent, keys, foreground, fail: a status read's exit,
+                     exit: its program's last_exit (default none: it runs), paste: bracketed paste on (default true),
+                     echo: a paste shows on its screen (default true), pasted: it took one since its last Enter}}
+              `block call input` appends each paste to sent and each key to keys; a pasted block's Enter with no
+              on_enter change left clears what it echoed, as a CLI that takes the line does
   on_start    {label: records}   the records a new block labelled so starts with (default: one idle record)
   on_send     {bid: change}      applied to the block after its next `send` (records, screen)
-  on_enter    {bid: [change]}    each `send-key enter` or `esc` applies the next change (an empty one: a key the CLI dropped;
+  on_enter    {bid or label: [change]}  each `send-key enter` or `esc` applies the next change (an empty one: a key the CLI dropped;
                                  focused: true puts the owner's focus on the block)
 A test shapes them; errors print as Rex's do, on stderr."""
 import fcntl, json, os, sys
@@ -165,6 +169,8 @@ def command(state, argv):
         if pos[0] == 'com.superlogical.terminal.process':
             return print(json.dumps({'foreground': block.get('foreground', {'name': 'zsh', 'cwd': block['cwd']})}))
         fail(2, 'unknown action ' + pos[0])
+    if argv[:2] == ['block', 'call']:
+        return print(json.dumps(method(state, opts, pos[1], json.loads(pos[2]) if len(pos) > 2 else {})))
     if verb == 'capture':
         return print(block_in(state, opts)[1]['screen'])
     if verb == 'send':
@@ -174,15 +180,7 @@ def command(state, argv):
         return
     if verb == 'send-key':
         bid, block = block_in(state, opts)
-        block['keys'] += pos
-        changes = state.get('on_enter', {}).get(bid)
-        if {'enter', 'esc'} & set(pos) and changes:
-            change = changes.pop(0)
-            if change.pop('focused', False):
-                session = state['sessions'][block['session']]
-                session['active_window'] = block['window']
-                session['windows'][block['window']]['focused'] = bid
-            block.update(change)
+        press(state, bid, block, pos)
         return
     if verb == 'kill':
         for session in pos:
@@ -190,6 +188,42 @@ def command(state, argv):
             state['blocks'] = {b: v for b, v in state['blocks'].items() if v['session'] != session}
         return
     fail(2, 'the fake rex has no ' + verb)
+
+
+def press(state, bid, block, keys):
+    block['keys'] += keys
+    changes = state.get('on_enter', {}).get(bid) or state.get('on_enter', {}).get(block['label'])
+    if {'enter', 'esc'} & set(keys) and changes:
+        change = changes.pop(0)
+        if change.pop('focused', False):
+            session = state['sessions'][block['session']]
+            session['active_window'] = block['window']
+            session['windows'][block['window']]['focused'] = bid
+        block.update(change)
+    elif 'enter' in keys and block.pop('pasted', None) is not None:
+        block['screen'] = block['screen'].rsplit('\n', 1)[0]
+
+
+def method(state, opts, name, args):
+    """rex block call: process, modes and input, as Rex 1.0.2 answers them (live, 18 Dec 2026)."""
+    bid, block = block_in(state, opts)
+    if name == 'process':
+        ended = block.get('exit')
+        return {'last_exit': ended, **({} if ended is not None or not block['argv'] else {'child': {'name': 'cli'}})}
+    if name == 'modes':
+        return {'screen': 'primary', 'modes': [{'name': 'bracketed_paste', 'number': 2004, 'set': block.get('paste', True)}]}
+    if name == 'input':
+        for part in args['parts']:
+            if 'paste' in part:
+                block['sent'].append(part['paste'])
+                if block.get('echo', True):
+                    block['screen'] += '\n> ' + part['paste']
+                    block['pasted'] = True
+                block.update(state.get('on_send', {}).pop(bid, {}))
+            else:
+                press(state, bid, block, [part['key']])
+        return {'bytes_written': 1}
+    fail(2, 'the fake rex has no method ' + name)
 
 
 def main(argv):

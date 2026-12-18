@@ -121,18 +121,24 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     job_.record(job, agent, kind, brief, args)
     read = rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
-    started = rex_.wait_started(session, block)
+    started = rex_.wait_started(session, block, kind)
+    if started == 'quiet' and not lead:
+        started = ''  # a worker with no status is no live agent: today's NO_STATUS
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
         return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); its brief '
                          f'pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
-    if started != 'started':
+    if started not in ('started', 'quiet'):
         return out_.emit('NO_STATUS', f'NO_STATUS {agent}: {no_status(started)}: look at its Rex pane (tab {tab}), and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
     if typed and rex_pointer(job, agent, kind, agents_.pointer(agent, brief), retry):
         return 1
-    out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab)
+    unseen = rex_.unseen(agent, kind, started) if lead else ''
+    if unseen:
+        print(unseen)
+    out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab,
+              **({'unseen': unseen} if unseen else {}))
 
 
 def rex_pointer(job, agent, kind, pointer, retry):
@@ -301,20 +307,24 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     read = rex_.registered(job, block)
     print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
     retry = f'stampede tell {job} lead "Read {brief}"'
-    started = rex_.wait_started(session, block)
+    started = rex_.wait_started(session, block, kind)
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
         return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; its '
                          f'brief pointer is its first prompt. If it then sits idle: {retry}',
                          agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
-    if started != 'started':
+    if started not in ('started', 'quiet'):
         return out_.emit('NO_STATUS', f'NO_STATUS {lead}: {no_status(started)}: look at the Rex session {label}, tab lead, and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}',
                          agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
     if typed and rex_pointer(job, lead, kind, pointer, retry):
         return 1
-    out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session)
+    unseen = rex_.unseen(lead, kind, started)
+    if unseen:
+        print(unseen)
+    out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session,
+              **({'unseen': unseen} if unseen else {}))
 
 
 GROUPS = (  # the top-level help, in the order an agent meets the commands; hook and the _ commands stay out of it
