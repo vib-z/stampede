@@ -244,10 +244,10 @@ def open_pane(job, agent, tab, cwd, argv):
     return session, block
 
 
-def wait_started(session, block, kind, timeout=None):
+def wait_started(session, block, kind, worker=False, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). An agent that reports no status is 'quiet' sooner: once its
+    none at its trust dialog, and a slow start none yet). A lead (not a worker) that reports no status is 'quiet' sooner: once its
     program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
     reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
     A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
@@ -267,7 +267,7 @@ def wait_started(session, block, kind, timeout=None):
             return 'started'
         if (state == 'blocked' and not pressed) or time.monotonic() > deadline:
             return state
-        if not state:
+        if not state and not worker:  # a worker keeps the whole wait: its first record may come late
             shown, empty = quiet_screen(session, block), leads_.get(kind).empty
             if shown != still:
                 still, since = shown, time.monotonic()

@@ -1811,6 +1811,16 @@ class StartWait(RexCase):
         self.block(worker, exit={'exit_code': 1})
         self.assertEqual(rex_.wait_started(session, worker, 'acme'), '', 'a program that ended is not quiet')
 
+    def test_review_r6_a_worker_is_never_quiet_and_waits_for_its_first_record(self):
+        mock.patch.object(rex_, 'START_WAIT', 3).start()
+        job, session, worker = self.paned_job('codex', CODEX_EMPTY, ())
+        later = threading.Timer(1, lambda: self.block(worker, records=[{'state': 'idle'}]))
+        later.start()
+        self.addCleanup(later.cancel)
+        self.assertEqual(rex_.wait_started(session, worker, 'codex', worker=True), 'started', 'its first record came after QUIET')
+        job, session, worker = self.paned_job('codex', CODEX_EMPTY, ())
+        self.assertEqual(rex_.wait_started(session, worker, 'codex'), 'quiet', 'a lead at the same screen is quiet')
+
     def test_a_kind_with_a_reader_and_no_status_is_quiet_only_at_a_prompt_that_reads_empty(self):
         mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', empty=lambda shown: shown.endswith('> '))}).start()
         mock.patch.object(rex_, 'START_WAIT', 5).start()
