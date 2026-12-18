@@ -22,6 +22,8 @@ It has two halves. The automated half ([tests/test_clients.py](../tests/test_cli
 
 ## Clients
 
+The O2 start check uses a [screen brief](GUIDE.md#start-with-a-screen-recording) for the Codex client on all four backends. This is another file format for the same client. The matrix's live results predate this check.
+
 Automated: the command-contract checks listed under [What the automated suite asserts](#what-the-automated-suite-asserts), against the fakes, on all three backends (the native backend since 13 Nov 2026); a pass there says nothing of an agent's own work. Live: a live run on one Mac, 30 Oct 2026, from the real client, agents included; for `grokbot`, a test bot over SSH with webhook events (the Grok Bot path), since a real Grok Bot was not run. PASS is O1 to O8 (and O9 for a bot), with O3 only for the worker kinds the cell names: each live job started one worker, and the automated suite is what starts every kind for every client. O1 passes when the client ran the doctor and read it, whatever the machine's own `PROBLEM` lines. PARTIAL marks outcomes that wait on the owner's tap on a phone card, which is no failure. The live Core relay cells are runs of `stampede new --core` from before 13 Nov 2026, which is the relay path now. The live Rex cells are a run of 2 Dec 2026 on Rex 0.1.0-preview.25, Claude Code 2.1.334 and Codex 0.173.0, both signed in and both reporting their status; the bot's, a run of 5 Dec 2026 on Rex 1.0.2 (API revision 37) with the Rex watcher under launchd. No client has driven a Core-native job live yet; the sandbox fleet test ([RUNS.md](RUNS.md#core-native-sandbox-fleet-test-13-nov-2026)) ran one on a real Herdr Core with stand-in agents.
 
 | client | stands for | where it runs | its jobs belong to | automated | live, TUI | live, Core relay | live, Core-native | live, Rex |
@@ -45,6 +47,8 @@ O9 is for bots only: a local client hears from its own pane, the lead's card or 
 A Codex lead (`--lead codex`) is covered by the automated suite (O2, every client, on both backends) and, on Herdr Core 0.1.20, by the live eval C14 with a stand-in for Codex; a signed-in Codex has led one live job, on Rex, started from a plain terminal on 17 Dec 2026 (Codex 0.177.3), and none yet on the Herdr TUI or Herdr Core from a client. A lead of any other kind (`--lead hermes` in the suite) is covered by the automated suite on the TUI, Core-native and Rex, against the fakes. Live, on 18 Dec 2026, a Hermes 1.0.6 lead ran a job start to finish from a plain terminal on Rex 1.0.2 and on a scratch Herdr Core 0.1.23, each with a Claude worker and a gate that stayed shut after a typed yes; no client has started one yet ([STATUS.md](STATUS.md)).
 
 ## What differs between clients
+
+The reader runs on the machine that makes the job. A remote client needs the checked file there. The agent's ability to inspect the pictures depends on its model and tools.
 
 In code, the clients differ in their environment and flags, not in the commands they run. The lead's side is the same for all of them.
 pstack for coding jobs is the same for all of them too: `stampede new` looks at the machine and at the lead's CLI, never at the client ([Setup](SETUP.md#pstack)).
@@ -71,6 +75,8 @@ On a Rex job the lead's side is the same for every client: a Claude lead's inbox
 **Status on Herdr Core, probed 11 Nov 2026.** A Core job starts an agent CLI itself only when the CLI reports OSC 7501 status, has a turn hook and shows an empty prompt stampede knows. On Herdr Core 0.1.20, in a scratch session and a scratch home with nothing signed in, each of the handed CLIs was started with `hc run` and read with `hc get` after 20 seconds: Kimi 2.5.3 reported its status (`blocked`, `permission`, "Workspace trust required", at its trust dialog); Cursor (`cursor-agent` 2026.11.05) and Hermes 0.23.1 reported none before their sign-in and setup screens, and were not taken further, since that would mean signing in. So Kimi's status works on Core, but its turns and its empty prompt are still unknown: all three stay in `HANDED`, and the refusal says which reason applies.
 
 ## What the automated suite asserts
+
+O2 also checks that the Codex client's screen brief becomes a timestamped ask with a PNG in the job folder. The other clients keep their ordinary text asks and get no screen folder.
 
 For every client and backend, as a subtest named `<client>/<backend> <outcome>`, for example `cursor/core O3`:
 
@@ -115,6 +121,8 @@ How it runs: [tests/clients_run.py](../tests/clients_run.py) plays one job per c
 **A worker kind** is not a client: add it to `WORKERS` under each backend that takes it, and for a backend that does not, the refusal `stampede start` gives in `REFUSED`; a kind a Core job hands to a Herdr TUI pane also goes in `HANDED`. Every client's job then starts it on every backend (O3); `test_every_kind_a_backend_does_not_take_says_why` fails until `REFUSED` names it.
 
 ## Live runbook
+
+To repeat O2 with a screen brief, use a harmless recording and the expected result from step 3. Substitute the saved file for the ask in the start command. Check each time and PNG in the job folder against the editor, and check the lead can see them. Record this separately from the plain text run.
 
 One small job per client and backend, on one Mac, by a maintainer. The `stampede` and helper commands in steps 4, 5 and 7 are the ones the automated suite runs against the fakes; the scratch repo, trust and commit steps, and all the agents do, run only here.
 

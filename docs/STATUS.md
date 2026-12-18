@@ -47,7 +47,9 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
 - **Model policy:** `lead.allow` and `lead.forbid` check new leads and TUI or Core relay lead restarts. `stampede start` applies optional worker model and effort limits across backends. Queued native workers use the policy in force at launch. On the TUI and both Core paths, reopen checks agents it would relaunch before any restart. Local tests use fake Herdr and Core. Live checks remain open.
 - **Models:** Codex leads default to GPT-6.3 Astra. The review, design and QA roles default to GPT-6.2 Astra.
 - **Effort:** by default the lead at extra high (`xhigh` on either CLI) and every worker at `medium`, on any model, changed per job, per role or per worker. Tested with the unit suite (the settings, and the start of each role); not yet checked in a live job.
+- **[Screen brief](GUIDE.md#start-with-a-screen-recording)** in this checkout turns selected moments from a recording into a job with timestamped PNGs. Tested with a local recording, the real command and a fake Herdr. A live job from the download and playback in other browsers remain to check.
 - **The site** is live at https://vib-z.github.io/stampede/ and mirrored on Vercel at https://stampede-xi.vercel.app/.
+  - The [Product Hunt discussion link](../site/README.md#product-hunt-discussion) is off. Both states were checked locally on desktop and mobile layouts. Turn it on after verifying the public post.
 
 **Next:**
 - On Herdr Core: Cursor, Hermes and Kimi as first-class kinds in a Core job (today they run as programs), then removing the `--core --relay` path.

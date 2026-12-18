@@ -53,7 +53,7 @@ The full install, updating, and a prompt that has your agent install it for you:
 
 1. Once per computer, run `stampede setup` to save [your preferences](docs/SETUP.md#your-preferences). Then do the [one-time settings](docs/SETUP.md#unattended-agents), so the lead can start agents.
 2. Your project must use git, a tool that keeps the history of your files, inside `~/code` ([the default](docs/CONFIGURE.md)). Once per project, run `herdr-trust ~/code/my-app` with its folder.
-3. Write what you want in a file outside the project, such as `~/ask.md`:
+3. Write what you want in a file outside the project, such as `~/ask.md`, or [start with a screen recording](docs/GUIDE.md#start-with-a-screen-recording).
 
    ```text
    Add a page that says hello, with a test.

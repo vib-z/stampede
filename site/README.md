@@ -11,6 +11,18 @@
 
 Agent chips group workers by availability. Each backend tile uses its product mark, and the phone examples use the Moshi icon. The roster puts the task below the worker name on narrow screens.
 
+## Screen brief
+
+The link below the job demo opens [a local recording editor](screen/index.html). It runs separately from the landing page. Choose a short clip, check up to four frames and save a file to start a job. See [the walkthrough](../docs/GUIDE.md#start-with-a-screen-recording) for privacy and version requirements.
+
+## Product Hunt discussion
+
+The discussion link is off. It sits inside an HTML comment in [index.html](index.html), so visitors see the plugin badge alone. The page makes no request to Product Hunt.
+
+After the launch is public, check the maker and the product website on the post. Copy the link to that exact discussion. In a reviewed change, replace `POST_URL` with the verified address and remove the comment markers around that anchor. Update [the site test](../tests/test_site.py) to expect the public address. Never guess a link from the product name.
+
+The two links share a row above the headline and wrap on small screens. Below 360 px the navigation keeps the GitHub icon and its accessible name, and the install command can wrap.
+
 ## Theme
 
 Two states, light and dark. The page follows the system by default. The nav switch sets an explicit choice and remembers it when browser storage is available. A host page can force a theme by setting `data-theme` to `light` or `dark` on the html element before the page script runs. Without JavaScript the page follows the system and the switch stays hidden. The job demo is dark in both.

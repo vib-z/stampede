@@ -17,6 +17,12 @@ Your own yes, every time, before:
 Pushing the job's own work branch and opening a draft PR need no ask.
 The one list, and what never counts as a yes: [gates.md](../skills/herdr-fleet/references/gates.md).
 
+## Screen recordings
+
+Use a recording that you may share with your agents and their providers. Review every selected frame, including the edges. Remove any with secrets or personal details. The [editor](GUIDE.md#start-with-a-screen-recording) works in the browser. Starting a job gives agents access to the pictures, which they may send to their providers.
+
+Use a brief you made and checked. Its text becomes part of the job's instructions. The lead is told to treat text in pictures as evidence. That reminder cannot prevent an agent following misleading content. Protect both the download and the job folder. The usual gates still apply.
+
 ## Who asks you
 
 `stampede new` writes down which bot started the job, in `<job>/owner`. It takes the name from `HERDR_EVENTS_OWNER`, else from the workspace's owner tag.

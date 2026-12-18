@@ -331,8 +331,14 @@ class Job:
 
     def start(self):
         """O2: the front door writes the ask and runs stampede new as its guide says."""
-        ask = self.root / 'ask.md'
-        ask.write_text(f'Write hello-{self.client}-{self.backend}.txt with one worker.\n')
+        request = f'Write hello-{self.client}-{self.backend}.txt with one worker.'
+        if self.client == 'codex':
+            ask = self.root / 'screen.stampede'
+            ask.write_text('stampede screen brief v1\n' + json.dumps({
+                'expected': request, 'frames': [{'ms': 250, 'width': 1, 'height': 1, 'rgb': 'CQgH'}]}))
+        else:
+            ask = self.root / 'ask.md'
+            ask.write_text(request + '\n')
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
         if self.on_rex:  # every client asks for Rex with --rex, and names the repo
