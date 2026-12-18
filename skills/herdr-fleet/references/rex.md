@@ -6,8 +6,8 @@ The plan, briefs, review and finish are as in [SKILL.md](../SKILL.md); this page
 ## Where things are
 
 - The job is one Rex session, labelled `stampede-<job name>`. You are the first pane, in the tab `lead`.
-- `<job>/rex.json` holds the session id, each tab, and each agent's pane (Rex calls a tab a window and a pane a block).
-- The Rex CLI: `$REX`, else `rex` on PATH, else `$REX_BIN_DIR/rex` ([docs/REX.md](../../../docs/REX.md#the-rex-cli)); `stampede doctor --rex` prints the one it used. Every call you make passes `--autostart=false` and `-s <session>`: you touch only this job's session.
+- `<job>/rex.json` holds the server (empty for the local default), the session id, each tab, and each agent's pane (Rex calls a tab a window and a pane a block).
+- The Rex CLI: `$REX`, else `rex` on PATH, else `$REX_BIN_DIR/rex` ([docs/REX.md](../../../docs/REX.md#the-rex-cli)); `stampede doctor --rex` prints the one it used. Every call you make passes `--autostart=false`, `-S <server>` for a named server and `-s <session>`: you touch only this job's session.
 
 ## Before you start
 
@@ -29,8 +29,8 @@ stampede start <job> <name> --brief <file> [--kind claude|codex] [--model <m>] [
 ## Look at a pane
 
 ```bash
-rex --autostart=false do com.superlogical.terminal.program_status -s <session> -b <block>
-rex --autostart=false capture -s <session> -b <block> --trim
+rex --autostart=false [-S <server>] do com.superlogical.terminal.program_status -s <session> -b <block>
+rex --autostart=false [-S <server>] capture -s <session> -b <block> --trim
 ```
 
 - The status record's `state` is `idle`, `working`, `done`, or `blocked` at a dialog or a question card. No record: a shell, or an agent not up yet.

@@ -158,15 +158,16 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
         argv, typed = leads_.command(kind, args, agents_.pointer(agent, brief))
-        session, block = rex_.open_pane(job, agent, tab, folder, argv)
+        pane = rex_.open_pane(job, agent, tab, folder, argv)
     except BaseException:
         if previous is not None:  # nothing opened for the other CLI: its brief goes back
             Path(brief).write_text(previous)
         raise
     job_.record(job, agent, kind, brief, args)
+    block = pane.block
     read = rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
-    started = rex_.wait_started(session, block, kind, worker=not lead)
+    started = rex_.wait_started(pane, kind, worker=not lead)
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
@@ -208,7 +209,7 @@ def no_status(state):
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
-        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False):
+        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False, rex_server=''):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
     kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), recommended, or any other agent: one
     Herdr starts on the Herdr TUI, one whose CLI is on PATH on Rex and Herdr Core (leads.ROWS holds what stampede knows of
@@ -221,7 +222,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     front: the chat that runs this, outside Herdr, stays the owner's only contact; the lead posts to <job>/outbox for it.
     relay: a core job of the earlier kind (follower, inbox, hooks); else a core job is native (core_native.new), where
     space and max_helpers apply. no_gate: the gates switched off for this job (as --set gates.<name>=false).
-    rex: the whole job runs on Rex, in a new session of its own in cwd (new_rex)."""
+    rex: the whole job runs on Rex, in a new session of its own in cwd (new_rex), on rex_server ('' for this computer's own)."""
     from . import relay as relay_
     if (space or max_helpers) and (relay or not core):
         raise ValueError('--space and --max-helpers are for a native job: new --core without --relay')
@@ -258,7 +259,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     if rex:
         repo = job_.core_repo(cwd)
         settings, kind = resolve(repo)
-        return made(repo, new_rex(ask_file, name, review, fork, repo, front, kind, settings))
+        return made(repo, new_rex(ask_file, name, review, fork, repo, front, kind, settings, rex_server))
     if core:
         repo = repo_of(cwd)
         settings, kind = resolve(repo)
@@ -320,7 +321,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     made(repo)
 
 
-def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
+def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server):
     """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its lead in the
     tab lead, running in the repo with its brief pointer as its first prompt where its CLI takes one (leads.command),
     else typed in once it is idle; nothing is typed into a shell. A lead other than Claude gets each new inbox line typed
@@ -334,7 +335,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     if fork is not None and not base_.SESSION.fullmatch(fork):
         raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
     leads_.program(kind)  # a CLI that is not on PATH, like a Rex that is not running, is said before anything is made
-    rex_.rex('ls')
+    rex_.here(server)  # a Rex that is not there, not running, or on another computer, is said before anything is made
     ask = Path(ask_file).expanduser().read_text()
     job, name = job_.new_folder(name or job_.slug(ask), owner)
     lead = job_.make_job(repo, job, ask, owner, review, name, front)
@@ -351,12 +352,14 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
     argv, typed = leads_.command(kind, [*(['--resume', fork, '--fork-session'] if fork else []), *args], pointer)
-    session, block = rex_.open_session(job, label, repo, lead, argv)
+    pane = rex_.open_session(job, server, label, repo, lead, argv)
     job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
+    block = pane.block
     read = rex_.registered(job, block)
+    session = pane.session
     print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
     retry = f'stampede tell {job} lead "Read {brief}"'
-    started = rex_.wait_started(session, block, kind)
+    started = rex_.wait_started(pane, kind)
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
@@ -521,6 +524,9 @@ def parse_and_run(argv):
                    'nothing is handed to a Herdr TUI pane (that is --core --relay)')
     p.add_argument('--rex', action='store_true', help='run the job on Rex (a preview), only when asked: a new Rex session of its own '
                    'in --cwd, the lead in its tab lead, each worker in a pane (docs/REX.md)')
+    p.add_argument('--rex-server', metavar='SERVER', help='on Rex: the Rex server the job runs on, as rex -S takes it (a host label, '
+                   'unix:///<socket>, host:port, ssh://host); it must run on this computer (default: REX_SERVER, else this '
+                   'computer\'s own)')
     p.add_argument('--cwd', help='on Herdr Core or Rex: the repo the agents work in (default: the git root of the current folder)')
     p.add_argument('--name', help='the job\'s short name (default: made from the ask); the lead is lead-<name>')
     p.add_argument('--review', action='store_true', help='the owner sees the plan first: no worker starts before stampede approve')
@@ -822,13 +828,16 @@ def run(a):
             raise ValueError(f'--no-gate {unknown[0]} is no gate: it takes ' + ', '.join(gates_.names()))
         update_.before_new()  # a note when a newer release is out; the job starts all the same
         rex, why = rex_for(a)
+        if a.rex_server and not rex:
+            raise ValueError('--rex-server names the Rex server of a Rex job: add --rex')
         if rex:
             out_.fact(backend='rex')
             repo = job_.core_repo(a.cwd)
             out_.fact(repo=str(repo))
-            print(f'on Rex ({why}), repo {repo}', flush=True)
+            server = a.rex_server or os.environ.get('REX_SERVER', '')
+            print(f'on Rex ({why}), repo {repo}' + (f', server {server}' if server else ''), flush=True)
             return new(a.file, None, a.name, a.review, None, a.fork, cwd=a.cwd, front=a.front_door, kind=a.lead,
-                       lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True)
+                       lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True, rex_server=server)
         core, why = backend_for(a)
         out_.fact(backend=('core' if a.relay else 'native') if core else 'tui')  # as <job>/backend names it
         if not (core or a.workspace or a.pane or os.environ.get('HERDR_WORKSPACE_ID')):  # no retry: Core only when asked

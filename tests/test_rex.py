@@ -63,9 +63,17 @@ class RexCase(CoreCase):
             path.write_text(json.dumps(state))
 
     def rex_calls(self, verb=None):
-        path = self.rexdir / 'calls'
-        rows = [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
+        """Each call's argv after --autostart=false and the server it names (-S), if any."""
+        rows = [row[2:] if row[:1] == ['-S'] else row for row in self.rex_argv()]
         return [row for row in rows if verb is None or row[0] == verb]
+
+    def rex_argv(self):
+        path = self.rexdir / 'calls'
+        return [json.loads(row)[1:] for row in path.read_text().splitlines()] if path.is_file() else []
+
+    def rex_servers(self):
+        """(the server -S names, or '', and the verb) of each call."""
+        return [(row[1], row[2]) if row[:1] == ['-S'] else ('', row[0]) for row in self.rex_argv()]
 
     def fake(self, *argv):
         return subprocess.run([str(self.bin / 'rex'), '--autostart=false', *argv], capture_output=True, text=True)
@@ -99,6 +107,19 @@ class FakeRex(RexCase):
             rex_.rex('ls')
         self.assertEqual((raised.exception.code, str(raised.exception)),
                          (4, 'Rex is not running: open the Rex app (stampede never starts its server)'))
+
+    def test_a_named_server_is_passed_as_s_and_one_that_does_not_answer_is_named(self):
+        self.rex_shape(servers={'ssh://box': 'host:box'})
+        rex_.rex('ls', server='ssh://box')
+        self.assertEqual(self.rex_servers()[-1], ('ssh://box', 'ls'))
+        with self.assertRaises(rex_.RexError) as raised:
+            rex_.rex('ls', server='ssh://elsewhere')
+        self.assertEqual(raised.exception.code, 4)
+        self.assertEqual(str(raised.exception), 'the Rex server at ssh://elsewhere does not answer (connecting to Rex server '
+                                                'ssh://elsewhere: nothing answered); stampede never starts a server')
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
+            rex_.rex('ls')  # with no server named, this computer's own: a REX_SERVER in the environment is not read
+        self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
 
     def test_a_missing_cli_names_rex(self):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'nowhere/rex')}), self.assertRaises(rex_.RexError) as raised:
@@ -338,7 +359,7 @@ class New(JobCase):
             self.assertEqual((record['label'], record['agents'][f'lead-{name}']['tab']), (f'stampede-{name}', 'lead'))
             self.assertEqual(job_.roster(job), ({f'lead-{name}': 'claude'}, f'lead-{name}'))
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
-        self.assertTrue(all(c[0] in ('ls', 'new', 'block', 'do', 'capture') for c in self.rex_calls()), self.rex_calls())
+        self.assertTrue(all(c[0] in ('whoami', 'new', 'block', 'do', 'capture') for c in self.rex_calls()), self.rex_calls())
 
     def test_the_lead_brief_is_in_rex_terms(self):
         brief = (self.made() / 'briefs/lead-demo.md').read_text()
@@ -1112,7 +1133,7 @@ class Heard(JobCase):
                           'workspace_label': 'stampede-demo', 'tab': 'lead', 'agent': 'build-x', 'app': 'codex', 'kind': 'permission',
                           'job': str(self.made_job), 'output_tail': 'line one\nthe last line'})
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'it never types')
-        self.assertTrue(all(self.session in c for c in self.rex_calls() if c[0] not in ('new', 'ls')), 'every call names the session')
+        self.assertTrue(all(self.session in c for c in self.rex_calls() if c[0] not in ('new', 'whoami')), 'every call names the session')
 
     def test_an_alert_whose_owner_has_no_route_is_held_here_and_never_sent_elsewhere(self):
         routes = Path(os.environ['HERDR_EVENTS_ROUTES_DIR'])
@@ -1242,11 +1263,11 @@ class Heard(JobCase):
         self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
         real, reads = rex_.records, []
 
-        def once_slow(session, block):
-            reads.append(block)
+        def once_slow(pane):
+            reads.append(pane.block)
             if len(reads) == 1:  # the read at registration: Rex did not answer in time
                 raise rex_.RexError('rex block call did not answer (timed out)')
-            return real(session, block)
+            return real(pane)
         with mock.patch.object(rex_, 'records', side_effect=once_slow):
             code, out, err = self.cli('start', self.made_job, 'build-y', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-y'))
         self.assertTrue(out.startswith('BLOCKED build-y'), out + err)
@@ -1257,11 +1278,11 @@ class Heard(JobCase):
         self.rex_shape(**{**self.rex_state(), 'on_start': {'build-y': [{'state': 'blocked', 'kind': 'permission', 'app': 'codex'}]}})
         real, reads = rex_.records, []
 
-        def flaky(session, block):  # registration's read, start's own, then the first read after: two misses around a reply
-            reads.append(block)
+        def flaky(pane):  # registration's read, start's own, then the first read after: two misses around a reply
+            reads.append(pane.block)
             if len(reads) in (1, 3):
                 raise rex_.RexError('rex block call did not answer (timed out)')
-            return real(session, block)
+            return real(pane)
         with mock.patch.object(rex_, 'records', side_effect=flaky):
             code, out, err = self.cli('start', self.made_job, 'build-y', '--kind', 'codex', '--brief', self.brief(self.made_job, 'build-y'))
         self.assertTrue(out.startswith('BLOCKED build-y'), out + err)
@@ -1293,8 +1314,8 @@ class Heard(JobCase):
     def test_a_snapshot_read_before_a_newer_event_of_its_pane_never_overwrites_it(self):
         real, raced = rex_.records, []
 
-        def racing(session, block):
-            found = real(session, block)
+        def racing(pane):
+            found = real(pane)
             if not raced:  # between this read and its snapshot, Rex moves on and the watcher hears it first
                 raced.append(found)
                 self.block(self.worker, records=[{'state': 'blocked', 'kind': 'permission'}])
@@ -1557,7 +1578,7 @@ class CodexLead(JobCase):
 
     def test_its_inbox_is_typed_into_its_focused_pane_once_idle_with_an_empty_prompt_and_the_offsets_move(self):
         job = self.codex_job()
-        self.assertTrue(rex_.focused(rex_.load(job)['session'], self.lead_block), 'the lead is its session\'s focused pane')
+        self.assertTrue(rex_.focused(rex_.Pane(rex_.load(job).get('server'), rex_.load(job)['session'], self.lead_block)), 'the lead is its session\'s focused pane')
         code, out, err = self.cli('tell', job, 'lead', 'GATE 1 yes')
         self.assertEqual((code, out), (0, 'DELIVERED lead-demo (inbox file; typed into its pane once it is idle)\n'))
         rex_.job_.base_.append(job / 'inbox.log', 'TURN build-x')
@@ -1812,7 +1833,7 @@ class StartWait(RexCase):
         out = io.StringIO()
         began = time.monotonic()
         with contextlib.redirect_stdout(out):
-            started = rex_.wait_started(session, worker, kind)
+            started = rex_.wait_started(rex_.Pane(rex_.load(job).get('server'), session, worker), kind)
         return started, time.monotonic() - began, self.rex_state()['blocks'][worker]['keys'], worker
 
     def test_only_a_claude_agent_gets_the_esc_whatever_another_agents_screen_reads(self):
@@ -1832,7 +1853,7 @@ class StartWait(RexCase):
         self.assertEqual(self.wait('codex')[0], '', 'a kind with a reader reports a status, or is not started yet')
         job, session, worker = self.paned_job('acme', '', ())
         self.block(worker, exit={'exit_code': 1})
-        self.assertEqual(rex_.wait_started(session, worker, 'acme'), '', 'a program that ended is not quiet')
+        self.assertEqual(rex_.wait_started(rex_.Pane(rex_.load(job).get('server'), session, worker), 'acme'), '', 'a program that ended is not quiet')
 
     def test_review_r6_a_worker_is_never_quiet_and_waits_for_its_first_record(self):
         mock.patch.object(rex_, 'START_WAIT', 3).start()
@@ -1840,9 +1861,9 @@ class StartWait(RexCase):
         later = threading.Timer(1, lambda: self.block(worker, records=[{'state': 'idle'}]))
         later.start()
         self.addCleanup(later.cancel)
-        self.assertEqual(rex_.wait_started(session, worker, 'codex', worker=True), 'started', 'its first record came after QUIET')
+        self.assertEqual(rex_.wait_started(rex_.Pane(rex_.load(job).get('server'), session, worker), 'codex', worker=True), 'started', 'its first record came after QUIET')
         job, session, worker = self.paned_job('codex', CODEX_EMPTY, ())
-        self.assertEqual(rex_.wait_started(session, worker, 'codex'), 'quiet', 'a lead at the same screen is quiet')
+        self.assertEqual(rex_.wait_started(rex_.Pane(rex_.load(job).get('server'), session, worker), 'codex'), 'quiet', 'a lead at the same screen is quiet')
 
     def test_a_kind_with_a_reader_and_no_status_is_quiet_only_at_a_prompt_that_reads_empty(self):
         mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', empty=lambda shown: shown.endswith('> '))}).start()
@@ -1893,7 +1914,7 @@ class ReaderNoStatusLead(JobCase):
             with self.subTest(said[0]), mock.patch.object(rex_, 'screen', side_effect=lambda *_: next(screens, then)), \
                     mock.patch.object(rex_, 'running', return_value=True), mock.patch.object(rex_, 'pastes', return_value=True), \
                     mock.patch.object(rex_, 'call'), mock.patch.object(rex_, 'rex'):
-                self.assertEqual(rex_.paste('lead-demo', 's', 'b', line, leads_.gemini_prompt_empty, None, None), said)
+                self.assertEqual(rex_.paste('lead-demo', rex_.Pane('', 's', 'b'), line, leads_.gemini_prompt_empty, None, None), said)
 
     def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
         self.rex_shape(on_start={'': []})
@@ -2292,6 +2313,66 @@ class RexRelayScripts(Shell):
         log = (self.home / 'queue/flush.log').read_text()
         self.assertIn('held (owned; route alpha has no URL): dead letter', log)
         self.assertNotIn('dropped', log)
+
+
+class Server(JobCase):
+    """A job's Rex server (docs/REX.md#a-job-on-another-computer): --rex-server, else REX_SERVER, recorded with the job and
+    named on every rex call; refused before anything is made when it runs on another computer."""
+    OTHER = 'unix:///run/rex/other.sock'
+
+    def test_a_server_on_this_computer_is_the_jobs_and_every_call_of_the_job_names_it(self):
+        self.rex_shape(servers={self.OTHER: 'host:here'})
+        job = self.made('--rex-server', self.OTHER)
+        self.assertEqual(rex_.load(job)['server'], self.OTHER)
+        code, out, err = self.cli('start', job, 'build-x', '--kind', 'codex', '--brief', self.brief(job, 'build-x'))
+        self.assertEqual(code, 0, out + err)
+        worker = self.agent_block(job, 'build-x')
+        self.block(worker, screen=CODEX_EMPTY)
+        self.rex_shape(on_enter={worker: [{'records': [{'state': 'working'}]}]})
+        self.assertEqual(self.cli('tell', job, 'build-x', 'Check the path')[:2], (0, 'SUBMITTED build-x\n'))
+        self.block(self.agent_block(job, 'lead-demo'), screen='Which db?\nEnter to select')
+        self.assertEqual(self.cli('tell', job, 'lead', 'And the docs')[0], 3, 'the card is read from the job\'s server')
+        code, out, err = self.cli('start', job, 'build-y', '--tab', 'other', '--kind', 'codex', '--brief', self.brief(job, 'build-y'))
+        self.assertEqual(code, 0, out + err)
+        code, out, err = self.cli('finish', job, 'done')
+        self.assertIn(f'rex -S {self.OTHER} kill {rex_.load(job)["session"]} closes it', out)
+        mine = [verb for server, verb in self.rex_servers() if not server]
+        self.assertEqual(mine, ['whoami'], 'only the host check asks this computer\'s own server')
+        self.assertEqual({server for server, _ in self.rex_servers() if server}, {self.OTHER})
+        for verb in ('new', 'run', 'split', 'do', 'capture', 'send', 'send-key', 'session'):
+            self.assertIn((self.OTHER, verb), self.rex_servers(), verb)
+
+    def test_a_rex_panes_own_server_is_the_jobs_and_the_flag_wins(self):
+        job = self.made(name='pane', REX_SERVER='unix:///fake/server.sock', REX_BLOCK='block:the-owners-own-pane')
+        self.assertEqual(rex_.load(job)['server'], 'unix:///fake/server.sock')
+        self.assertTrue(all(server == 'unix:///fake/server.sock' for server, verb in self.rex_servers() if verb == 'new'))
+        self.rex_shape(servers={self.OTHER: 'host:here'})
+        job = self.made('--rex-server', self.OTHER, name='flag', REX_SERVER='unix:///fake/server.sock')
+        self.assertEqual(rex_.load(job)['server'], self.OTHER)
+        self.assertEqual(rex_.load(self.made(name='none'))['server'], '', 'none named: this computer\'s own')
+
+    def test_a_server_on_another_computer_is_refused_before_anything_is_made(self):
+        self.rex_shape(servers={'ssh://box': 'host:box', 'ssh://twin': 'host:here'})
+        for flags, env in ((('--rex-server', 'ssh://box'), {}), ((), {'REX_SERVER': 'ssh://box'})):
+            code, out, err = self.new(*flags, **env)
+            self.assertEqual(code, 2, out + err)
+            self.assertIn('the Rex server at ssh://box runs on another computer: its panes would start there, without this '
+                          "job's folder. Run stampede on that computer (docs/REX.md#a-job-on-another-computer)", err)
+        self.rex_shape(server=False)
+        code, out, err = self.new('--rex-server', 'ssh://twin')
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("the Rex server at ssh://twin may run on another computer: this computer's own Rex server does not "
+                      'answer, so stampede cannot compare them', err)
+        self.assertIsNone(self.job_of())
+        self.assertEqual(self.rex_calls('new'), [])
+
+    def test_rex_server_is_for_a_rex_job(self):
+        ask = self.root / 'ask.md'
+        ask.write_text('x\n')
+        code, out, err = self.cli('new', '--core', '--file', ask, '--cwd', self.repo, '--rex-server', 'ssh://box')
+        self.assertEqual(code, 2)
+        self.assertIn('--rex-server names the Rex server of a Rex job: add --rex', err)
+        self.assertIsNone(self.job_of('x'))
 
 
 if __name__ == '__main__':

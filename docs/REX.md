@@ -7,6 +7,7 @@ A job runs here only when you ask for it. The default is the Herdr TUI.
 - [The parts of a Rex job](#the-parts-of-a-rex-job)
 - [Check the computer first](#check-the-computer-first)
 - [The Rex CLI](#the-rex-cli)
+- [A job on another computer](#a-job-on-another-computer)
 - [One Rex job, start to finish](#one-rex-job-start-to-finish)
 - [Telling an agent](#telling-an-agent)
 - [Questions and gates](#questions-and-gates)
@@ -43,7 +44,7 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 - **The lead** is Claude Code, or any agent CLI on your `PATH` with `--lead <kind>` ([A lead other than Claude](#a-lead-other-than-claude)). The pane's command is the agent CLI itself, with the brief pointer as its first prompt where that CLI takes one; for a CLI that takes none, stampede types the pointer in once it may, by the rules for that lead. Nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
 - **The repo** is `--cwd`, else the git root of the folder `new` runs in, under `trust_root`. A worker starts in the repo, or in `--cwd <dir>`, its own worktree, or with `--clean-room <dir>` in an empty folder outside every repo with only its brief ([clean-room.md](../skills/herdr-fleet/references/clean-room.md)): Rex opens its pane there, and it gets no job folder.
 - **Focus.** Every pane opens with focus left where it is. `rex new` does not show the new session; open it in the Rex app by its label.
-- **What lives where.** Rex holds the panes and their status. The job folder holds the ask, the plan, the briefs, the reports and your gates, as on every backend, plus `backend` (`rex`), `rex.json` (the session, the tabs and each agent's pane) and `workspace` (the job's key, `rex-<12 hex>`). Every agent runs with that key in `STAMPEDE_JOB_KEY`, the job folder in `STAMPEDE_JOB_DIR`, and your `PATH` and settings as on Herdr Core (Rex would give it the login shell's), so the `pre-push` hook knows it is a job's agent and finds the job ([Safety](SAFETY.md)).
+- **What lives where.** Rex holds the panes and their status. The job folder holds the ask, the plan, the briefs, the reports and your gates, as on every backend, plus `backend` (`rex`), `rex.json` (the server, the session, the tabs and each agent's pane) and `workspace` (the job's key, `rex-<12 hex>`). Every agent runs with that key in `STAMPEDE_JOB_KEY`, the job folder in `STAMPEDE_JOB_DIR`, and your `PATH` and settings as on Herdr Core (Rex would give it the login shell's), so the `pre-push` hook knows it is a job's agent and finds the job ([Safety](SAFETY.md)).
 - **Only its own session.** Every `rex` call stampede makes names the job's session (`-s`), so a job can only reach its own panes, and passes `--autostart=false`, so it never starts a Rex server.
 
 ## Check the computer first
@@ -77,6 +78,50 @@ It only looks. It never runs the CLI, so it never starts the Rex server or app. 
 `install.sh` saves the CLI it finds as `REX` in the settings file, as one line: `REX='<path>'  # the Rex CLI, saved by install.sh`. So every later shell finds that one first, unless its environment sets `REX`. It prints one line about it, in this order. `skip saving REX: <why>` when the lookup finds no CLI, for example because `REX` names no program. Else `ok REX: <file> sets it already; left as is` when the file has a `REX` line, whatever it holds. Else `saved REX=<path> in <file> (from <where>)`, or `skip saving REX: <why>` when it cannot, for example when it cannot write the file or the line would take it past what the scripts read (4 KB or 100 lines). With `--dry-run`, `would save REX=<path> in <file> (from <where>)` takes the place of `saved`, and it writes nothing. A skip or `ok` leaves the file as it is. To undo it, delete the line.
 
 `stampede doctor --rex` says which CLI it used and where from: `ok rex at <path> (from <where>)`. It looks with your own `PATH`, as `stampede new --rex` does. With none found it prints `PROBLEM no Rex CLI found: not on PATH, nor at <each place it looked>; install Rex, or set REX in <your settings file> to its full path; Rex 0.1.0-preview.25 or later`. When `REX` names no program it prints `PROBLEM <REX> not found: REX in <where> names no program; ...`.
+
+## A job on another computer
+
+Rex runs the programs of a pane on the computer of its server. A job's agents read and write its job folder (the briefs, the inbox, the reports, the gates), so they must run on the computer that holds it. So a job on another computer is a job you start on that computer, with stampede installed there.
+
+1. On that computer: a Rex server, stampede ([Setup](SETUP.md)) and the agent CLIs, signed in. For a Linux server, Rex's own `rex server install ssh://<host>`, run from your Mac, sets up a server that starts at boot (Rex's command, Linux only today; not run for this page).
+2. Open a terminal there: a Rex tab on that host, or `ssh <host>`.
+3. There, run `stampede doctor --rex`, then `stampede new --rex --file ask.md --cwd <repo>`. The job's panes open in that computer's Rex server. Rex keeps them running when your Mac sleeps or disconnects, and its app shows them once it connects to that host (`rex hosts`, in Rex's own guide).
+
+**Naming the server.** `rex` picks a server by `-S <server>`, else `REX_SERVER`, else the computer's own. A server is a host label, `unix:///<socket>`, `<host>:<port>`, `tailnet://...` or `ssh://[user@]<host>`. stampede picks the job's server once, at `new`:
+- `--rex-server <server>`, as `rex -S` takes it, for a server that is not the computer's own, such as one on another socket;
+- else `REX_SERVER`, which a Rex pane sets to its own server;
+- else the computer's own.
+
+`rex.json` records it, and every `rex` call of the job names it with `-S`, so a `tell` from a plain terminal reaches the same panes as one from a Rex pane. `REX_SERVER` is not read again, and `finish` names it too: `rex -S <server> kill <session>`.
+
+**A server on another computer is refused**, before anything is made. stampede asks the server and this computer's own server for their host id (`rex whoami --json`); when they differ, or this computer's own server does not answer, the panes would start without the job folder:
+
+```text
+stampede new: the Rex server at ssh://<host> runs on another computer: its panes would start there, without this job's folder. Run stampede on that computer (docs/REX.md#a-job-on-another-computer)
+```
+
+That line exits 2. A server that does not answer exits 1. A real run, 3 Dec 2026, from a plain terminal with `REX` set, the job root a scratch folder; nothing was made:
+
+```text
+$ stampede new --rex --rex-server ssh://nosuchhost.invalid --file ask.md --cwd <repo> --name remote-check
+on Rex (--rex), repo <repo>, server ssh://nosuchhost.invalid
+stampede new: the Rex server at ssh://nosuchhost.invalid does not answer (connecting to Rex server ssh://nosuchhost.invalid: ssh could not connect to the host (ssh://nosuchhost.invalid): ssh: Could not resolve hostname nosuchhost.invalid: nodename nor servname provided, or not known); stampede never starts a server
+```
+
+`herdr-doctor --rex` checks the server `REX_SERVER` names, and that it runs on this computer. The real output, 3 Dec 2026, on a Mac running Rex, with `REX_SERVER` set to its own server's socket and cropped to the Rex lines:
+
+```text
+$ REX_SERVER=unix://<its socket> stampede doctor --rex
+ok rex at <its path>
+ok rex 1.0.0-preview.1 (API revision 31)
+ok Rex server answers at unix://<its socket>
+ok Rex server at unix://<its socket> runs on this computer
+ok backend rex
+```
+
+A server that does not answer is `PROBLEM Rex server at <server> does not answer (this check never starts it)`, and one on another computer is `PROBLEM Rex server at <server> runs on another computer, or this computer's own does not answer: run stampede on the computer of its server`.
+
+Tested: the unit tests and the cross-client suite, against the fake Rex; and read-only against a real Rex on one Mac (the lines above). Not run: a job on a real second computer.
 
 ## One Rex job, start to finish
 
@@ -290,7 +335,9 @@ The trust boundary is your Unix account, as on Herdr. A job's records, its key a
 | `ask`, `ask --gate` on a job started locally | refused: ask in your own pane, or start the job with `--front-door` |
 | `reopen`, `snapshot`, `next`, `tree`, `close` | refused: not built for Rex jobs |
 | finish closing the session | `finish` leaves it open for reading, and prints `rex kill <session>` to close it |
+| a server that does not answer (`--rex-server` or `REX_SERVER`) | `the Rex server at <server> does not answer (<what rex said>); stampede never starts a server` |
+| a server on another computer | refused: run stampede on that computer ([above](#a-job-on-another-computer)) |
 | no Rex server | `Rex is not running: open the Rex app (stampede never starts its server)` |
 
-Planned, in [STATUS.md](STATUS.md): reopen, the phone, Cursor, Hermes and Kimi workers, and jobs on another computer's Rex.
+Planned, in [STATUS.md](STATUS.md): reopen, the phone, Cursor, Hermes and Kimi workers, and starting a job here that runs on another computer.
 The design, with the four questions answered before the build: [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md). The lead's playbook: [references/rex.md](../skills/herdr-fleet/references/rex.md).

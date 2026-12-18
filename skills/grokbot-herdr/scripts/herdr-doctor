@@ -138,7 +138,7 @@ if system == 'Darwin' and os.path.lexists(bundle):
 PY
 }
 rex_checks(){   # the Rex CLI, its API revision, and a running server (asked with --autostart=false: never started)
-  local r v api
+  local r v api there mine
   PATH=$CALLER_PATH herdr_rex_cli || { gap "$herdr_rex_fix; Rex $REX_MIN or later"; return; }   # as stampede new --rex finds it
   r=$herdr_rex
   ok "rex at $r (from $herdr_rex_from)"
@@ -148,10 +148,16 @@ rex_checks(){   # the Rex CLI, its API revision, and a running server (asked wit
   else ok "rex $v (API revision $api)"; fi
   "$r" --autostart=false ls >/dev/null 2>&1
   case $? in
-    0) ok "Rex server answers";;
-    4) gap "Rex server not running: open the Rex app (this check never starts it)";;
-    *) gap "rex ls failed: run $r --autostart=false ls to see why";;
+    0) ok "Rex server answers${REX_SERVER:+ at $REX_SERVER}";;
+    4) if [ -n "${REX_SERVER:-}" ]; then gap "Rex server at $REX_SERVER does not answer (this check never starts it)"
+       else gap "Rex server not running: open the Rex app (this check never starts it)"; fi; return;;
+    *) gap "rex ls failed: run $r --autostart=false ls to see why"; return;;
   esac
+  [ -n "${REX_SERVER:-}" ] || return 0
+  there=$("$r" --autostart=false whoami --json 2>/dev/null | jq -r '.host_id // empty' 2>/dev/null)
+  mine=$(env -u REX_SERVER "$r" --autostart=false whoami --json 2>/dev/null | jq -r '.host_id // empty' 2>/dev/null)
+  if [ -n "$there" ] && [ "$there" = "$mine" ]; then ok "Rex server at $REX_SERVER runs on this computer"
+  else gap "Rex server at $REX_SERVER runs on another computer, or this computer's own does not answer: run stampede on the computer of its server (docs/REX.md#a-job-on-another-computer)"; fi
 }
 emit(){   # emit <a backend's lines> <PROBLEM|warn>: its gaps as that
   local row
