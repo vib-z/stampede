@@ -66,6 +66,18 @@ class Readers(unittest.TestCase):
                     for form in (shown, MOVES.sub(lambda run: ' ' * int(run[1] or 1), shown)):
                         self.assertEqual(empty(form), path.name.startswith('empty-'), path)
 
+    def test_a_draft_whose_last_line_looks_like_an_empty_prompt_is_a_draft(self):
+        """The review's R1: a many-line draft whose last line is the CLI's bare prompt marker, or for Gemini its whole
+        empty prompt line, cursor and placeholder included. Only the composer's one prompt row may read as empty."""
+        rows = {'hermes': '❯ ', 'grok': '  │ ❯' + ' ' * 70 + '│', 'kimi': ' │ > \x1b[7m \x1b[0m' + ' ' * 70 + '│',
+                'gemini': ' > \x1b[7m \x1b[0m' + leads_.GEMINI_PLACEHOLDER}
+        for kind, row in rows.items():
+            with self.subTest(kind):
+                [path] = (ROOT / 'tests/fixtures').glob(kind + '-*/draft-many-lines.txt')
+                screen = '\n'.join(row if 'third' in line else line for line in path.read_text().split('\n'))
+                self.assertNotEqual(screen, path.read_text())
+                self.assertFalse(leads_.get(kind).empty(screen))
+
     def test_a_screen_a_reader_does_not_know_is_a_draft(self):
         for kind in ('claude', 'codex', *READ):
             empty = leads_.get(kind).empty

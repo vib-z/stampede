@@ -47,10 +47,11 @@ def plain(screen):
 
 
 def hermes_prompt_empty(screen):
-    """True when a Hermes screen's prompt holds no draft: its last prompt line ('❯ ' in column 0) shows nothing after
-    the marker but Hermes's italic placeholder, and the next row is the rule under the prompt or, in a narrow pane, its
-    status row (' ☤ <model> ...'). Typed or pasted text is never italic, and a draft's next lines sit in column 0
-    under the prompt line. While it works the prompt line reads '☤ ❯ type to redirect...', and at its question card
+    """True when a Hermes screen's prompt holds no draft: its last prompt line ('❯ ' in column 0) shows Hermes's italic
+    placeholder after the marker and nothing else, and the next row is the rule under the prompt or, in a narrow pane,
+    its status row (' ☤ <model> ...'). An empty prompt always shows the placeholder (seen fresh, after typed text was
+    deleted or cleared with ctrl+u, and 40 columns wide). Typed or pasted text is never italic, so a draft line,
+    a bare '❯ ' included, is a draft. While it works the prompt line reads '☤ ❯ type to redirect...', and at its question card
     '? ❯ ': neither is in column 0, so both read as a draft. A plain-text read cannot tell the placeholder from a draft:
     a draft. Read live from Hermes 1.0.6 in Rex panes 80 and 40 columns wide on 18 Dec 2026 (tests/fixtures/hermes-1.0.6)."""
     rows = plain(screen)
@@ -58,18 +59,21 @@ def hermes_prompt_empty(screen):
     if not prompts or prompts[-1] + 1 >= len(rows) or not rows[prompts[-1] + 1].lstrip().startswith(('─', '☤')):
         return False
     shown = [(char, on) for char, on in styled(screen.splitlines()[prompts[-1]], 3)[1:] if char.strip()]
-    return not shown or ('\x1b[' in screen and all(on for _, on in shown))
+    return bool(shown) and '\x1b[' in screen and all(on for _, on in shown)
 
 
 def boxed_prompt_empty(marker):
-    """A reader for a CLI whose prompt is a line in a rounded box: '│ <marker> ' then the draft, the right border '│',
-    and the box's lower border ('╰') on the next row. Its prompt is empty when nothing but spaces sits between the
-    marker and the border, and the lower border comes next (a draft's next lines sit in the box under it). A cursor
-    drawn as an inverse space is a space. Any other screen is a draft."""
+    """A reader for a CLI whose prompt is the first line in a rounded box: the box's upper border ('╭') on the row
+    above, '│ <marker> ' then the draft and the right border '│', and the lower border ('╰') on the next row. Its prompt
+    is empty when nothing but spaces sits between the marker and the border, with both borders next to it: a draft's
+    lines sit in the box between them, so a draft line that reads as a bare marker has a draft line above it. A cursor
+    drawn as an inverse space is a space. Any other screen is a draft. Still fooled: a box of the same shape drawn
+    elsewhere on the screen, below the composer, that holds only the marker."""
     def empty(screen):
         rows = plain(screen)
         prompts = [i for i, row in enumerate(rows) if re.match(rf' *│ {re.escape(marker)}( |$)', row)]
-        if not prompts or prompts[-1] + 1 >= len(rows) or not rows[prompts[-1] + 1].lstrip().startswith('╰'):
+        if not prompts or not 0 < prompts[-1] < len(rows) - 1 or not rows[prompts[-1] - 1].lstrip().startswith('╭') \
+                or not rows[prompts[-1] + 1].lstrip().startswith('╰'):
             return False
         inside = rows[prompts[-1]].split(marker, 1)[1]
         return inside.strip() in ('', '│') and inside.rstrip().endswith('│')
@@ -86,15 +90,17 @@ GEMINI_PLACEHOLDER = 'Type your message or @path/to/file'
 
 
 def gemini_prompt_empty(screen):
-    """True when a Gemini screen's prompt holds no draft: its last prompt line (' > ') holds the cursor, an inverse
-    space, right after the marker, then only Gemini's placeholder, and the next row is the band's lower edge (▀). Typed
+    """True when a Gemini screen's prompt holds no draft: its last prompt line (' > ') is the first row of the prompt
+    band, under its upper edge (▄), holds the cursor, an inverse space, right after the marker, then only Gemini's
+    placeholder, and the next row is the band's lower edge (▀). A draft's lines sit in the band between the edges. Typed
     text sits before the cursor, so the cell after the marker is not an inverse space while anything is typed; a draft's
     next lines sit under the prompt line. A plain-text read shows no cursor: a draft. Read live from Gemini CLI 0.74.1
     in Rex panes 80 and 40 columns wide on 18 Dec 2026, signed out and run against a local stand-in for the Gemini API
     (its turns and its permission dialog came from it: tests/fixtures/gemini-0.74.1)."""
     rows = plain(screen)
     prompts = [i for i, row in enumerate(rows) if re.match(' ?> ', row)]
-    if not prompts or prompts[-1] + 1 >= len(rows) or not rows[prompts[-1] + 1].startswith('▀'):
+    if not prompts or not 0 < prompts[-1] < len(rows) - 1 or not rows[prompts[-1] - 1].startswith('▄') \
+            or not rows[prompts[-1] + 1].startswith('▀'):
         return False
     shown = styled(screen.splitlines()[prompts[-1]], 7)
     at = ''.join(char for char, _ in shown).index('> ') + 2
