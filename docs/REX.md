@@ -235,7 +235,7 @@ A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6, a Claude Code 2.1.352 worker
 $ stampede new --rex --lead hermes --front-door --name merged-hermes --file ask.md --cwd repo3
 in the Rex session stampede-merged-hermes (session:...): open it in the Rex app to watch
 lead-merged-hermes $J
-$ stampede tell $J lead "A note from build-rex: ... Reply only with the word noted."
+$ stampede tell $J lead "build-rex, idle tell: reply only with the word one."     # then two more: with a draft in its prompt, and while it works
 DELIVERED lead-merged-hermes (inbox file; typed into its pane once it is idle)
 $ tail $J/hooks/deliver.log
 2026-12-18 09:52 SUBMITTED lead-merged-hermes      # idle, its prompt empty
