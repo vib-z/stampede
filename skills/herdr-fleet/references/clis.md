@@ -44,9 +44,20 @@ Run one when the plan or the owner names it. The owner's prerequisites, never do
 |---|---|---|
 | `hermes` | `--reasoning <level>` (`none` to `ultra`); `-m` overrides `~/.hermes/config.yaml`; `--yolo` only with `--yolo-in` | `/exit`; session id after the first turn. No `STALL?` cover. Herdr 0.9.5 does not detect Hermes 0.22.5, so a handed start ends `FAILED` (end it with `/exit`). |
 | `kimi` | `-y`; `-m <model>`; no effort flag | `/exit`; its trust dialog shows `idle`; it stays `working` after an error turn. |
-| `gemini` | `--approval-mode auto_edit`; as a lead also `-m <model>`, no effort flag (`gemini --help`, 0.74.0) | Optional. Its sign-in picker shows `idle`, and keys there press "Sign in with Google": close the pane you made. Updates itself through npm. |
+| `gemini` | `--approval-mode auto_edit`; as a lead also `-m <model>`, no effort flag (`gemini --help`, 0.74.1) | Optional. Its sign-in picker shows `idle`, and keys there press "Sign in with Google": close the pane you made. Updates itself through npm. |
 | `cursor` | `--model <model>` (`--force` only if `cursor-agent --help` lists it) | With the keychain locked it exits at once and the start returns `timeout`. Check its flags with `cursor-agent --help` first. |
 | `grok` | as a lead only: `--permission-mode auto`, `-m <model>`, `--reasoning-effort <level>` (`grok --help`, 2.0.21) | Herdr 0.9.5 lists it (`herdr agent start --help`); not a worker kind. |
+
+### As a lead
+
+Seen live in Rex panes; each reader's docstring in `stampede/leads.py` says what it reads.
+
+| CLI | Status | First prompt | Leave |
+|---|---|---|---|
+| Hermes 1.0.6 | its own | `chat -q "<prompt>"` | `/exit` |
+| Grok 2.0.21 | its own | a bare argument | `/quit` |
+| Kimi 2.10.1 | its own; `error` stays after a failed turn | typed in | `/exit` |
+| Gemini 0.74.1 | none of its own: with the `gemini-status` extension linked (`gemini extensions link <skill>/gemini-status`), it reports like the others | `-i "<prompt>"` | `/quit` |
 
 **Any of them as the lead**, on the Herdr TUI: `stampede new --lead <kind>` takes any agent `herdr agent start --help` lists.
 It gets the flags above (a Cursor lead has no stop hook: its own turn would wake it), never a never-ask or yolo flag.

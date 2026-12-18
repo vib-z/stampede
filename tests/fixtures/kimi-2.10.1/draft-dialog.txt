@@ -1,0 +1,20 @@
+
+
+
+
+ [0m[38;2;79;168;255m──────────────────────────────────────────────────────────────────────────────[0m
+ [0m[1m[38;2;79;168;255m Trust this project?[0m
+ [0m[38;2;107;107;107m ↑↓ navigate · Enter select · Esc exit[0m
+ 
+  [0m[38;2;245;245;245m/home/you/demo-home/code/work/demo-job/code/work/demo-job/code/work/demo-jo/s[0m
+  [0m[38;2;245;245;245mcratch/build-clis/repo[0m
+ 
+  [0m[38;2;107;107;107mNo project integrations or instructions to activate.[0m
+ 
+  [0m[38;2;107;107;107mTrust is remembered for this project, including future project config[0m
+  [0m[38;2;107;107;107mchanges.[0m
+  [0m[38;2;107;107;107mTool approvals follow your permission settings.[0m
+ 
+ [0m[38;2;79;168;255m  ❯ [0m[1m[38;2;79;168;255mTrust and continue[0m
+ [0m[38;2;136;136;136m    [0m[38;2;224;224;224mExit[0m
+ [0m[38;2;79;168;255m──────────────────────────────────────────────────────────────────────────────[0m
