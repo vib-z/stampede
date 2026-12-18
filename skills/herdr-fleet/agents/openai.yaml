@@ -1,0 +1,3 @@
+interface:
+  display_name: "Fleet"
+  short_description: "Lead a stampede job on Herdr, Rex or Herdr Core"

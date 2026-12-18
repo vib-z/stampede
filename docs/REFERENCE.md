@@ -35,8 +35,9 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 README.md  CHANGELOG.md  CONTRIBUTING.md  RELEASING.md  SECURITY.md  LICENSE  VERSION
 AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plugin.toml
 .github/                issue and pull request templates, workflows/ci.yml (macOS and Linux CI)
-skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path;
-                        rex.md: a Rex job; clean-room.md: a rethink run in clean rooms), gemini-status/ (the Gemini extension that gives a Gemini lead a status),
+skills/herdr-fleet/     Fleet (SKILL.md), agents/openai.yaml (Codex display name),
+                        references/ (core.md for Core, core-relay.md for --relay, rex.md for Rex),
+                        gemini-status/ (the Gemini extension that gives a Gemini lead a status),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
                         the commands, one module per concern: base, job (the job folder), screen (screen brief
                         to text and PNGs), hcapi (Herdr Core),
@@ -90,7 +91,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/LINUX.md](LINUX.md) | stampede on Linux: what was verified and how, the install, the timers, what differs from macOS, the gaps |
 | [USING.md](../USING.md) | the one page an agent reads first to run a job: start it, the commands that follow, the job folder, the gates |
 | [SKILL.md](../SKILL.md) | the skill entry point, routing each role to its skill |
-| [skills/herdr-fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook, with [failure modes](../skills/herdr-fleet/references/failure-modes.md) [a job on Herdr Core](../skills/herdr-fleet/references/core.md), [a job on Rex](../skills/herdr-fleet/references/rex.md), [a rethink run in clean rooms](../skills/herdr-fleet/references/clean-room.md) and [the earlier `--core --relay` path](../skills/herdr-fleet/references/core-relay.md) |
+| [Fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for the [Herdr TUI](../skills/herdr-fleet/references/tui.md), [Herdr Core](../skills/herdr-fleet/references/core.md), [Rex](../skills/herdr-fleet/references/rex.md) and [Core relay](../skills/herdr-fleet/references/core-relay.md), with [failure modes](../skills/herdr-fleet/references/failure-modes.md) |
 | [docs/CLI.md](CLI.md) | every command: its flags, the status words it prints, and the exit codes |
 | [docs/CLI-JSON.md](CLI-JSON.md) | `--json`: the one object each command prints, its status values and facts |
 | [docs/CORE-NATIVE.md](CORE-NATIVE.md) | the shape of a Core job: the tree, labels, messages, events, the job folder and the commands, for a client that draws one |

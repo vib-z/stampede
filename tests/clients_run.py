@@ -224,6 +224,9 @@ class Job:
         """The job's workspace, or its Core or Rex key."""
         return (self.job / 'workspace').read_text().strip()
 
+    def lead_brief(self):
+        return (self.job / 'briefs' / (self.LEAD + '.md')).read_text()
+
     # the fake Rex
     def rex_state(self):
         path = self.rex / 'state.json'
