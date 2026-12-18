@@ -270,6 +270,16 @@ def ready(job, address, seconds=30, working=False):
     return False
 
 
+def at_prompt(job, address):
+    """True when Core shows the terminal live and idle, done or reporting no status. ready says a lead stopped starting,
+    which one at a dialog (blocked) or in error did too; this says a first prompt may be typed into it."""
+    try:
+        terminal = hc('get', address, job=job)
+    except HcError:
+        return False
+    return terminal.get('state') == 'live' and core_status(terminal) in (None, 'idle', 'done')
+
+
 def core_status(terminal):
     """A terminal's own OSC 7501 word (idle, working, done, blocked, error), or None when it reports none."""
     return (terminal.get('status') or {}).get('state')

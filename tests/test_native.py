@@ -1812,6 +1812,19 @@ class AnyLead(NativeCase):
         self.assertIn(f'stampede tell {self.job} lead "Read {self.job / "briefs" / LEAD}.md"', out)
         self.assertEqual(self.state()['terminals']['t2']['sent'], [], 'neither the pointer nor the reopen line')
 
+    def test_reopen_types_nothing_into_a_typed_lead_core_shows_in_error_or_at_a_dialog(self):
+        """The review's R5, at the recheck: hcapi.ready says only that it stopped starting, which blocked and error do too."""
+        for state in ('error', 'blocked'):
+            with self.subTest(state):
+                self.setUp()
+                self.assertEqual(self.silent()[0], 0)
+                self.terminal('t1', state='finished', reason='killed', status=None)
+                self.shape(on_run={LEAD: {'status': {'state': state}}})
+                code, out = self.quiet(native_.reopen, self.job, False, False, False)
+                self.assertEqual(code, 1, out)
+                self.assertIn(f'NOT READY {LEAD}: its brief pointer was not typed', out)
+                self.assertEqual(self.state()['terminals']['t2']['sent'], [], 'neither the pointer nor the reopen line')
+
     def test_close_asks_it_to_leave_with_its_row_s_keys_only_when_core_shows_it_idle(self):
         self.shape(on_run={LEAD: {'screen': 'kimi> \n', 'leaves': True}})
         self.assertEqual(self.new(kind='kimi')[0], 0)

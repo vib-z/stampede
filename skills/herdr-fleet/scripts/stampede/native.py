@@ -904,9 +904,10 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
         node = nodes.get(name) or {}
         if name == lead and node.get('kind') not in KINDS:  # another CLI: once it stopped starting
             typed = bool(node.get('typed')) and not finished
-            if not hcapi_.ready(job, address, working=not typed) and typed:  # its pointer, and the line after it, wait
+            settled = hcapi_.ready(job, address, working=not typed)
+            if typed and not (settled and hcapi_.at_prompt(job, address)):  # its pointer, and the line after it, wait
                 failed = True
-                out_.emit('NOT READY', f'NOT READY {name}: its brief pointer was not typed (it was not ready in 30 s); read it with hc read '
+                out_.emit('NOT READY', f'NOT READY {name}: its brief pointer was not typed (not ready in 30 s, or at a dialog or in error); read it with hc read '
                           f'{address}; then stampede tell {job} lead "Read {node.get("brief")}"', agent=name, lead=name, address=address,
                           reason='not ready', job=str(job))
                 continue
