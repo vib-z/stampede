@@ -52,7 +52,7 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 | `finish` | `FINISHED`, after a `CANCELLED` or `NOT CANCELLED` result per waiting question | `gates_off` (a list); `id`, `reason` |
 | `next` | `STARTED`, `DROPPED`, `FAILED`, `UNKNOWN`, then `WAITING` or `NOTHING QUEUED` | `agent`, `address`, `parent`; `queued`, `running`, `cap` |
 | `snapshot` | null, or `FAILED` | `path`; `reason` |
-| `reopen` | `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `FAILED`, `NOT TOLD`, and from the queue `DROPPED` and `UNKNOWN` | `agent`, `address`, `parent`, `running`, `cap`, `reason` |
+| `reopen` | `LIVE`, `STARTED`, `QUEUED`, `SKIPPED`, `DONE`, `FAILED`, `NOT TOLD`, `NOT READY` (a lead whose CLI takes no first prompt and was not ready: nothing was typed), and from the queue `DROPPED` and `UNKNOWN` | `agent`, `address`, `parent`, `running`, `cap`, `reason`; on `NOT READY` also `lead`, `job` |
 | `close` | `CLOSED`, `SKIPPED`, `FAILED` | `agent`, `address`, `reason` |
 | `approve` | the `tell` line to the lead: `DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED` | as `tell` |
 | `approve-gate` | `APPROVED`, after the `tell` line to the lead (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED`) | `id`, `sha` |
@@ -96,6 +96,7 @@ Outside a refusal, a fact listed here is always in the object. A `*` row holds f
 | `reopen` | `SKIPPED` | `agent`, `reason` |
 | `reopen` | `DONE` | `agent`, `reason` |
 | `reopen` | `DROPPED` | `agent`, `parent` |
+| `reopen` | `NOT READY` | `agent`, `lead`, `address`, `reason`, `job` |
 | `close` | `CLOSED` | `agent`, `address` |
 | `close` | `SKIPPED` | `agent`, `address`, `reason` |
 | `approve` | `*` | `job`, `agent` |
