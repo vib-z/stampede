@@ -1857,22 +1857,22 @@ class Deliver(unittest.TestCase):
 
     def test_a_typed_lead_of_another_kind_gets_its_lines_typed_without_a_draft_check(self):
         from unittest import mock
-        hermes = job_with([('lead-demo', 'hermes')])
-        (hermes / 'hooks').mkdir()
-        base_.append(hermes / 'inbox.log', 'REPORT reports/build-x.md')
-        self.assertTrue(tui_.wakes(hermes))
-        self.job = hermes
+        opencode = job_with([('lead-demo', 'opencode')])
+        (opencode / 'hooks').mkdir()
+        base_.append(opencode / 'inbox.log', 'REPORT reports/build-x.md')
+        self.assertTrue(tui_.wakes(opencode))
+        self.job = opencode
         self.assertEqual(self.deliver(), 0)
-        self.assertEqual(self.ready.call_args.args, ('lead-demo', 'hermes'))
+        self.assertEqual(self.ready.call_args.args, ('lead-demo', 'opencode'))
         self.assertEqual(self.send.call_args.args[2], '[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: REPORT reports/build-x.md')
-        for screens, want in ((['hermes ready', 'hermes ready'], True), (['thinking .', 'thinking ..'], False)):
+        for screens, want in ((['opencode ready', 'opencode ready'], True), (['thinking .', 'thinking ..'], False)):
             with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle'}}), \
                     mock.patch.object(tui_, 'SETTLE', 0), mock.patch.object(tui_, 'screen_of', side_effect=screens):
-                self.assertEqual(REAL_READY('lead-demo', 'hermes'), want, screens)   # no draft to see: a still screen
-        for screens, want in ((['hermes ready', 'hermes ready'], True), (['> a dra', '> a draft'], False)):  # the owner in its pane
+                self.assertEqual(REAL_READY('lead-demo', 'opencode'), want, screens)   # no draft to see: a still screen
+        for screens, want in ((['opencode ready', 'opencode ready'], True), (['> a dra', '> a draft'], False)):  # the owner in its pane
             with mock.patch.object(herdrapi_, 'herdr', return_value={'agent': {'agent_status': 'idle', 'focused': True}}), \
                     mock.patch.object(tui_, 'SETTLE', 0), mock.patch.object(tui_, 'screen_of', side_effect=screens):
-                self.assertEqual(REAL_READY('lead-demo', 'hermes'), want, screens)
+                self.assertEqual(REAL_READY('lead-demo', 'opencode'), want, screens)
 
     def test_a_second_deliverer_leaves_it_to_the_first(self):
         with (self.job / 'hooks/.deliver.lock').open('a') as lock:

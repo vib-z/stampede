@@ -1,7 +1,7 @@
 """The table of agent CLIs that can lead a job (stampede/leads.py): its shape, the command it gives a backend, and each
 CLI's prompt reader against that CLI's own screens, captured live into tests/fixtures/<cli>-<version>/ (empty-*.txt is
 an empty prompt, draft-*.txt anything else). Nothing here starts a program."""
-import os, re, sys, tempfile, unittest
+import json, os, pty, re, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -26,19 +26,17 @@ class Table(unittest.TestCase):
 
     def test_a_name_with_no_row_gets_the_fallback_row(self):
         row = leads_.get('pi')
-        self.assertEqual((row.program, row.auto, row.model, row.effort, row.first, row.setup, row.empty, row.leave, row.skill),
-                         ('pi', (), None, None, None, None, None, (), False))
+        self.assertEqual((row.program, row.auto, row.model, row.effort, row.first, row.empty, row.leave, row.skill),
+                         ('pi', (), None, None, None, None, (), False))
         self.assertIs(leads_.get('claude'), leads_.ROWS['claude'])
 
     def test_the_command_ends_with_the_first_prompt_only_where_the_cli_takes_one(self):
         self.assertEqual(leads_.command('/job', 'lead-demo', 'claude', ['--model', 'm'], POINTER),
                          ([str(self.bin / 'claude'), '--model', 'm', POINTER], False))
         self.assertEqual(leads_.command('/job', 'lead-demo', 'pi', ['-x'], POINTER), ([str(self.bin / 'pi'), '-x'], True))
-        row = leads_.Lead('pi', first=('chat', '-q'), setup=lambda job, agent: (('--hooks', f'{job}/hooks/{agent}'), {'PI_HOOKS': '1'}))
-        with mock.patch.dict(leads_.ROWS, {'pi': row}):
+        with mock.patch.dict(leads_.ROWS, {'pi': leads_.Lead('pi', first=('chat', '-q'))}):
             self.assertEqual(leads_.command('/job', 'lead-demo', 'pi', ['-x'], POINTER),
-                             (['/usr/bin/env', 'PI_HOOKS=1', str(self.bin / 'pi'), '-x', '--hooks', '/job/hooks/lead-demo', 'chat', '-q',
-                               POINTER], False))
+                             ([str(self.bin / 'pi'), '-x', 'chat', '-q', POINTER], False))
 
     def test_a_cli_that_is_not_on_path_is_named_by_its_program(self):
         for kind, program in (('cursor', 'cursor-agent'), ('opencode', 'opencode')):
@@ -77,21 +75,36 @@ class Readers(unittest.TestCase):
                     self.assertFalse(empty(screen))
 
 
-class Hooks(unittest.TestCase):
-    def test_geminis_status_hooks_are_written_under_the_job_and_named_for_this_run_alone(self):
-        job = Path(tempfile.mkdtemp()).resolve()
-        home = Path(tempfile.mkdtemp()).resolve()
-        setup = leads_.get('gemini').setup
-        self.assertIsNotNone(setup, 'gemini prints no status of its own: its row needs the hooks that do')
-        with mock.patch.dict(os.environ, {'HOME': str(home)}):
-            flags, env = setup(job, 'lead-demo')
-        named = [Path(value) for value in (*flags, *env.values()) if str(value).startswith('/')]
-        self.assertTrue(named, 'the run is told where its hooks are, by a flag or a variable')
-        for path in named:
-            self.assertTrue(path.exists(), path)
-            self.assertIn(job / 'hooks', [path, *path.parents])
-        self.assertIn('7501', ''.join(path.read_text() for path in (job / 'hooks').rglob('*') if path.is_file()))
-        self.assertEqual(list(home.iterdir()), [], 'nothing of the user\'s own is written')
+class GeminiStatus(unittest.TestCase):
+    """skills/herdr-fleet/gemini-status: the Gemini extension its owner links to give a Gemini lead a status."""
+    FOLDER = ROOT / 'skills/herdr-fleet/gemini-status'
+
+    def test_each_event_reports_its_state(self):
+        hooks = json.loads((self.FOLDER / 'hooks/hooks.json').read_text())['hooks']
+        said = {event: [hook['command'] for group in groups for hook in group['hooks']] for event, groups in hooks.items()}
+        script = '/bin/sh "${extensionPath}${/}status.sh" '
+        self.assertEqual(said, {event: [script + state] for event, state in (
+            ('SessionStart', 'idle'), ('BeforeAgent', 'working'), ('Notification', 'blocked:kind=permission'), ('BeforeTool', 'working'),
+            ('AfterTool', 'working'), ('AfterAgent', 'done'), ('SessionEnd', 'clear'))})
+        self.assertEqual(json.loads((self.FOLDER / 'gemini-extension.json').read_text())['name'], 'stampede-status')
+
+    def test_the_script_prints_the_status_to_its_terminal_and_answers_gemini(self):
+        pid, fd = pty.fork()
+        if not pid:
+            os.execv('/bin/sh', ['/bin/sh', str(self.FOLDER / 'status.sh'), 'blocked:kind=permission'])
+        os.write(fd, b'{"hook_event_name": "Notification"}\n\x04')
+        shown = b''
+        while True:
+            try:
+                chunk = os.read(fd, 1024)
+            except OSError:
+                break
+            if not chunk:
+                break
+            shown += chunk
+        os.waitpid(pid, 0)
+        self.assertIn(b'\x1b]7501;state=blocked:kind=permission:app=gemini\x1b\\', shown)
+        self.assertTrue(shown.rstrip().endswith(b'{}'), shown)
 
 
 if __name__ == '__main__':
