@@ -26,7 +26,7 @@ class Lead:
 
 def styled(row, code):
     """[(character, on)] for one row of a screen read with its styles: each printed character, and whether the text
-    style SGR code (3 italic, 7 inverse) was on for it. tui.cells does the same for dim."""
+    style SGR code (3 italic, 7 inverse) was on for it. send.cells does the same for dim."""
     out, on, at = [], False, 0
     for found in tui_.ESCAPE.finditer(row):
         out += [(char, on) for char in row[at:found.start()] if char != '\r']

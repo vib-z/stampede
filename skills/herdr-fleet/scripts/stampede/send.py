@@ -183,7 +183,10 @@ def submit(target, text, keys=True, past_focus=False):
         return False, f'FAILED {target} (blocked at a dialog; read the screen)'
     keys = keys and first.get('kind', '') in ('claude', 'codex', '')
     before = screen(target, 8) if keys and first['status'] in ('idle', 'done') else None
-    if before and typed(plain(before)):
+    visible = plain(before) if before else ''
+    if first['focused'] and keys and not visible.strip():
+        return False, f'FAILED {target} (cannot read the focused prompt; retry later)'
+    if before and typed(visible):
         if first['focused']:
             return False, f'FAILED {target} (a draft is in its prompt, and the owner is in that pane; retry later)'
         if not calm(target):

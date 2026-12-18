@@ -549,6 +549,12 @@ class Outcomes(unittest.TestCase):
             else:
                 self.ok(job, 'tell worker', 'SUBMITTED ' + job.worker)
                 self.assertTrue(any(c.startswith(f'agent prompt {job.worker} Check the path') for c in job.herdr_calls()))
+                code, out, err = self.step(job, 'focused inbox')
+                self.assertEqual(code, 1, out + err)
+                self.assertIn('cannot read the focused prompt', out)
+                self.assertIn('agent read', job.focused_calls)
+                self.assertNotIn('agent prompt', job.focused_calls)
+                self.assertNotIn('send-keys', job.focused_calls)
         self.outcome('O6', check)
 
     def test_o7_finish(self):

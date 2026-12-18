@@ -151,6 +151,16 @@ class HerdrSend(unittest.TestCase):
             self.assertEqual((out, self.code), ('SUBMITTED build-a', 0), agent)
             self.assertNotIn('send-keys', calls, agent)
 
+    def test_focused_delivery_requires_a_readable_prompt_at_the_last_look(self):
+        for agent in ('claude', 'codex', ''):
+            for screen in (None, '', '  ', '\x1b[0m'):
+                with self.subTest(agent=agent, screen=screen), mock.patch.object(send_, 'screen', return_value=screen):
+                    out, calls = self.send('done', focused=True, agent=agent, past_focus=True)
+                    self.assertNotIn('agent prompt', calls)
+                    self.assertNotIn('send-keys', calls)
+                    self.assertEqual(self.code, 1)
+                    self.assertIn('cannot read the focused prompt', out)
+
     def test_the_leads_focused_prompt_never_gets_a_retry_key_after_a_stalled_submit(self):
         out, calls = self.send('idle', '› Ask Codex to do anything\n\n  ? for shortcuts', text='Check the path', focused=True, agent='codex',
                                past_focus=True, after='› Check the path\n\n  GPT model · ~/code')

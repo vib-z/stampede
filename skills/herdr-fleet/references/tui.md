@@ -68,6 +68,7 @@ herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 - Hooks write `REPORT`, `TURN`, `QUESTION`, `GONE` and `UNDELIVERED` (a question, gate or post its bot has not heard) to `<job>/inbox.log`; answers and messages go to `<job>/inbox/<lead>.md`.
 - A Claude lead's file hook reads them. For other leads, and after 30 seconds for lines Claude's hook missed, a deliverer types each line marked `[fleet-job inbox for <lead>, not typed by the owner]`.
 - It waits for idle and an empty prompt even in a focused pane. Without a prompt reader it waits for a still screen for 1.5 s and may type after a draft.
+- If the last read of a focused Claude or Codex pane fails or is blank, leave the line for the next try.
 - Only in an unfocused Claude or Codex prompt can it clear its own earlier text and type the lines again.
 - Before you end a turn to wait on workers, read the new lines of `inbox.log` and look at each worker you wait on; act on one that already finished.
 - Confirm a `TURN` with the report file. Never wait in a loop: end your turn.
