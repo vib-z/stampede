@@ -13,7 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 STAMPEDE = ROOT / 'scripts/stampede'
 sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
-from stampede import dashboard as dashboard_, doctor as doctor_, job as job_  # noqa: E402
+from stampede import doctor as doctor_, job as job_  # noqa: E402
 
 try:
     import tomllib
@@ -185,9 +185,9 @@ class Dashboard(unittest.TestCase):
         if tomllib:
             self.assertEqual(tomllib.loads(board)['source'][0]['exec'], [str(STAMPEDE), 'dashboard', str(folder), '--json'])
         (folder / 'dashboard.toml').write_text(board + '\n# the lead\'s panels\n')
-        self.assertEqual(dashboard_.write_board(folder), folder / 'dashboard.toml')
+        self.assertEqual(job_.write_board(folder), folder / 'dashboard.toml')
         self.assertTrue((folder / 'dashboard.toml').read_text().endswith('# the lead\'s panels\n'), 'the lead\'s board stays')
-        with mock.patch.object(dashboard_, 'JOB_BOARD', self.home / 'missing.toml'):
+        with mock.patch.object(job_, 'JOB_BOARD', self.home / 'missing.toml'):
             self.assertEqual(job_.make_job(self.home, self.jobs / 'x', 'ask', None, False, 'x'), 'lead-x', 'no board never stops new')
         self.assertFalse((self.jobs / 'x/dashboard.toml').exists())
 

@@ -7,8 +7,6 @@ from pathlib import Path
 from . import base as base_, job as job_, owner as owner_, settings as settings_
 
 BOARD = base_.SCRIPTS.parents[2] / 'dashboards/stampede.toml'
-JOB_BOARD = base_.SCRIPTS.parents[2] / 'dashboards/job.toml'
-LAUNCHER = base_.SCRIPTS.parents[2] / 'scripts/stampede'
 INSTALL = 'brew install vib-z/tap/faceplate'
 SHOWN = 20  # ponytail: the newest 20 job folders; a flag for more when someone needs it
 IDLE = 24 * 3600  # an unfinished job with nothing changed for a day reads idle, not working
@@ -204,25 +202,6 @@ def job_doc(folder):
     return {'ok': True, **doc, 'agents': agents(folder, done), 'needs': needs(folder, done), 'lines': inbox_lines(folder)}
 
 
-def write_board(folder):
-    """<job>/dashboard.toml from dashboards/job.toml, with the job's name as its title and full paths in its source. Never
-    replaces a board that is there: the lead may have added panels. Returns its path."""
-    folder = Path(folder).expanduser().absolute()
-    path = folder / 'dashboard.toml'
-    if path.exists():
-        return path
-    board = JOB_BOARD.read_text()
-    for old, new in (('title = "stampede job"', f'title = {json.dumps(folder.name)}'),
-                     ('exec = ["stampede", "dashboard", ".", "--json"]',
-                      f'exec = [{json.dumps(str(LAUNCHER))}, "dashboard", {json.dumps(str(folder))}, "--json"]')):
-        if old not in board:
-            raise ValueError(f'{JOB_BOARD} has no line {old}')
-        board = board.replace(old, new, 1)
-    with path.open('x') as out:  # never over one written in the meantime
-        out.write(board)
-    return path
-
-
 def text(root, rows):
     if not rows:
         print(f'no jobs yet in {root / "jobs"}')
@@ -250,7 +229,7 @@ def main(as_text=False, as_json=False, job=None):
     if board_wanted and faceplate:
         try:
             # a job made before job boards gets its board now; the jobs board is the setting's, else this checkout's
-            board = str(write_board(folder)) if folder else os.path.expanduser(settings.get('dashboard.board') or '') or str(BOARD)
+            board = str(job_.write_board(folder)) if folder else os.path.expanduser(settings.get('dashboard.board') or '') or str(BOARD)
             # Faceplate runs the source from the board's folder, and a new Rex pane gets only part of this environment
             inline = ['--inline'] if os.environ.get('REX_BLOCK') else []
             os.environ['FLEET_JOBS_ROOT'] = str(root)

@@ -233,10 +233,32 @@ def make_job(repo, job, ask, owner, review, name, front=False):
         (job / 'front-door').write_text('The chat that started this job is the owner\'s only contact: it relays <job>/outbox.\n')
     lead = 'lead-' + name
     (job / 'lead').write_text(lead + '\n')
-    from . import dashboard as dashboard_  # it reads this module
     with contextlib.suppress(OSError, ValueError):  # a board is never worth stopping a job: dashboard <job> writes it later
-        dashboard_.write_board(job)
+        write_board(job)
     return lead
+
+
+JOB_BOARD = base_.SCRIPTS.parents[2] / 'dashboards/job.toml'
+LAUNCHER = base_.SCRIPTS.parents[2] / 'scripts/stampede'
+
+
+def write_board(folder):
+    """<job>/dashboard.toml from dashboards/job.toml, with the job's name as its title and full paths in its source. Never
+    replaces a board that is there: the lead may have added panels. Returns its path."""
+    folder = Path(folder).expanduser().absolute()
+    path = folder / 'dashboard.toml'
+    if path.exists():
+        return path
+    board = JOB_BOARD.read_text()
+    for old, new in (('title = "stampede job"', f'title = {json.dumps(folder.name)}'),
+                     ('exec = ["stampede", "dashboard", ".", "--json"]',
+                      f'exec = [{json.dumps(str(LAUNCHER))}, "dashboard", {json.dumps(str(folder))}, "--json"]')):
+        if old not in board:
+            raise ValueError(f'{JOB_BOARD} has no line {old}')
+        board = board.replace(old, new, 1)
+    with path.open('x') as out:  # never over one written in the meantime
+        out.write(board)
+    return path
 
 
 def core_repo(cwd):
