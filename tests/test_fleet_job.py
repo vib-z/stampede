@@ -32,15 +32,20 @@ def valid_brief(job, agent='build-x', omit=()):
 HERDR_KINDS = 'pi, claude, codex, gemini, cursor, opencode, kimi, grok, hermes'  # herdr 0.9.5 lists more
 
 
-def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=None):
+def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=None, screen=None):
     """foreground: the pane's live shell folder; '' means the same as cwd, None leaves it out.
-    start_error: an error code `agent start` answers with (exit 1), as Herdr does; wait_error the same for `agent wait`."""
+    start_error: an error code `agent start` answers with (exit 1), as Herdr does; wait_error the same for `agent wait`.
+    screen: what `agent read` shows, with `agent get` answering status; None leaves both out."""
     live = '' if foreground is None else ',"foreground_cwd":"' + str(cwd if foreground == '' else foreground) + '"'
     refuse = ''.join('  "agent ' + call + '") echo \'{"error":{"code":"' + code + '","message":"refused"}}\'; exit 1;;\n'
                      for call, code in (('start', start_error), ('wait', wait_error)) if code)
     folder = Path(tempfile.mkdtemp())
     log = folder / 'herdr.log'
     script = folder / 'herdr'
+    if screen is not None:
+        (folder / 'screen').write_text(screen)
+        refuse += ('  "agent get") echo \'{"result":{"agent":{"agent_status":"' + status + '"}}}\';;\n'
+                   '  "agent read") cat ' + str(folder / 'screen') + ';;\n')
     script.write_text('#!/bin/bash\n[ "$1 $2 $3" = "agent start --help" ] && { echo "  --kind <KIND>"; echo "    [possible values: ' + HERDR_KINDS + ']"; exit 0; }\n'
                       'echo "$*" >> ' + str(log) + '\ncase "$1 $2" in\n'
                       '  "pane list") echo \'{"result":{"panes":[{"cwd":"' + str(cwd) + '"}]}}\';;\n'
@@ -51,6 +56,14 @@ def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=N
                       '  *) echo \'{"result":{}}\';;\nesac\n')
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return str(script), log
+
+
+def empty_screen(kind):
+    """A screen at which the kind's prompt reader reads an empty prompt: its own captured one, or Codex's; '' for a kind
+    with no reader, whose screen then stands still."""
+    if kind == 'codex':
+        return CODEX_167_EMPTY
+    return next((path.read_text() for path in sorted((ROOT / 'tests/fixtures').glob(kind + '-*/empty-fresh.txt'))), '')
 
 
 def codex_home(*sessions):
@@ -364,14 +377,14 @@ class Command(unittest.TestCase):
 
 
 class Fixes(unittest.TestCase):
-    def run_new(self, status, env=(), start_error=None, **kw):
+    def run_new(self, status, env=(), start_error=None, screen=None, **kw):
         import contextlib, io
         from unittest import mock
         repo = Path(tempfile.mkdtemp()) / 'repo'
         repo.mkdir()
         ask = repo.parent / 'ask.md'
         ask.write_text('Fix the login bug\n')
-        herdr, log = fake_herdr(repo, status, start_error=start_error)
+        herdr, log = fake_herdr(repo, status, start_error=start_error, screen=screen)
         extra = dict(env)
         # new writes ~/.config/herdr-events/jobs/<workspace>; keep that off a real home
         if 'HOME' not in extra and not os.environ.get('HOME', '').startswith(tempfile.gettempdir()):
@@ -1565,12 +1578,15 @@ class LeadChoice(unittest.TestCase):
                                      'HOME': str(folder)}).start()  # a home with no settings file: these tests name the defaults
         os.environ.pop('XDG_CONFIG_HOME', None)
         self.kick = mock.patch.object(tui_, 'deliver_soon').start()
+        mock.patch.object(tui_, 'SETTLE', 0).start()
         self.addCleanup(mock.patch.stopall)
         self.job = job_with([('lead-demo', 'codex'), ('build-x', 'claude')])
 
-    def new(self, env=(), **kw):
+    def new(self, env=(), screen=None, **kw):
+        """A typed lead's pointer waits until tui.ready: the fake Herdr shows the lead idle at its own empty prompt."""
         clean = {'FLEET_LEAD_KIND': '', 'FLEET_LEAD_MODEL': '', 'FLEET_LEAD_EFFORT': ''}  # whatever the machine sets
-        return Fixes.run_new(self, 'idle', {**clean, **dict(env)}, **kw)
+        kind = kw.get('kind') or dict(env).get('FLEET_LEAD_KIND') or 'claude'
+        return Fixes.run_new(self, 'idle', {**clean, **dict(env)}, screen=empty_screen(kind) if screen is None else screen, **kw)
 
     def test_without_the_flag_the_lead_is_claude_as_before_and_lead_claude_is_the_same(self):
         runs = [self.new(), self.new(kind='claude')]
@@ -1650,6 +1666,25 @@ class LeadChoice(unittest.TestCase):
         self.assertEqual(self.code, 1)
         self.assertEqual(out, 'BLOCKED lead-fix-login-bug: its brief pointer did not go in (FAILED lead-fix-login-bug (blocked at a dialog; '
                               f'read the screen)); fix that, then stampede tell {job} lead "Read {job / "briefs/lead-fix-login-bug.md"}"\n')
+
+    def test_a_lead_with_a_draft_in_its_prompt_gets_no_pointer_and_is_blocked_with_the_tell_to_resend(self):
+        """The review's R4: the pointer waits for tui.ready, as the lead's inbox does, and is never typed onto a draft."""
+        from unittest import mock
+        draft = (ROOT / 'tests/fixtures/hermes-1.0.6/draft-one-line.txt').read_text()
+        with mock.patch.object(tui_, 'POINTER_WAIT', 0.2, create=True):
+            out, job, _ = self.new(kind='hermes', screen=draft)
+        self.assertEqual(self.code, 1)
+        self.assertFalse(self.sent.exists())
+        self.assertEqual(out, 'BLOCKED lead-fix-login-bug: its brief pointer did not go in (not ready in 0.2 s: busy, at a dialog or with a '
+                              f'draft in its prompt); fix that, then stampede tell {job} lead "Read {job / "briefs/lead-fix-login-bug.md"}"\n')
+
+    def test_a_herdr_that_does_not_answer_blocks_the_pointer(self):
+        from unittest import mock
+        with mock.patch.object(tui_, 'ready', side_effect=ValueError('herdr agent get timed out')):
+            out, job, _ = self.new(kind='grok')
+        self.assertEqual(self.code, 1)
+        self.assertFalse(self.sent.exists())
+        self.assertTrue(out.startswith('BLOCKED lead-fix-login-bug: its brief pointer did not go in (herdr agent get timed out); '), out)
 
     def test_an_invalid_lead_is_refused_before_anything_is_made(self):
         for env, kw, said in (({}, {'kind': 'fable'}, 'Herdr does not start fable, so it cannot lead a job on the Herdr TUI; '
@@ -1760,7 +1795,7 @@ class LeadChoice(unittest.TestCase):
         brief.parent.mkdir()
         brief.write_text(agents_.lead_brief(job.absolute(), 'lead-demo', '', False, None))
         for kind, want in (('codex', '-m gpt-6.3-astra -c model_reasoning_effort="xhigh"'), ('claude', '--model claude-opus-5-5 --effort xhigh')):
-            herdr, log = fake_herdr(job.parent)
+            herdr, log = fake_herdr(job.parent, screen=empty_screen(kind))
             with self.subTest(kind=kind), mock.patch.dict(os.environ, {'HERDR': herdr, 'FLEET_JOBS_ROOT': tempfile.mkdtemp(),
                                                                        'FLEET_LEAD_MODEL': '', 'FLEET_LEAD_EFFORT': ''}), \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -1785,7 +1820,7 @@ class LeadChoice(unittest.TestCase):
         brief = job / 'briefs/lead-demo.md'
         brief.parent.mkdir()
         brief.write_text(agents_.lead_brief(job.absolute(), 'lead-demo', '', False, None))
-        herdr, log = fake_herdr(job.parent)
+        herdr, log = fake_herdr(job.parent, screen=empty_screen('hermes'))
         with mock.patch.dict(os.environ, {'HERDR': herdr, 'FLEET_JOBS_ROOT': tempfile.mkdtemp()}), contextlib.redirect_stdout(io.StringIO()):
             cli_.start(job, 'lead-demo', 'hermes', 'w9:p1', str(brief))
         self.assertIn('agent start lead-demo --kind hermes --pane w9:p1 --timeout 90000 --\n', log.read_text())   # no model of its own

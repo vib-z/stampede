@@ -233,7 +233,7 @@ class Outcomes(unittest.TestCase):
 
     def test_o2_start_each_lead(self):
         """O2 with --lead: claude starts the same lead as no flag; codex starts a hooked Codex lead on its own defaults (the
-        front door's FLEET_LEAD_MODEL is a Claude model, so it stays with Claude) and types its brief pointer at once; on
+        front door's FLEET_LEAD_MODEL is a Claude model, so it stays with Claude) and types its brief pointer once it is ready; on
         Herdr Core the Codex lead runs in a Core terminal without its daemon, its brief pointer as its first prompt; a
         backend that does not take a lead refuses it before anything is made."""
         for job in self.leads:
@@ -259,7 +259,7 @@ class Outcomes(unittest.TestCase):
                 if job.lead_kind == 'hermes':  # any agent Herdr starts: no flags of stampede's own, typed like a Codex lead
                     (lead,) = [c for c in job.herdr_calls() if c.startswith(f'agent start {Job.LEAD} --kind hermes ')]
                     self.assertTrue(lead.endswith(' --timeout 90000 --'), lead)
-                    self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed at once')
+                    self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                     self.assertEqual(job.inbox(), '', 'never left in its inbox')
                     self.assertIn('fleet-job types each new line of', brief)
                     self.assertIn('whose playbook is', brief)
@@ -315,7 +315,7 @@ class Outcomes(unittest.TestCase):
                 self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
                 self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                 self.assertIn('codex-notify', lead)
-                self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed at once')
+                self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                 self.assertEqual(job.inbox(), '', 'never left in its inbox')
                 self.assertIn('fleet-job types each new line of', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
 

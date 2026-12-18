@@ -45,10 +45,20 @@ def check_kind(kind):
                          f'{", ".join(known)} (herdr agent start --help)')
 
 
-def type_pointer(job, agent, who, brief, pointer):
-    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
-    herdr-send's SUBMITTED line, or 1 and a BLOCKED line with the tell that hands the brief over."""
-    submitted, said = herdr_send(job, agent, pointer)
+def type_pointer(job, agent, who, brief, pointer, kind):
+    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here.
+    It waits up to POINTER_WAIT seconds for the lead to be ready (see ready: idle or done, and its prompt empty where
+    its row has a reader, else a still screen), then types: herdr-send's SUBMITTED line. Not ready by then, Herdr not
+    answering, or a send that fails: 1 and a BLOCKED line with the tell that hands the brief over, nothing typed."""
+    deadline = time.monotonic() + POINTER_WAIT
+    try:
+        while not ready(agent, kind):
+            if time.monotonic() >= deadline:
+                raise ValueError(f'not ready in {POINTER_WAIT} s: busy, at a dialog or with a draft in its prompt')
+            time.sleep(1)
+        submitted, said = herdr_send(job, agent, pointer)
+    except ValueError as error:
+        submitted, said = False, str(error)
     if submitted:
         return out_.said(said)
     out_.emit('BLOCKED', f'BLOCKED {agent}: its brief pointer did not go in ({base_.line(said)}); fix that, then stampede tell {job} {who} "Read {brief}"',
@@ -66,6 +76,7 @@ def deliver_soon(job):
 
 DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 1500  # seconds between looks, seconds one deliverer waits, characters per prompt
 DELIVER_CALL, DELIVER_SEND = 15, 120  # seconds a Herdr look and a herdr-send may take before the deliverer stops waiting
+POINTER_WAIT = 30  # seconds a typed lead's brief pointer waits for it to be ready, as on Herdr Core
 SETTLE = 1.5  # seconds the screen of a lead with no draft check must stay the same before a line is typed
 HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line before the deliverer types it
 
