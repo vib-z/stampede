@@ -1453,6 +1453,16 @@ class CodexLead(JobCase):
         self.assertEqual(block['argv'][-1], str(self.bin / 'pi'), 'no flag of stampede\'s own, and no prompt it would not take')
         self.assertEqual(block['sent'], [f'You are lead-demo. Read {job / "briefs/lead-demo.md"} and do everything it says.'])
 
+    def test_a_lead_with_no_first_prompt_at_a_dialog_is_told_its_brief_is_still_to_go_in(self):
+        (self.bin / 'pi').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'pi').chmod(0o755)
+        self.rex_shape(on_start={'': [{'state': 'blocked', 'kind': 'permission'}]})
+        code, out, err = self.new('--lead', 'pi')
+        job = self.job_of()
+        self.assertIn(f'its CLI takes no first prompt, so its brief has not reached it: then stampede tell {job} lead', out)
+        self.assertNotIn('is its first prompt', out)
+        self.assertEqual(self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]['sent'], [], 'nothing typed at a dialog')
+
     def test_its_inbox_is_typed_into_its_focused_pane_once_idle_with_an_empty_prompt_and_the_offsets_move(self):
         job = self.codex_job()
         self.assertTrue(rex_.focused(rex_.load(job)['session'], self.lead_block), 'the lead is its session\'s focused pane')

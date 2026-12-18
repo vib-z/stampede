@@ -127,8 +127,8 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); its brief '
-                         f'pointer is its first prompt. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+        return out_.emit('BLOCKED', f'BLOCKED {agent}: Rex shows it at a dialog: clear it in its Rex pane (tab {tab}); '
+                         + after_dialog(typed, retry), agent=agent, block=block, retry=retry)
     if started not in ('started', 'quiet'):
         return out_.emit('NO_STATUS', f'NO_STATUS {agent}: {no_status(started)}: look at its Rex pane (tab {tab}), and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
@@ -150,6 +150,12 @@ def rex_pointer(job, agent, kind, pointer, retry):
     out_.emit('BLOCKED', f'BLOCKED {agent}: its brief pointer did not go in ({base_.line(said)}); fix that, then {retry}',
               agent=agent, reason=base_.line(said), retry=retry)
     return 1
+
+
+def after_dialog(typed, retry):
+    """What a BLOCKED start says comes after the dialog. typed: its CLI took no first prompt, so its brief is still to go in."""
+    return (f'its CLI takes no first prompt, so its brief has not reached it: then {retry}' if typed
+            else f'its brief pointer is its first prompt. If it then sits idle: {retry}')
 
 
 def no_status(state):
@@ -311,9 +317,8 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':
-        return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; its '
-                         f'brief pointer is its first prompt. If it then sits idle: {retry}',
-                         agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
+        return out_.emit('BLOCKED', f'BLOCKED {lead}: Rex shows it at a dialog: clear it in the Rex session {label}, tab lead; '
+                         + after_dialog(typed, retry), agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
     if started not in ('started', 'quiet'):
         return out_.emit('NO_STATUS', f'NO_STATUS {lead}: {no_status(started)}: look at the Rex session {label}, tab lead, and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}',
