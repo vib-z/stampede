@@ -643,10 +643,11 @@ def parse_and_run(argv):
     p.add_argument('job', help=JOB); p.add_argument('summary', nargs='+', help='one line on where the job ended')
     p = command('dashboard', 'Your stampede jobs on a live Faceplate board (dashboards/stampede.toml in this checkout): the jobs\n'
                              'waiting on your yes, then each recent job with its state and newest line. With a job, that job\'s own\n'
-                             'board (<job>/dashboard.toml, which new writes and the lead fits to the job): what waits on an answer,\n'
-                             'its agents, their reports and its newest lines. Without faceplate on PATH, or with the setting\n'
-                             'dashboard.app = "text", the same print as text. It only reads the job folders, and writes a job\'s\n'
-                             'board when it has none. Exit 0; once Faceplate opens, its own exit code.')
+                             'board (<job>/dashboard.toml, which new writes and the lead fits to the job): its gates waiting for\n'
+                             'your yes, its agents, their reports and its newest lines. Without faceplate on PATH, or with the\n'
+                             'setting dashboard.app = "text", the same print as text. It only reads the job folders (and the\n'
+                             'briefs a job lists), and writes a job\'s board when it has none. Exit 0, 2 for a path that is not a\n'
+                             'job folder; once Faceplate opens, its own exit code.')
     p.add_argument('job', nargs='?', help='a job folder: its own board (default: every job)')
     p.add_argument('--text', action='store_true', help='print as text and never open the board')
     json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}, or with a job one job: the document the board reads (docs/DASHBOARD.md)')

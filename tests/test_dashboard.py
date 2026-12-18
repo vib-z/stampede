@@ -115,65 +115,76 @@ class Dashboard(unittest.TestCase):
         self.assertLess(abs(runs['since'] - (now - 60)), 2)
         self.assertEqual((report['state'], report['age']), ('working', '2m'), 'a rewritten report counts as a change')
 
-    def test_one_job_reads_as_its_agents_what_waits_on_an_answer_and_its_newest_lines(self):
+    def test_one_job_reads_as_its_agents_the_gates_waiting_on_you_and_its_newest_lines(self):
         now = time.time()
         gate = {'gate': 'aaaaaaaaaaaa', 'action': 'merge PR 12', 'pr': 12, 'sha': 'a' * 40, 'route': 'local', 'kind': 'merge'}
         tsv = '# herdr-reopen-snapshot: name\tkind\tsession\tbrief\targs\n' + ''.join(
             f'{name}\t{kind}\t\t/b/{name}.md\t\n' for name, kind in
-            (('lead-api', 'claude'), ('build-api', 'claude'), ('review-api', 'codex'), ('build-docs', 'claude'), ('build-ui', 'claude')))
+            (('lead-api', 'claude'), ('build-api', 'claude'), ('review-api', 'codex'), ('build-docs', 'claude'), ('build-ui', 'claude'),
+             ('build-cli', 'claude')))
         folder = self.job('2026-01-01-local-api', now - 3600, {
             'agents.tsv': tsv, 'gates/aaaaaaaaaaaa.json': json.dumps(gate),
-            'reports/build-api.md': '# build-api\nStatus: DONE\n', 'inbox/review-api.md': 'look again\n',
-            'questions/review-api.md': '# Questions from review-api\n\nWhich branch do I review?\n- main: the default\n',
-            'inbox.log': 'REPORT reports/build-api.md\nTURN build-api DONE\nQUESTION review-api: Which branch do I review?\n'
+            'reports/build-api.md': '# build-api\nStatus: DONE\n', 'reports/cli-pass-2.md': 'Status: DONE\n',
+            'hooks/build-cli.json': json.dumps({'kind': 'claude', 'reports': ['reports/cli-pass-2.md']}),
+            'questions/review-api.md': '# Questions from review-api\n\nWhich branch do I review?\n',
+            'outbox.log': '001 post PLAN READY\n002 question Which model?\n',
+            'inbox.log': 'TURN lead-api\nREPORT reports/build-api.md\nTURN build-api DONE\nQUESTION review-api: Which branch do I review?\n'
                          'TURN build-docs\n' + ''.join(f'line {n}\n' for n in range(20))}, changed=now - 60)
-        os.utime(folder / 'inbox/review-api.md', (now - 600, now - 600))
-        os.utime(folder / 'questions/review-api.md', (now - 300, now - 300))
         result = self.run_stampede(str(folder), '--json')
         self.assertEqual(result.returncode, 0, result.stderr)
         doc = json.loads(result.stdout)
         self.assertEqual((doc['ok'], doc['name'], doc['state'], doc['gates_open']), (True, '2026-01-01-local-api', 'blocked', 1),
                          'the job itself reads as its row on the jobs board')
         agents = {a['name']: a for a in doc['agents']}
-        self.assertEqual(list(agents), ['lead-api', 'build-api', 'review-api', 'build-docs', 'build-ui'], 'agents.tsv order')
+        self.assertEqual(list(agents), ['lead-api', 'build-api', 'review-api', 'build-docs', 'build-ui', 'build-cli'], 'agents.tsv order')
         self.assertEqual({n: a['state'] for n, a in agents.items()},
-                         {'lead-api': 'working', 'build-api': 'done', 'review-api': 'blocked', 'build-docs': 'idle', 'build-ui': 'working'})
+                         {'lead-api': 'idle', 'build-api': 'done', 'review-api': 'working', 'build-docs': 'idle', 'build-ui': 'working',
+                          'build-cli': 'done'})
         self.assertEqual((agents['build-api']['status'], agents['build-api']['report'], agents['build-api']['last']),
                          ('DONE', str(folder / 'reports/build-api.md'), 'TURN build-api DONE'))
-        self.assertEqual((agents['review-api']['kind'], agents['review-api']['report'], agents['review-api']['status']), ('codex', '', ''))
+        self.assertEqual((agents['build-cli']['status'], agents['build-cli']['report']), ('DONE', str(folder / 'reports/cli-pass-2.md')),
+                         'the report its start recorded')
+        self.assertEqual((agents['review-api']['kind'], agents['review-api']['report'], agents['review-api']['last']),
+                         ('codex', '', 'QUESTION review-api: Which branch do I review?'))
+        self.assertEqual(agents['lead-api']['last'], '001 post PLAN READY', "the lead's newest post, not its question")
         self.assertEqual([(n['label'], n['state'], n['question'], n['where']) for n in doc['needs']],
                          [('you', 'blocked', 'Gate aaaaaaaaaaaa (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?',
-                           str(folder / 'gates/aaaaaaaaaaaa.json')),
-                          ('review-api asks the lead', 'blocked', 'Which branch do I review?', str(folder / 'questions/review-api.md'))])
+                           str(folder / 'gates/aaaaaaaaaaaa.json'))], 'only a gate waits on you: no file says a question was answered')
         self.assertEqual(doc['lines'][-1], 'line 19', 'the newest line last, as a log follows it')
-        self.assertLessEqual(len(doc['lines']), 20)
+        self.assertEqual(len(doc['lines']), 20)
 
-    def test_on_rex_an_agent_reads_as_its_pane_and_a_finished_job_waits_on_nobody(self):
+    def test_on_rex_an_agent_reads_as_its_pane_until_it_ends_and_a_finished_job_waits_on_nobody(self):
         tsv = ''.join(f'{name}\tclaude\t\t\t\n' for name in ('lead-web', 'build-web', 'build-css', 'review-web'))
         folder = self.job('2026-01-01-local-web', time.time() - 600, {
             'agents.tsv': tsv, 'reports/build-web.md': 'Status: DONE\n', 'reports/review-web.md': '# r\nStatus: FINDINGS\n',
-            'questions/build-css.md': '# Questions from build-css\n\nWhich colour?\n',
+            'inbox.log': 'GONE build-css prompt_input_exit (heard from Rex: ended)\n',
             'rex.json': json.dumps({'agents': {'lead-web': {'block': 'block:1'}, 'build-web': {'block': 'block:2'},
                                                'build-css': {'block': 'block:3'}}}),
-            'rex-events.json': json.dumps({'block:1': {'state': 'idle'}, 'block:2': {'state': 'working'}, 'block:3': {'state': 'working'}}),
+            'rex-events.json': json.dumps({'block:1': {'state': 'blocked'}, 'block:2': {'state': 'working'},
+                                           'block:3': {'state': 'working', 'ended': True}}),
             'gates/aaaaaaaaaaaa.json': json.dumps({'gate': 'aaaaaaaaaaaa', 'action': 'deploy', 'pr': None, 'sha': 'a' * 40, 'route': 'local'})})
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
         self.assertEqual({a['name']: a['state'] for a in doc['agents']},
-                         {'lead-web': 'idle', 'build-web': 'working', 'build-css': 'blocked', 'review-web': 'done'},
-                         'the pane says working after a DONE report: a builder fixing review findings; a question still waits')
-        self.assertEqual([n['label'] for n in doc['needs']], ['you', 'build-css asks the lead'])
+                         {'lead-web': 'blocked', 'build-web': 'working', 'build-css': 'idle', 'review-web': 'done'},
+                         'the pane says working after a DONE report: a builder fixing review findings; an ended pane is not working')
+        self.assertEqual([n['label'] for n in doc['needs']], ['you'])
         (folder / 'finished').write_text('shipped\n')
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
         self.assertEqual((doc['state'], doc['needs'], {a['state'] for a in doc['agents']}), ('done', [], {'done'}))
 
     def test_a_native_job_reads_its_agents_from_its_tree(self):
-        nodes = {name: {'name': name, 'role': role, 'kind': kind, 'brief': '', 'state': 'live'}
-                 for name, role, kind in (('lead-core', 'lead', 'codex'), ('build-core', 'helper', 'claude'))}
+        nodes = {name: {'name': name, 'role': role, 'kind': kind, 'brief': '', 'state': state, **extra}
+                 for name, role, kind, state, extra in (('lead-core', 'lead', 'codex', 'live', {}),
+                                                        ('build-core', 'helper', 'claude', 'live', {'report': 'reports/core-a.md'}),
+                                                        ('watch-ci', 'helper', 'program', 'exited', {}),
+                                                        ('build-gone', 'helper', 'claude', 'failed', {}))}
         folder = self.job('2026-01-01-local-core', time.time() - 60, {'backend': 'native', 'tree.json': json.dumps({'nodes': nodes}),
-                                                                     'reports/build-core.md': 'Status: DONE\n'})
+                                                                     'reports/core-a.md': 'Status: DONE\n'})
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
-        self.assertEqual([(a['name'], a['kind'], a['state']) for a in doc['agents']],
-                         [('lead-core', 'codex', 'working'), ('build-core', 'claude', 'done')])
+        self.assertEqual([(a['name'], a['kind'], a['state'], a['age']) for a in doc['agents']],
+                         [('lead-core', 'codex', 'working', '1m'), ('build-core', 'claude', 'done', '1m'),
+                          ('watch-ci', 'program', 'idle', '1m'), ('build-gone', 'claude', 'error', '1m')],
+                         'an ended terminal is not working, and a node with no file of its own takes the job\'s time')
 
     def test_new_writes_the_job_its_board_and_never_replaces_the_one_the_lead_fitted(self):
         folder = self.jobs / '2026-01-01-local-board'
@@ -184,6 +195,12 @@ class Dashboard(unittest.TestCase):
                       'full paths: the board works from any folder, and Faceplate\'s y/N shows exactly what runs')
         if tomllib:
             self.assertEqual(tomllib.loads(board)['source'][0]['exec'], [str(STAMPEDE), 'dashboard', str(folder), '--json'])
+        odd = self.home / 'Jobs 🐎 "x"' / '2026-01-01-local-odd'
+        odd.mkdir(parents=True)
+        text = job_.write_board(odd).read_text(encoding='utf-8')
+        self.assertIn('Jobs 🐎 \\"x\\"', text, 'any character as it is, a quote escaped: TOML reads it')
+        if tomllib:
+            self.assertEqual(tomllib.loads(text)['source'][0]['exec'][2], str(odd))
         (folder / 'dashboard.toml').write_text(board + '\n# the lead\'s panels\n')
         self.assertEqual(job_.write_board(folder), folder / 'dashboard.toml')
         self.assertTrue((folder / 'dashboard.toml').read_text().endswith('# the lead\'s panels\n'), 'the lead\'s board stays')
@@ -196,7 +213,7 @@ class Dashboard(unittest.TestCase):
                                                                      'inbox.log': 'TURN lead-old\n', 'outbox.log': '001 post PLAN READY\n'})
         result = self.run_stampede(str(folder))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertRegex(result.stdout, r'^working +2026-01-01-local-old +10m +TURN lead-old\n  working +lead-old +\S+ +001 post PLAN READY\n$')
+        self.assertRegex(result.stdout, r'^working +2026-01-01-local-old +10m +TURN lead-old\n  idle +lead-old +\S+ +001 post PLAN READY\n$')
         self.assertIn('faceplate is not on PATH, so this is the job as text', result.stderr)
         self.assertFalse((folder / 'dashboard.toml').exists(), 'the text reads only')
         called = self.faceplate()
@@ -273,8 +290,9 @@ class Dashboard(unittest.TestCase):
         board = tomllib.loads((ROOT / 'dashboards/job.toml').read_text())
         self.assertEqual([s.get('exec') for s in board['source']], [['stampede', 'dashboard', '.', '--json']])
         self.assertNotIn('action', board, 'the board only reads')
+        gate = {'gate': 'aaaaaaaaaaaa', 'action': 'deploy', 'pr': None, 'sha': 'a' * 40, 'route': 'local'}
         folder = self.job('2026-01-01-local-one', time.time(), {'agents.tsv': 'lead-one\tclaude\t\t\t\n',
-                                                               'questions/lead-one.md': '# Questions from lead-one\n\nWhy?\n',
+                                                               'gates/aaaaaaaaaaaa.json': json.dumps(gate),
                                                                'inbox.log': 'TURN lead-one\n'})
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
         for panel in board['panel']:

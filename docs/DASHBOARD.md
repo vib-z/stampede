@@ -71,11 +71,11 @@ The board shows the 20 jobs that started most recently, newest first. It has no 
 
 ## The board for each job
 
-Every job also has a board of its own: what waits on an answer, each agent with its state, its reports and the job's newest lines.
+Every job also has a board of its own: the gates waiting for your yes, each agent with its state, its reports and the job's newest lines.
 
 - **What `stampede new` writes:** `<job>/dashboard.toml`, copied from [dashboards/job.toml](../dashboards/job.toml), on every backend. Its title is the job's name, and its one source is `stampede dashboard <job folder> --json` with full paths. It never replaces a board that is already there. If the write fails, `new` goes on: no job stops for its board.
 - **What the lead adds:** after the plan, the source and panels this job needs, such as a pull request's checks or a site's status, copied from a Faceplate recipe and checked with `faceplate dash check`. The lead's step, with a snippet for each kind of job, is [references/dashboard.md](../skills/herdr-fleet/references/dashboard.md). With no Faceplate, the lead leaves the base board and goes on.
-- **Open it:** `stampede dashboard <job>`, with the job's folder or its path from `stampede new`. It opens `<job>/dashboard.toml` in Faceplate, in your own pane inside Rex, and writes the board first for a job made before this change.
+- **Open it:** `stampede dashboard <job>`, with the path of any job folder, such as the one `stampede new` printed (not a job folder: exit 2). It opens `<job>/dashboard.toml` in Faceplate, in your own pane inside Rex, and writes the board first for a job made before this change.
 - **The y/N:** Faceplate asks y or N once for each job board, its rule for each new source folder, and again when the lead adds a command. Press `y`. stampede does not change this.
 - **Without Faceplate,** with `--text` or with `dashboard.app = "text"`, it prints the job as text instead, and writes no board.
 
@@ -83,7 +83,7 @@ The base board has four panels:
 
 | panel | shows |
 |---|---|
-| Waiting on an answer | a card for each gate waiting for your yes and each question a worker asked the lead, with the question as asked |
+| Waiting on you | a card for each gate of the job waiting for your yes, with the gate as it was asked. A worker's question to the lead shows in the agent's newest line instead: no file says when the lead answered it |
 | Agents | each agent of the job, its state, how long since it changed and its newest line |
 | Reports | a table: the agent, its state, its report's `Status` word, when it changed and the report's path |
 | Newest lines | the last 20 lines of `inbox.log` |
@@ -93,22 +93,22 @@ Each agent has one state: the first row that holds, from the top.
 | state | when |
 |---|---|
 | `done` | the job finished |
-| `blocked` | `questions/<agent>.md` is newer than `inbox/<agent>.md`: the lead has not answered |
-| the pane's state | on Rex, the state Rex recorded for the agent's pane (`rex.json`, `rex-events.json`): `working`, `idle`, `done` or `blocked` |
-| `done` | `reports/<agent>.md` has a `Status:` line in its first 10 lines |
-| `idle` | its newest `inbox.log` line is a `TURN` or `GONE` |
+| the pane's state | on Rex, while the agent's pane lives, the state Rex recorded for it (`rex.json`, `rex-events.json`): `working`, `idle`, `done` or `blocked` (at a dialog or a question card) |
+| `error` | on Herdr Core, its terminal failed (`tree.json`) |
+| `done` | its report has a `Status:` line in its first 10 lines: the report its start recorded (`--report`), else `reports/<agent>.md` |
+| `idle` | its terminal ended (on Herdr Core), or its newest `inbox.log` line is a `TURN` or `GONE` |
 | `working` | any other agent |
 
 So on Rex a builder that wrote its report and then took review fixes reads `working` again while its pane works.
 
-A scratch job with a gate waiting, one finished agent, one asking, one between turns and the lead (read on 18 Dec 2026, with no Faceplate on PATH, so the job prints as text and the last line says how to get the board):
+A scratch job with a gate waiting, one finished agent, one that asked the lead a question, one between turns and the lead (read on 18 Dec 2026, with no Faceplate on PATH, so the job prints as text and the last line says how to get the board):
 
 ```console
 $ stampede dashboard <root>/jobs/2026-12-18-local-api-tests
 blocked  2026-12-18-local-api-tests      now  Gate 0123456789ab (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?
   working  lead-api        now
   done     build-api       now  TURN build-api DONE
-  blocked  review-api      now  Which branch do I review?
+  working  review-api      now  QUESTION review-api: Which branch do I review?
   idle     build-docs      now  TURN build-docs
 faceplate is not on PATH, so this is the job as text. For the live board: brew install vib-z/tap/faceplate (docs/DASHBOARD.md)
 ```
@@ -122,11 +122,11 @@ The first line is the job's row on the jobs board; the rest is one line per agen
 | field | meaning |
 |---|---|
 | `ok` | `true` |
-| `agents` | each of the job's agents, the lead first (from `agents.tsv` on the Herdr TUI, Rex and a Core relay job, from the nodes of `tree.json` on a Herdr Core job): `name`, `kind` (its CLI as the job recorded it, such as `claude` or `codex`), `state` (the table above), `since` and `age` (when its report, question, inbox file or brief last changed), `last` (its open question, else the newest `inbox.log` line that names it, such as a `TURN`, `GONE`, `REPORT` or `QUESTION` line; the lead's is its newest post in `outbox.log`), `status` (the report's `Status` word, or empty) and `report` (the report's full path, or empty) |
-| `needs` | what waits on an answer, oldest first: `label` (`you` for a gate, `<agent> asks the lead` for a question), `state` (`blocked`), `since`, `question` and `where` (the file). A finished job has none |
+| `agents` | each of the job's agents, the lead first (from `agents.tsv` on the Herdr TUI, Rex and a Core relay job, from the nodes of `tree.json` on a Herdr Core job): `name`, `kind` (its CLI as the job recorded it, such as `claude` or `codex`), `state` (the table above), `since` and `age` (when its report, inbox file or brief last changed, else when the job recorded its agents), `last` (the newest `inbox.log` line that names it, such as a `TURN`, `GONE`, `REPORT` or `QUESTION` line; the lead's is its newest post in `outbox.log`), `status` (the report's `Status` word, or empty) and `report` (the report's full path, or empty) |
+| `needs` | each gate waiting for your yes, oldest asked first: `label` (`you`), `state` (`blocked`), `since`, `question` (the gate as it was asked) and `where` (its file). A finished job has none |
 | `lines` | the newest 20 lines of `inbox.log`, the newest last |
 
-It reads only the job folder, writes nothing, and exits 0.
+It reads the job folder, and the brief files its agents list, and writes nothing. It exits 0, or 2 when the path is not a job folder.
 
 ## Without Faceplate
 

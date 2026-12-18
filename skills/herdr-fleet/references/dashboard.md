@@ -1,15 +1,15 @@
 # The job's board: fit it to the job
 
-`stampede new` wrote `<job>/dashboard.toml`: the base board (waiting on an answer, agents, reports, newest lines). It already shows the job. Your step is to add what this job's own outcome needs, once, right after the plan.
+`stampede new` wrote `<job>/dashboard.toml`: the base board (waiting on you, agents, reports, newest lines). It already shows the job. Your step is to add what this job's own outcome needs, once, right after the plan.
 
 ## The step
 
-1. **When:** after `plan.md`, before the first `stampede start`. Skip it only for a job with nothing outside the job folder to watch (no pull request, CI, deploy, site, numbers or report).
+1. **When:** after `plan.md`, before the first `stampede start`; a report's panel, once that report exists (step 6). Skip it only for a job with nothing outside the job folder to watch (no pull request, CI, deploy, site, numbers or report).
 2. **No `faceplate` on PATH** (`command -v faceplate`): leave the base board and go on. Never stop a job, or ask the owner, for its board.
 3. **Add** the source and panels from the table below at the end of `<job>/dashboard.toml`, after the base panels. Fill the `<placeholders>`. Source ids must not repeat `job`.
 4. **Check:** run each new source's command once, save its output in `<job>/scratch/`, then `faceplate dash check <job>/dashboard.toml --seed <id>=<file>`. The spec loads and every panel of that source says `ok`; the base panels say `no cached result` until the owner's first y. A `!!` or an error: fix it, or drop the snippet. Never open the board interactively and never answer its y/N.
 5. **Tell the owner** once, in the plan or the first update: `stampede dashboard <job>` opens it, and Faceplate asks y/N once for the job's commands, a new one asking again.
-6. Another need later (a deploy appears): add its snippet the same way and check again.
+6. Another need later (a report is written, a deploy appears): add its snippet the same way and check again.
 
 ## Which recipe
 
@@ -25,10 +25,12 @@ Other needs: copy from Faceplate's `recipes/` (`ship`, `prs`, `repo`, `launch`, 
 
 ## Pull request
 
+`--jq` makes one row per check: a check run gives `name` and `conclusion` (empty while it runs), a commit status gives `context` and `state`.
+
 ```toml
 [[source]]
 id = "pr"
-exec = ["gh", "pr", "view", "<number>", "--repo", "<owner>/<repo>", "--json", "state,isDraft,reviewDecision,statusCheckRollup"]
+exec = ["gh", "pr", "view", "<number>", "--repo", "<owner>/<repo>", "--json", "state,isDraft,reviewDecision,statusCheckRollup", "--jq", "{state, isDraft, reviewDecision, checks: [.statusCheckRollup[] | {name: (.name // .context), status: (if (.conclusion // \"\") != \"\" then .conclusion else (.state // .status) end), last: (.completedAt // .startedAt)}]}"]
 refresh_every = "1m"
 
 [[panel]]
@@ -42,8 +44,7 @@ size = "small"
 title = "Checks"
 source = "pr"
 kind = "checks"
-items = "statusCheckRollup"
-fields = { status = "conclusion ?? status", last = "completedAt" }
+items = "checks"
 ```
 
 ## CI on a branch
@@ -51,7 +52,7 @@ fields = { status = "conclusion ?? status", last = "completedAt" }
 ```toml
 [[source]]
 id = "branch"
-exec = ["gh", "api", "repos/<owner>/<repo>/actions/runs?branch=<branch>&per_page=20", "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {name, status, conclusion, head_branch, event, created_at}]}"]
+exec = ["gh", "api", "repos/<owner>/<repo>/actions/runs?branch=<branch>&per_page=20", "--jq", "{workflow_runs: [.workflow_runs[] | {id, name, status, conclusion, event, created_at}]}"]
 refresh_every = "1m"
 
 [[panel]]
@@ -64,10 +65,14 @@ size = "small"
 [[panel]]
 title = "Last 20 runs"
 source = "branch"
-kind = "uptime"
-items = "workflow_runs"
-fields = { status = "conclusion ?? status", at = "created_at" }
+kind = "table"
 size = "large"
+columns = [
+  { path = "workflow_runs[].name", title = "Workflow" },
+  { path = "workflow_runs[].conclusion ?? workflow_runs[].status", title = "Result" },
+  { path = "workflow_runs[].created_at | time", title = "Started" },
+  { path = "workflow_runs[].id", title = "Run" },
+]
 ```
 
 ## Live site
@@ -126,7 +131,7 @@ format = "int"
 
 ## Report
 
-A source file must be JSON, so `jq` wraps the Markdown report. One source and panel for each report worth watching.
+A source file must be JSON, so `jq` wraps the Markdown report. Add it once the report exists, one source and panel for each report worth watching.
 
 ```toml
 [[source]]

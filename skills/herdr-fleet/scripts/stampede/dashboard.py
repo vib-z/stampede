@@ -124,66 +124,58 @@ def report_status(path):
     return ''
 
 
-def asking(folder, name):
-    """The worker question the lead has not answered: questions/<name>.md newer than inbox/<name>.md, where the lead's
-    tell lands. Its newest question, or ''."""
-    path = folder / 'questions' / (name + '.md')
-    if mtime(path) <= mtime(folder / 'inbox' / (name + '.md')):
-        return ''
-    with contextlib.suppress(OSError):
-        blocks = path.read_text(errors='replace').split('# Questions from ')
-        rows = [r.strip() for r in blocks[-1].splitlines()[1:] if r.strip() and not r.startswith('- ')]
-        return base_.line(rows[0]) if rows else 'needs an answer'
-    return ''
-
-
 def members(folder):
-    """name -> {kind, brief}: agents.tsv (the Herdr TUI, Rex and Core relay), then the nodes of a native job's tree.json."""
-    found = {name: {'kind': row['kind'], 'brief': row['brief']} for name, row in job_.agent_rows(folder).items()}
+    """name -> {kind, brief, reports, ended}: agents.tsv (the Herdr TUI, Rex and Core relay), then the nodes of a native
+    job's tree.json, whose state says when an agent's terminal ended ('' while it lives). reports: the report paths its
+    start recorded (hooks/<name>.json, a node's report), then reports/<name>.md."""
+    found = {name: {'kind': row['kind'], 'brief': row['brief'], 'reports': [], 'ended': ''}
+             for name, row in job_.agent_rows(folder).items()}
     nodes = read_json(folder / 'tree.json').get('nodes')
     for name, node in nodes.items() if isinstance(nodes, dict) else ():
         if isinstance(node, dict):
-            found.setdefault(name, {'kind': str(node.get('kind') or ''), 'brief': str(node.get('brief') or '')})
+            entry = found.setdefault(name, {'kind': str(node.get('kind') or ''), 'brief': str(node.get('brief') or ''),
+                                            'reports': [], 'ended': ''})
+            entry['reports'] += [str(node['report'])] if node.get('report') else []
+            entry['ended'] = '' if node.get('state') in (None, '', 'live', 'starting') else str(node['state'])
+    for name, entry in found.items():
+        recorded = read_json(folder / 'hooks' / (name + '.json')).get('reports')
+        entry['reports'] = [folder / str(r) for r in (recorded if isinstance(recorded, list) else []) + entry['reports']]
+        entry['reports'].append(folder / 'reports' / (name + '.md'))
     return found
 
 
 def agents(folder, done):
     """Each agent of the job (members), the lead first, as the board reads it: {name, kind, state, since, age, last, status,
-    report}. state in Faceplate's words: done (the job finished, or its report has a Status), blocked (its question waits
-    for the lead), the Rex pane's own state when Rex recorded one, idle (its newest line is a TURN or GONE), else working."""
+    report}. state in Faceplate's words, the first that holds: done (the job finished), the Rex pane's own state while it
+    lives, error (a native terminal that failed), done (its report has a Status), idle (its terminal ended, or its newest
+    line is a TURN or GONE), else working. last: its newest line; the lead's, its newest post."""
     lines = inbox_lines(folder, keep=None)
+    posts = [row for row in inbox_lines(folder, 'outbox.log', keep=None) if row.split()[1:2] == ['post']]
     panes, live = read_json(folder / 'rex.json').get('agents', {}), read_json(folder / 'rex-events.json')
     lead, now, found = job_.roster(folder)[1], time.time(), []
     for name, cells in members(folder).items():
-        report, question = folder / 'reports' / (name + '.md'), asking(folder, name)
+        report = next((path for path in cells['reports'] if path.is_file()), cells['reports'][-1])
         status = report_status(report)
         said = [row for row in lines if row.split()[1:2] in ([name], [name + ':']) or f'reports/{name}.md' in row]
-        last = ((inbox_lines(folder, 'outbox.log') if name == lead else said) or [''])[-1]  # the lead's: its newest post
-        rex = live.get((panes.get(name) or {}).get('block', ''), {}).get('state')
-        state = ('done' if done else 'blocked' if question else rex if rex in STATES else 'done' if status
-                 else 'idle' if last.startswith(('TURN ', 'GONE ')) else 'working')
-        files = [report, folder / 'questions' / (name + '.md'), folder / 'inbox' / (name + '.md')]
-        files += [Path(cells['brief'])] if cells['brief'] else []
-        since = max(mtime(path) for path in files) or mtime(folder / 'agents.tsv')
+        pane = live.get((panes.get(name) or {}).get('block', ''))
+        rex = pane.get('state') if isinstance(pane, dict) and not pane.get('ended') else None
+        state = ('done' if done else rex if rex in STATES else 'error' if cells['ended'] == 'failed' else 'done' if status
+                 else 'idle' if cells['ended'] or (said and said[-1].startswith(('TURN ', 'GONE '))) else 'working')
+        files = [report, folder / 'inbox' / (name + '.md')] + ([Path(cells['brief'])] if cells['brief'] else [])
+        since = max(mtime(path) for path in files) or mtime(folder / 'agents.tsv') or mtime(folder / 'tree.json') or mtime(folder)
         found.append({'name': name, 'kind': cells['kind'], 'state': state, 'since': int(since), 'age': age(now - since),
-                      'last': question or last, 'status': status, 'report': str(report) if report.is_file() else ''})
+                      'last': ((posts if name == lead else []) or said or [''])[-1], 'status': status,
+                      'report': str(report) if report.is_file() else ''})
     return found
 
 
 def needs(folder, done):
-    """What waits on an answer, oldest first: each open gate (label you) and each worker question the lead has not
-    answered (label <agent> asks the lead), as {label, state: blocked, since, question, where}. A finished job: none."""
+    """Each gate waiting for your yes, oldest asked first, as {label: you, state: blocked, since, question, where}. A
+    finished job: none."""
     if done:
         return []
-    found = [{'label': 'you', 'state': 'blocked', 'since': int(at), 'question': question, 'where': str(path)}
-             for _, at, question, path in open_gates(folder)]
-    for name in members(folder):
-        question = asking(folder, name)
-        if question:
-            path = folder / 'questions' / (name + '.md')
-            found.append({'label': name + ' asks the lead', 'state': 'blocked', 'since': int(mtime(path)), 'question': question,
-                          'where': str(path)})
-    return found
+    return [{'label': 'you', 'state': 'blocked', 'since': int(at), 'question': question, 'where': str(path)}
+            for _, at, question, path in open_gates(folder)]
 
 
 def inbox_lines(folder, name='inbox.log', keep=LINES):

@@ -1,5 +1,5 @@
 """The job folder and its record: roster, backend, keys, markers, owner and core.json."""
-import contextlib, fcntl, hashlib, json, os, re, subprocess
+import contextlib, fcntl, functools, hashlib, json, os, re, subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -249,15 +249,17 @@ def write_board(folder):
     path = folder / 'dashboard.toml'
     if path.exists():
         return path
-    board = JOB_BOARD.read_text()
-    for old, new in (('title = "stampede job"', f'title = {json.dumps(folder.name)}'),
+    board = JOB_BOARD.read_text(encoding='utf-8')
+    toml = functools.partial(json.dumps, ensure_ascii=False)  # a TOML basic string: JSON's escapes, any other character as it is
+    for old, new in (('title = "stampede job"', f'title = {toml(folder.name)}'),
                      ('exec = ["stampede", "dashboard", ".", "--json"]',
-                      f'exec = [{json.dumps(str(LAUNCHER))}, "dashboard", {json.dumps(str(folder))}, "--json"]')):
+                      f'exec = [{toml(str(LAUNCHER))}, "dashboard", {toml(str(folder))}, "--json"]')):
         if old not in board:
             raise ValueError(f'{JOB_BOARD} has no line {old}')
         board = board.replace(old, new, 1)
-    with path.open('x') as out:  # never over one written in the meantime
-        out.write(board)
+    data = board.encode()  # before the file exists: a name that is not UTF-8 leaves no empty board behind
+    with path.open('xb') as out:  # never over one written in the meantime
+        out.write(data)
     return path
 
 
