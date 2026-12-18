@@ -93,7 +93,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         return
     pointer = agents_.pointer(agent, brief)
     if lead and agents_.typed(kind):
-        return tui_.type_pointer(job, agent, agent, brief, pointer)
+        return tui_.type_pointer(job, agent, agent, brief, pointer, kind)
     owner_.tell(job, agent, pointer)
 
 
@@ -314,7 +314,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         return made(repo, out_.emit('BLOCKED', f'BLOCKED {lead}: clear the startup dialog, then stampede tell {job} lead "Read {brief}"',
                                     agent=lead, lead=lead, job=str(job.absolute()), retry=f'stampede tell {job} lead "Read {brief}"'))
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
-    if agents_.typed(kind) and tui_.type_pointer(job, lead, 'lead', brief, pointer):
+    if agents_.typed(kind) and tui_.type_pointer(job, lead, 'lead', brief, pointer, kind):
         return 1
     if kind == 'claude':
         owner_.tell(job, lead, pointer)
