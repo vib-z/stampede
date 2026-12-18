@@ -48,7 +48,7 @@ Real jobs showed all four ([docs/RUNS.md](RUNS.md)). So in stampede the lead pla
 | part | what it does |
 |---|---|
 | [`stampede`](../skills/stampede/SKILL.md) (skill) | the front door: say "use stampede" in any project chat. It writes your ask to a file, opens a Herdr workspace for the project and starts the lead |
-| [`herdr-fleet`](../skills/herdr-fleet/SKILL.md) | the steps the lead follows: plan, panes, hooks, review, gates, report, reopen |
+| [fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for Herdr, Rex and Herdr Core. Its skill ID is `herdr-fleet` |
 | [`grokbot-herdr`](../skills/grokbot-herdr/SKILL.md) | the front door for a bot that reaches your computer over SSH |
 | [`share-plan`](../skills/share-plan/SKILL.md) | shows you the plan before any agent starts, only when you ask |
 | [`stampede`](../scripts/stampede) (command) | the command itself: `new`, `start`, `tell`, `ask`, `cancel`, `approve` and more ([docs/CLI.md](CLI.md)) |
@@ -327,7 +327,7 @@ stampede new: --fork forks a Claude chat, so it takes a Claude lead, not codex: 
 ```
 
 **Any other agent can lead.** On the Herdr TUI, any agent Herdr starts: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). On Herdr Core (`--core`) and on Rex (`--rex`), any agent whose CLI is on your `PATH`; one that is not is refused before anything is made. Only the earlier `--core --relay` path keeps to Claude or Codex. Workers stay as they are on each backend.
-It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also names the herdr-fleet playbook by its path, since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
+It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also gives the path to [fleet](../skills/herdr-fleet/SKILL.md), since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
 stampede starts it in its CLI's auto mode with its model and effort flags where it knows them: one row per CLI in `leads.py` (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)).
 Some agents report no status, so stampede cannot see whether they work or wait; `new` then prints one more line that says so, and what stampede does instead ([Rex](REX.md#a-lead-other-than-claude), [Herdr Core](CORE-NATIVE.md#a-lead-of-any-cli)).
 Gemini reports none of its own. To give a Gemini lead a status, run once `gemini extensions link <checkout>/skills/herdr-fleet/gemini-status`, `<checkout>` being your stampede checkout (Gemini asks for your consent and lists its hooks); `gemini extensions uninstall stampede-status` undoes it. Without it a Gemini lead still leads.

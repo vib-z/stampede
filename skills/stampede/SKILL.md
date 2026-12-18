@@ -1,6 +1,6 @@
 ---
 name: stampede
-description: The front door for stampede, from any project chat (Claude desktop, a terminal or a Herdr pane). Use when the owner says "use stampede", "stampede this", "hand this to a lead in herdr" or "fork this chat into a lead", and while that job runs, to relay its plan, questions, gates and files between the owner and the lead. The lead's playbook is herdr-fleet.
+description: The front door for stampede, from any project chat (Claude desktop, a terminal or a Herdr pane). Use when the owner says "use stampede", "stampede this", "hand this to a lead in herdr" or "fork this chat into a lead", and while that job runs, to relay its plan, questions, gates and files between the owner and the lead. The lead follows fleet.
 ---
 
 # stampede (front door)
@@ -11,7 +11,7 @@ Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). G
 
 ## Steps
 
-1. **Size it** by herdr-fleet's sizing rule ([SKILL.md](../herdr-fleet/SKILL.md), the lead's playbook). Small: do it here, or in one tagged Herdr pane, with no job. Big: go on.
+1. **Size it** with [fleet's sizing rule](../herdr-fleet/SKILL.md#size-the-job-first-small-or-big). Small: do it here, or in one tagged Herdr pane, with no job. Big: go on.
 2. **Check:** `stampede doctor`. A `PROBLEM` stops you; a `warn` is the owner's to fix.
 3. **Repo:** `R=$(git rev-parse --show-toplevel)`, unless the owner names another. It must sit under the trust root (`stampede config show`). Then `herdr-trust "$R"`.
 4. **Ask file**, outside the repo (`ASK=$(mktemp)`): the owner's words and, when the plan was worked out here, the agreed plan and every fact the lead must not miss. It is the source of truth.

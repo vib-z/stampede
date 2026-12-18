@@ -163,7 +163,8 @@ class Brief(Choices, Homes):
         self.assertNotIn('poteto-mode', without)
         self.claude_plugin()
         sentence = self.sentence('the Claude Code plugin pstack@pstack-claude 0.9.159', '/pstack:poteto-mode')
-        self.assertEqual(self.brief(), without.replace('with the herdr-fleet skill. ', 'with the herdr-fleet skill. ' + sentence + ' '))
+        start = 'follow fleet (skill ID herdr-fleet). '
+        self.assertEqual(self.brief(), without.replace(start, start + sentence + ' '))
         self.assertTrue(pstack_.RULES.is_file(), 'the rules the sentence points at')
         self.assertFalse({chr(0x2013), chr(0x2014)} & set(sentence))
 

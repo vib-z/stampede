@@ -217,8 +217,9 @@ class Outcomes(unittest.TestCase):
                 self.assertTrue((job.job / 'screen/frame-01.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
             else:
                 self.assertFalse((job.job / 'screen').exists())
-            self.assertIn('plan.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
-            self.assertNotIn('poteto-mode', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text(), 'no pstack on this machine')
+            brief = job.lead_brief()
+            self.assertIn('plan.md', brief)
+            self.assertNotIn('poteto-mode', brief, 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
                                                              'without it. To use it for coding jobs: claude plugin marketplace add '), 1)
             self.assertEqual(job.marked, str(job.job), 'the job is marked open until finish')
@@ -263,12 +264,14 @@ class Outcomes(unittest.TestCase):
                 out = self.ok(job, 'new')
                 self.assertEqual(out.strip().splitlines()[-1], f'{Job.LEAD} {job.job}')
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
-                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                brief = job.lead_brief()
+                if job.backend != 'native':
+                    self.assertIn('fleet (skill ID herdr-fleet)', brief)
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
                 if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
                     if job.on_rex:
                         self.assertIn(f'{Job.LEAD}\thermes\t', (job.job / 'agents.tsv').read_text())
-                        self.assertIn('whose playbook is', brief)
+                        self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
                     else:
                         (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                         self.assertEqual(job.labels(lead)['stampede.kind'], 'hermes')
@@ -280,7 +283,7 @@ class Outcomes(unittest.TestCase):
                     self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                     self.assertEqual(job.inbox(), '', 'never left in its inbox')
                     self.assertIn('fleet-job types each new line of', brief)
-                    self.assertIn('whose playbook is', brief)
+                    self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
                     self.assertNotIn('poteto-mode', brief, 'pstack is for Claude and Codex')
                     continue
                 command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
@@ -295,7 +298,6 @@ class Outcomes(unittest.TestCase):
                     self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
                     self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                     self.assertIn('codex-notify', lead)
-                    brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                     self.assertIn('fleet-job types each new line of', brief)
                     self.assertNotIn('typed in your pane', brief)
                     continue
@@ -314,7 +316,6 @@ class Outcomes(unittest.TestCase):
                     self.assertIn('FLEET_LEAD_ALLOW=test-lead-model,gpt-6.3-astra', lead)
                     self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                     self.assertNotIn('--session-id', lead, 'Codex names its own session')
-                    brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                     self.assertIn('prints APPROVED', brief)
                     self.assertNotIn('typed in your pane', brief)
                     if job.backend == 'native':  # no hooks and no inbox: Core types the news into its terminal
@@ -335,7 +336,7 @@ class Outcomes(unittest.TestCase):
                 self.assertIn('codex-notify', lead)
                 self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                 self.assertEqual(job.inbox(), '', 'never left in its inbox')
-                self.assertIn('fleet-job types each new line of', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
+                self.assertIn('fleet-job types each new line of', brief)
 
     def test_o3_workers(self):
         def check(job):
@@ -475,14 +476,14 @@ class Outcomes(unittest.TestCase):
             if job.on_rex and not job.bot:  # finding F19: no phone, so a merge gate is refused before it is made, and stays the owner's
                 self.refused(job, 'gate', NO_PHONE, 'a merge or a push to the default branch takes a recorded yes')
                 self.assertEqual(list((job.job / 'gates').glob('*.json')), [], 'no gate made')
-                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                brief = job.lead_brief()
                 self.assertIn('a merge or a push to the default branch takes only a recorded yes', brief)
                 return
             said = self.ok(job, 'gate', 'GATE ' + job.ident)
             self.assertNotIn('typed in your pane', said, 'a merge gate opens only on the recorded yes, for every client')
             self.assertEqual(json.loads((job.job / 'gates' / (job.ident + '.json')).read_text())['kind'], 'merge')
             notice = 'A typed yes does not count on Core; answer in the chat or on the phone that started this job.'
-            brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+            brief = job.lead_brief()
             self.assertIn('A merge and a push to the default branch open only with a gate asked with --kind merge', brief)
             typed = ['typed ' + text for text in ('yes', 'approve', 'go ahead')] if job.on_core else []
             if job.on_core:

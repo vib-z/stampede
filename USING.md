@@ -53,7 +53,7 @@ Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md]
 
 ## Go deeper
 
-- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [skills/herdr-fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
+- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
 - A bot over SSH: [skills/grokbot-herdr](skills/grokbot-herdr/SKILL.md). Showing the plan first: [skills/share-plan](skills/share-plan/SKILL.md)
 - Every command, its output and exit codes: [docs/CLI.md](docs/CLI.md). Changing stampede: [AGENTS.md](AGENTS.md). The rest: [README.md](README.md)
 - `.ignore` keeps `film/`, `site/`, `assets/` and eval runs out of ripgrep.

@@ -1,9 +1,9 @@
 ---
 name: herdr-fleet
-description: The lead's playbook for a stampede job in Herdr: plan, brief and start agents in panes or Herdr Core terminals, review on another model, merge past the owner's gates. Use when you lead a job, or a brief in Herdr asks for parallel work: every lane is a pane, never a hidden subagent.
+description: Use fleet to lead a stampede job on Herdr, Rex or Herdr Core, or when a brief in Herdr asks for parallel work. Plan, start agents in panes or Core terminals, review on another model and respect the owner's gates.
 ---
 
-# herdr-fleet
+# fleet
 
 Keep the job in one tab; open another only for a separate workstream or past four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).
@@ -11,6 +11,7 @@ Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../d
 ## Where you are
 
 - **Inside a Herdr pane** (`test "${HERDR_ENV:-}" = 1`): `stampede doctor`, then [tui.md](references/tui.md#look-first).
+- **On Rex** (`<job>/backend` is `rex`): [rex.md](references/rex.md).
 - **On Herdr Core** (`<job>/backend` is `native`): `stampede tree <job>`, then [core.md](references/core.md).
 - **An external caller** (a bot, or a chat over ssh): your entry skill first (`grokbot-herdr` or `stampede`), then [tui.md](references/tui.md#from-outside-herdr).
 
@@ -65,12 +66,11 @@ Your brief from `stampede new` names the exact `stampede` to run. Each worker ge
 
 - [tui.md](references/tui.md): a Herdr TUI job, start to close.
 - [core.md](references/core.md): a Herdr Core job.
-- [rex.md](references/rex.md): a Rex job.
 - [core-relay.md](references/core-relay.md): a `--core --relay` job (deprecated).
 - [front-door.md](references/front-door.md): a `--front-door` job.
 - [gates.md](references/gates.md): before a merge, push, deploy, publish, send, spend or close.
 - [brief.md](references/brief.md): writing a brief.
-- [clean-room.md](references/clean-room.md): a rethink.
+- [Clean rooms](../../docs/CLI.md#clean-rooms) for `start --clean-room`.
 - [agents-and-models.md](references/agents-and-models.md): a worker's model, or a usage limit.
 - [clis.md](references/clis.md): a CLI's flags, resume or quirks.
 - [collaboration.md](references/collaboration.md): the job's files, agent messages, `_common.md`.

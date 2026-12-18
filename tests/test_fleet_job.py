@@ -1743,9 +1743,9 @@ class LeadChoice(unittest.TestCase):
     def test_a_typed_lead_of_another_kind_reads_the_playbook_by_its_path(self):
         _, job, _ = self.new(kind='hermes')
         text = (job / 'briefs/lead-fix-login-bug.md').read_text()
-        self.assertIn(f'run it with the herdr-fleet skill, whose playbook is {SCRIPTS.parent / "SKILL.md"}: read it first.', text)
+        self.assertIn(f'follow fleet (skill ID herdr-fleet). Read {SCRIPTS.parent / "SKILL.md"} first.', text)
         _, job, _ = self.new(kind='codex')   # Claude and Codex have the skill installed: their text stays
-        self.assertNotIn('whose playbook is', (job / 'briefs/lead-fix-login-bug.md').read_text())
+        self.assertNotIn(str(SCRIPTS.parent / 'SKILL.md'), (job / 'briefs/lead-fix-login-bug.md').read_text())
 
     def test_a_fork_takes_a_claude_lead_only(self):
         import contextlib, io
@@ -1836,7 +1836,7 @@ class LeadChoice(unittest.TestCase):
         self.assertEqual(job_.lead_kind(job), 'hermes')
         text = brief.read_text()
         self.assertIn(f'fleet-job types each new line of {job.absolute() / "inbox.log"}', text)
-        self.assertIn('whose playbook is', text)
+        self.assertIn(str(SCRIPTS.parent / 'SKILL.md'), text)
         self.assertIn('lead-demo You are lead-demo in a stampede fleet', self.sent.read_text())
         with self.assertRaises(ValueError) as refused:   # a model it has no flag for, before anything changes
             cli_.start(job, 'lead-demo', 'opencode', 'w9:p1', str(brief), model='x/big')
