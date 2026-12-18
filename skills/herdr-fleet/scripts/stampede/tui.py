@@ -10,7 +10,7 @@ HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
 def herdr_send(job, name, text):
     """Type one prompt into the lead's pane with herdr-send: (submitted, its one line). The lead's own inbox and brief
-    pointer alone go into a pane the owner looks at (HERDR_SEND_PAST_FOCUS; the owner's call, 17 Dec 2026, as on Rex):
+    pointer alone go into a pane the owner looks at (HERDR_SEND_PAST_FOCUS, as on Rex):
     herdr-send then fails on a draft it can read there and never clears it. A send that has not finished in
     DELIVER_SEND seconds is stopped with its children and counts as not submitted."""
     with subprocess.Popen([str(HERDR_SEND), name, text],

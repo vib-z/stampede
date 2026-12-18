@@ -6,7 +6,7 @@ jobs_root = "~/code/herdr-jobs"  # every job folder goes in <root>/jobs/<date>-<
 trust_root = "~/code"            # herdr-trust trusts repos only under this folder; a Core job's repo must be there (user only; env FLEET_TRUST_ROOT)
 
 [lead]
-kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any agent Herdr starts, on the Herdr TUI; --fork takes claude (env FLEET_LEAD_KIND)
+kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any other agent: one Herdr starts on the Herdr TUI, one whose CLI is on PATH on Herdr Core and Rex; --core --relay takes claude or codex, --fork claude (env FLEET_LEAD_KIND)
 forbid = []      # models that may not lead a job: new and a restarted lead refuse one, however it was chosen (user only; env FLEET_LEAD_FORBID, comma-separated)
 allow = []       # when set, the only models that may lead a job: new and a restarted lead refuse any other, however it was chosen (user only; env FLEET_LEAD_ALLOW, comma-separated)
 
