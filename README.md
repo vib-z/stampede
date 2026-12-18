@@ -26,7 +26,7 @@ The lead brings in more agents only when that helps, and comes back to you only 
 - [Claude Code](https://code.claude.com/docs/en/setup), signed in: it leads the job by default.
 - Python 3.9 or later.
 - git, jq and curl, three small tools for the terminal.
-- Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or to [lead a job](docs/GUIDE.md#use-one-job-start-to-finish) with `--lead codex`, as any agent Herdr starts can.
+- Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or [lead a job](docs/GUIDE.md#use-one-job-start-to-finish). Any agent can lead; Claude and Codex are recommended.
 - Optional: [Rex](docs/REX.md) 0.1.0-preview.25 or later, a terminal app with panes, for jobs (a preview). On Linux, start its server. stampede [finds its CLI](docs/REX.md#the-rex-cli) off `PATH`.
 
 Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), another way to run jobs, and [pstack](docs/GUIDE.md#works-well-with) for coding jobs.

@@ -98,7 +98,7 @@ Gate questions then reach your phone through Moshi, if you use it. Otherwise you
 **On Herdr Core instead of the Herdr TUI.** Set up and check [Herdr Core](CORE.md) first. Then ask *"With stampede, on Herdr Core: ..."*.
 The front door then runs `stampede new` with `--core`. A job runs on Herdr Core only when you ask for it.
 
-**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a Claude or a Codex lead, Claude and Codex workers, a bot's job, and no phone yet.
+**On Rex.** Check [Rex](REX.md) first, then ask *"With stampede, on Rex: ..."*. The front door runs `stampede new --rex`. Rex is a preview: a lead of any agent CLI, Claude and Codex workers, a bot's job, and no phone yet.
 
 **Limits.**
 
@@ -110,7 +110,7 @@ The full install, with everything you need: [Install](SETUP.md#install). A whole
 
 ## Works with
 
-**Agents.** The lead runs on Claude Code, or on Codex if you pick it, on the Herdr TUI, on Herdr Core or on [Rex](REX.md); on the Herdr TUI it can be any agent Herdr starts ([Pick the lead](#use-one-job-start-to-finish)).
+**Agents.** The lead runs on Claude Code by default, or on Codex, the other recommended lead. It can be any other agent too: on the Herdr TUI one Herdr starts, on Herdr Core and [Rex](REX.md) one whose CLI is on your `PATH` ([Pick the lead](#use-one-job-start-to-finish)).
 Workers run on Claude Code, Codex or Cursor. `stampede start --kind claude|codex|cursor` starts each one with its own hooks and auto mode.
 A [Herdr Core](CORE.md) job (`--core`, without `--relay`) can run any other CLI as a plain program. The earlier `--core --relay` path hands Cursor, Hermes and Kimi workers to Herdr TUI panes.
 
@@ -194,7 +194,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
 
 1. **You ask once,** in plain words, in a [front door](#front-doors). It writes your ask to a file and runs `stampede new --file <ask.md>`. Then it tells you the lead's name and steps back.
 2. **One lead plans, then goes.** The lead, named `lead-<slug>`, starts in auto mode. On Rex and the Herdr TUI its tab is called `lead`. Rex workers split there by default. Native Core groups the lead and workers in `main`. On the Herdr TUI the lead splits beside the last agent and passes the pane to the worker. Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
-   - By default it runs on Claude (Opus 5.5) at extra high effort (`xhigh`). With `--lead codex` it runs on Codex (GPT-6.3 Astra), also at `xhigh`. On the Herdr TUI any agent Herdr starts can lead too (below).
+   - By default it runs on Claude (Opus 5.5) at extra high effort (`xhigh`). With `--lead codex` it runs on Codex (GPT-6.3 Astra), also at `xhigh`. Any other agent can lead too (below).
    - Every worker's role defaults to `medium` effort, whatever its model. A worker moved to another CLI with `--kind` may get another effort, and Cursor takes no effort setting.
    - You can change both, for one job, one worker or every job: [Configure](CONFIGURE.md#effort-the-default-and-how-to-change-it).
    - It writes `plan.md`: the tasks, who does each, questions with a safe default, and the gates. Then it starts work.
@@ -205,7 +205,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
    - the same task many times (6 at once).
 4. **Hooks wake the lead, so it never keeps checking.** When a worker reports, ends a turn, asks a question or exits, a line lands in `<job>/inbox.log`.
    The lines are `REPORT`, `TURN`, `QUESTION` and `GONE`, and `UNDELIVERED` for a question, gate or post its bot has not heard.
-   A Claude lead's file hook then wakes it, and stampede types in any line the hook missed. A Codex lead has no file hook, so stampede types the lines into its pane ([Pick the lead](#use-one-job-start-to-finish)).
+   A Claude lead's file hook then wakes it, and stampede types in any line the hook missed. A Codex lead, or any other lead but Claude, has no file hook, so stampede types the lines into its pane ([Pick the lead](#use-one-job-start-to-finish)).
 5. **Review only what ships,** on another model, in at most two rounds.
 6. **Questions and gates go back to whoever started the job.**
    - A bot gets a `question` or `gate` event. It asks you in chat, passes your answer back, and records a gate's yes with `approve-gate`.
@@ -309,21 +309,27 @@ $ stampede new --file ask.md --lead codex --fork "$CLAUDE_CODE_SESSION_ID"
 stampede new: --fork forks a Claude chat, so it takes a Claude lead, not codex: drop --lead codex, or start without --fork
 ```
 
-**Any agent Herdr starts can lead,** on the Herdr TUI: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). It is started like a Codex lead: its brief pointer is typed at once, its inbox is typed by the deliverer, and only the recorded yes counts for a gate. Its brief also names the herdr-fleet playbook by its path, since that agent may not have the skill installed.
-stampede starts it in its CLI's auto mode with its model and effort flags where it knows them (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)). Herdr Core runs a Claude or a Codex lead only, because Core tracks no other agent:
+**Any other agent can lead.** On the Herdr TUI, any agent Herdr starts: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). On Herdr Core (`--core`) and on Rex (`--rex`), any agent whose CLI is on your `PATH`; one that is not is refused before anything is made. Only the earlier `--core --relay` path keeps to Claude or Codex. Workers stay as they are on each backend.
+It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed at once; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. Its brief also names the herdr-fleet playbook by its path, since that agent may not have the skill installed.
+stampede starts it in its CLI's auto mode with its model and effort flags where it knows them: one row per CLI in `leads.py` (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)).
+Some agents report no status, so stampede cannot see whether they work or wait; `new` then prints one more line that says so, and what stampede does instead ([Rex](REX.md#a-lead-other-than-claude), [Herdr Core](CORE-NATIVE.md#a-lead-of-any-cli)).
+Gemini reports none of its own. To give a Gemini lead a status, run once `gemini extensions link <checkout>/skills/herdr-fleet/gemini-status`, `<checkout>` being your stampede checkout (Gemini asks for your consent and lists its hooks); `gemini extensions uninstall stampede-status` undoes it. Without it a Gemini lead still leads.
 
 ```console
 $ stampede new --file ask.md --lead fable
 stampede new: Herdr does not start fable, so it cannot lead a job on the Herdr TUI; Herdr starts pi, claude, codex, gemini, cursor, devin, agy, cline, omp, mastracode, opencode, copilot, kimi, kiro, droid, amp, grok, hermes, kilo, qodercli, qwen, letta, maki, muse (herdr agent start --help)
 $ stampede new --file ask.md --lead opencode --lead-model x/big
 stampede new: stampede has no model flag for opencode, so it cannot give the lead 'x/big': drop --lead-model and lead.opencode.model, and put the CLI's own flag in the setting lead.opencode.args, such as [lead.opencode] args = ["--model", "x/big"] in your config.toml
-$ stampede new --core --file ask.md --lead hermes
-on Herdr Core (--core), repo ~/code/my-app
-stampede new: the lead runs on claude or codex on Herdr Core, not hermes: Core tracks no other agent, so run a hermes lead on the Herdr TUI (new without --core)
+$ stampede new --rex --file ask.md --lead nosuchcli
+on Rex (--rex), repo ~/code/my-app
+stampede new: nosuchcli is not on PATH
+$ stampede new --core --relay --file ask.md --lead hermes
+on Herdr Core (--core --relay), repo ~/code/my-app
+stampede new: the lead of a --core --relay job runs on claude or codex, not hermes: that path is kept as it was until it is removed, so run a hermes lead on Herdr Core without --relay, on Rex or on the Herdr TUI
 ```
 
 **How the lead gets news.** A Codex lead, and any lead but Claude, has no file hook. Instead, a short-lived deliverer types its new inbox lines into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`.
-It types only once the pane is idle and has nothing typed in its prompt, also while you look at that pane: the lead's own pane is the one exception to the focus rule, and a draft there is never cleared. stampede reads a draft only in Claude's and Codex's prompts: for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Herdr Core, Core delivers them.
+It types only once the pane is idle and has nothing typed in its prompt, also while you look at that pane: the lead's own pane is the one exception to the focus rule, and a draft there is never cleared. stampede reads a draft only where the CLI's row has a prompt reader (Claude, Codex, Hermes, Grok, Kimi, Gemini): for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Rex the rule depends on what the lead reports ([Rex](REX.md#a-lead-other-than-claude)). On Herdr Core, Core delivers them.
 A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's file watcher can miss a change, so after 30 seconds the deliverer types any line the hook did not take, once the lead is idle with an empty prompt.
 If a lead's lines stay unread for 4 hours, the deliverer sends one `blocked` event (`kind` `undelivered`).
 Since this text is typed in, such a lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.

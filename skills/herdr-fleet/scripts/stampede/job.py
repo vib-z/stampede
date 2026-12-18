@@ -21,7 +21,7 @@ def roster(job):
 
 
 def lead_kind(job):
-    """The lead's CLI, from agents.tsv: claude, codex or any agent Herdr starts."""
+    """The lead's CLI, from agents.tsv: claude, codex or any other agent: one Herdr starts on the TUI, one on PATH on Rex and Herdr Core."""
     people, lead = roster(job)
     return people.get(lead, 'claude')
 

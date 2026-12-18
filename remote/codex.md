@@ -22,7 +22,7 @@ Approve the plan                               # review jobs only; Codex runs: s
 - **Linux:** connecting a computer is not offered there; use Grok Bot or Moshi instead.
 - **Cloud tasks** run in OpenAI's cloud and cannot reach your Herdr. Use the connected machine.
 - **Events:** a Codex session cannot be woken by another agent, so the lead's questions and gates reach you through Moshi.
-- **A Codex lead:** ask for one ("with a Codex lead"); Codex then adds `--lead codex` to `stampede new` (on the Herdr TUI or on Herdr Core). On the Herdr TUI any agent Herdr starts can lead the same way (`--lead hermes`). The setting `lead.kind` sets the default.
+- **A Codex lead:** ask for one ("with a Codex lead"); Codex then adds `--lead codex` to `stampede new`, on any backend. Any other agent can lead the same way (`--lead hermes`): on the Herdr TUI one Herdr starts, on Rex and Herdr Core one whose CLI is on `PATH`. The setting `lead.kind` sets the default.
 - **On Herdr Core:** ask for it ("on Herdr Core"); Codex then runs `stampede new --core --file <ask.md> --cwd <repo>`, and passes the owner's words with `stampede tell <job dir> lead "..."` ([core.md](../skills/herdr-fleet/references/core.md)).
 - A note that a newer release is out: the job started ([Update note](README.md#update-note)).
 - The rules every remote follows: [README.md](README.md).
