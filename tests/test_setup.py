@@ -307,7 +307,7 @@ class Terminal(Case):
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(self.asked(out), [
             '1 of 7  Use pstack for coding jobs? It is a set of working rules for a coding agent. yes or no [yes]: ',
-            '2 of 7  Which agent leads a job? claude or codex (recommended), or any agent Herdr starts, such as hermes [claude]: ',
+            '2 of 7  Which agent leads a job? claude or codex (recommended), or any other agent, such as hermes [claude]: ',
             "3 of 7  The lead's model [claude-opus-5-5]: ",
             "4 of 7  The lead's effort: none, minimal, low, medium, high, xhigh, max or ultra [xhigh]: ",
             "5 of 7  Every worker's effort [medium]: ",

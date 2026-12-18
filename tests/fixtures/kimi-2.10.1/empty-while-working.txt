@@ -1,0 +1,12 @@
+   [0m[38;2;136;136;136mTo keep the conversation in your terminal's scrollback, choose Regular in   [0m
+ [0m[38;2;136;136;136m/settings → TUI mode.[0m                                                         
+ 
+ [0m[1m[38;2;255;203;107m❯ reply with the one word ok[0m                                                  
+ 
+  🌗 Retrying (6/10) · provider · in 10s                                       
+     [0m[38;2;136;136;136mError: Stored token for "kimi-code" was rejected; re-login required.[0m      
+ [0m[38;2;90;90;90m╭────────────────────────────────────────────────────────────────────────────╮[0m
+ [0m[38;2;90;90;90m│[0m > [0m[7m [0m                                                                        [0m[38;2;90;90;90m│[0m
+ [0m[38;2;90;90;90m╰────────────────────────────────────────────────────────────────────────────╯[0m
+ [0m[1m[38;2;232;168;56mAsk When Needed[0m  [0m[38;2;224;224;224mK3-256k thinking: high[0m  [0m[38;2;136;136;136m…/scratch/build-clis/repo[0m  [0m[38;2;136;136;136mmaster[0m
+                                                           [0m[38;2;224;224;224mcontext: 0% (0/256k)[0m

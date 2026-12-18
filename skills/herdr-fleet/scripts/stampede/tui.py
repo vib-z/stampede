@@ -9,9 +9,12 @@ HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
 
 def herdr_send(job, name, text):
-    """Type one prompt into an agent's pane with herdr-send: (submitted, its one line). A send that has not finished in
+    """Type one prompt into the lead's pane with herdr-send: (submitted, its one line). The lead's own inbox and brief
+    pointer alone go into a pane the owner looks at (HERDR_SEND_PAST_FOCUS, as on Rex):
+    herdr-send then fails on a draft it can read there and never clears it. A send that has not finished in
     DELIVER_SEND seconds is stopped with its children and counts as not submitted."""
-    with subprocess.Popen([str(HERDR_SEND), name, text], env={**os.environ, 'FLEET_JOB_DIR': str(Path(job).absolute())},
+    with subprocess.Popen([str(HERDR_SEND), name, text],
+                          env={**os.environ, 'FLEET_JOB_DIR': str(Path(job).absolute()), 'HERDR_SEND_PAST_FOCUS': '1'},
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, start_new_session=True) as sent:
         try:
             said = sent.communicate(timeout=DELIVER_SEND)[0]
@@ -42,10 +45,23 @@ def check_kind(kind):
                          f'{", ".join(known)} (herdr agent start --help)')
 
 
-def type_pointer(job, agent, who, brief, pointer):
-    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here:
-    herdr-send's SUBMITTED line, or 1 and a BLOCKED line with the tell that hands the brief over."""
-    submitted, said = herdr_send(job, agent, pointer)
+def type_pointer(job, agent, who, brief, pointer, kind):
+    """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here.
+    It waits up to POINTER_WAIT seconds for the lead to be ready (see ready: idle or done, and its prompt empty where
+    its row has a reader, else a still screen), then types: herdr-send's SUBMITTED line. Not seen ready by then, Herdr not
+    answering, or a send that fails: 1 and a BLOCKED line with the tell that hands the brief over, nothing typed."""
+    deadline = time.monotonic() + POINTER_WAIT
+    try:
+        while True:
+            found = ready(agent, kind)
+            if time.monotonic() >= deadline:  # a look that ends after the wait does not count, ready or not
+                raise ValueError(f'not ready in {POINTER_WAIT} s: busy, at a dialog or with a draft in its prompt')
+            if found:
+                break
+            time.sleep(1)
+        submitted, said = herdr_send(job, agent, pointer)
+    except ValueError as error:
+        submitted, said = False, str(error)
     if submitted:
         return out_.said(said)
     out_.emit('BLOCKED', f'BLOCKED {agent}: its brief pointer did not go in ({base_.line(said)}); fix that, then stampede tell {job} {who} "Read {brief}"',
@@ -63,6 +79,7 @@ def deliver_soon(job):
 
 DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 1500  # seconds between looks, seconds one deliverer waits, characters per prompt
 DELIVER_CALL, DELIVER_SEND = 15, 120  # seconds a Herdr look and a herdr-send may take before the deliverer stops waiting
+POINTER_WAIT = 30  # seconds a typed lead's brief pointer waits for it to be ready, as on Herdr Core
 SETTLE = 1.5  # seconds the screen of a lead with no draft check must stay the same before a line is typed
 HOOK_GRACE = 30  # seconds a Claude lead's own file hook has to take a line before the deliverer types it
 
@@ -82,8 +99,9 @@ def wake_lead(job):
 
 
 def deliver(job):
-    """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done
-    and not focused, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may type at all).
+    """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done,
+    the owner looking at it or not, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may
+    type at all).
     A typed lead on Rex (Codex): the same loop through rex.send, which types into the lead's pane past the focus rule
     (rex.TYPE_INTO_FOCUSED_LEAD) and under every other rule of send. A Claude lead on Rex: deliver_rex, which types nothing.
     A Claude lead on the Herdr TUI: its file hook reads the lines and moves the same offsets, so the deliverer first
@@ -91,7 +109,7 @@ def deliver(job):
     it exits at once when Herdr shows no Claude agent in the lead's name.
     One deliverer at a time: another one exits at once, and the one running looks
     again after letting go of its lock, so a line written meanwhile is never stranded. A read offset moves only after
-    herdr-send says SUBMITTED. Exit 3 when the lead stayed busy, focused, drafting or gone for DELIVER_FOR seconds; exit 4
+    herdr-send says SUBMITTED. Exit 3 when the lead stayed busy, drafting or gone for DELIVER_FOR seconds; exit 4
     at once when Herdr does not answer (a deliverer started inside a sandbox without network), so it never holds the lock.
     ponytail: polls Herdr every DELIVER_EVERY seconds while it waits; a Herdr event stream would replace the polling."""
     from . import relay as relay_, rex as rex_
@@ -125,7 +143,7 @@ def deliver(job):
                 return 0  # the deliverer running sees this line once it lets go
             while unread(job, lead):
                 if time.monotonic() > deadline:
-                    print(f'{datetime.now():%Y-%m-%d %H:%M} GAVE UP after {DELIVER_FOR}s: {lead} stayed busy, focused, drafting or gone')
+                    print(f'{datetime.now():%Y-%m-%d %H:%M} GAVE UP after {DELIVER_FOR}s: {lead} stayed busy, drafting or gone')
                     gave_up(job, lead)
                     return 3
                 try:  # on Rex, rex.send checks the status, the prompt and a draft itself
@@ -168,7 +186,7 @@ def gave_up(job, lead):
     workspace = (Path(job) / 'workspace').read_text().strip() if (Path(job) / 'workspace').is_file() else ''
     event = {'source': 'stampede', 'state': 'blocked', 'kind': 'undelivered', 'job': str(Path(job).absolute()), 'agent': lead,
              'msg': f'{lead} has unread inbox lines that could not be typed for {DELIVER_FOR // 60} minutes: it stayed busy, '
-                    f'focused, drafting or gone. Read its pane, then stampede tell {Path(job).absolute()} lead "<text>".',
+                    f'drafting or gone. Read its pane, then stampede tell {Path(job).absolute()} lead "<text>".',
              **({'workspace': workspace} if base_.WS_ID.fullmatch(workspace) else {})}
     try:
         subprocess.run([str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-event-post'), json.dumps(event)],
@@ -263,18 +281,20 @@ def claude_prompt_empty(screen):
 
 
 def ready(agent, kind='codex'):
-    """True when Herdr shows the agent idle or done, nobody focused on its pane and nothing typed in its prompt (herdr-send
-    would clear a draft the owner left there). A draft is seen only in Claude's prompt and Codex's composer: for any other
-    kind stampede cannot read one, so it takes a screen unchanged over SETTLE seconds (an agent can look idle to Herdr
-    while it still works), and a line may be typed after a draft the owner left (herdr-send never clears it with ctrl+c
-    there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when it has no such agent."""
+    """True when Herdr shows the lead idle or done with nothing typed in its prompt. The owner may be looking at its pane:
+    the lead's own inbox is typed there all the same (see herdr_send), so the prompt reader is what keeps a line off a
+    draft. A draft is seen only where the agent's row has a reader (leads.ROWS): for any other kind stampede cannot read
+    one, so it takes a screen unchanged over SETTLE seconds (an agent can look idle to Herdr while it still works, and an
+    owner who is typing moves it), and a line may be typed after a draft the owner left (herdr-send never clears it with
+    ctrl+c there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when it has no such agent."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
         return False
-    if shown.get('agent_status') not in ('idle', 'done') or shown.get('focused'):
+    if shown.get('agent_status') not in ('idle', 'done'):
         return False
-    empty = {'claude': claude_prompt_empty, 'codex': composer_empty}.get(kind)
+    from . import leads as leads_
+    empty = leads_.get(kind).empty
     if empty:
         return empty(screen_of(agent))
     before = screen_of(agent)

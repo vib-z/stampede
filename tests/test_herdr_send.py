@@ -27,7 +27,7 @@ esac
 
 
 class HerdrSend(unittest.TestCase):
-    def send(self, status, screen='', text='do it', after=None, exits=False, focused=False, agent=''):
+    def send(self, status, screen='', text='do it', after=None, exits=False, focused=False, agent='', past_focus=False):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / 'bin').mkdir()
@@ -36,7 +36,8 @@ class HerdrSend(unittest.TestCase):
             herdr.chmod(0o755)
             env = dict(os.environ, PATH=f"{d / 'bin'}:{os.environ['PATH']}", FAKE_DIR=str(d),
                        FAKE_STATUS=status, FAKE_SCREEN=screen, FAKE_EXITS='1' if exits else '',
-                       FAKE_FOCUSED='true' if focused else 'false', FAKE_AGENT=agent)
+                       FAKE_FOCUSED='true' if focused else 'false', FAKE_AGENT=agent,
+                       HERDR_SEND_PAST_FOCUS='1' if past_focus else '')
             if after is not None:
                 env.update(FAKE_DROP_ENTER='1', FAKE_SCREEN_AFTER=after)
             r = subprocess.run(['bash', str(SCRIPT), 'build-a', text], env=env,
@@ -117,6 +118,30 @@ class HerdrSend(unittest.TestCase):
         self.assertEqual((out, self.code), ('FAILED build-a focused: the owner is in that pane; retry later', 1))
         self.assertNotIn('send-keys', calls)
         self.assertNotIn('prompt', calls)
+
+    # fleet-job's switch for the lead's own inbox and brief pointer (the owner's call, 17 Dec 2026): past the focus rule.
+    def test_the_leads_own_inbox_goes_into_a_focused_pane_with_an_empty_prompt(self):
+        for agent, screen in (('codex', '› Ask Codex to do anything\n\n  ? for shortcuts'), ('claude', '❯\u00a0\n  ? for shortcuts'),
+                              ('hermes', 'hermes ready\n  ✦ type a message')):
+            out, calls = self.send('idle', screen, focused=True, agent=agent, past_focus=True)
+            self.assertEqual((out, self.code), ('SUBMITTED build-a', 0), agent)
+            self.assertNotIn('send-keys', calls, agent)
+
+    def test_the_leads_own_inbox_never_clears_a_draft_in_a_focused_pane(self):
+        for agent in ('codex', 'claude', ''):
+            out, calls = self.send('idle', '› my half-written draft\n\n  GPT model', focused=True, agent=agent, past_focus=True)
+            self.assertEqual((out, self.code),
+                             ('FAILED build-a (a draft is in its prompt, and the owner is in that pane; retry later)', 1), agent)
+            self.assertNotIn('send-keys', calls, agent)
+            self.assertNotIn('prompt', calls, agent)
+
+    def test_past_the_focus_rule_a_dialog_still_gets_nothing_and_an_unfocused_pane_is_as_before(self):
+        out, calls = self.send('blocked', 'Update available', focused=True, past_focus=True)
+        self.assertTrue(out.startswith('FAILED build-a (blocked'), out)
+        self.assertNotIn('prompt', calls)
+        out, calls = self.send('idle', '› leftover junk\n\n  GPT model · ~/code', past_focus=True)
+        self.assertEqual(out, 'SUBMITTED build-a')
+        self.assertLess(calls.index('agent send-keys build-a ctrl+c'), calls.index('agent prompt build-a'))
 
     # Claude draws its box as ❯ plus a no-break space.
     def test_dropped_enter_is_pressed_once(self):

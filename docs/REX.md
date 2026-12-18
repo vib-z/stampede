@@ -10,7 +10,7 @@ A job runs here only when you ask for it. The default is the Herdr TUI.
 - [One Rex job, start to finish](#one-rex-job-start-to-finish)
 - [Telling an agent](#telling-an-agent)
 - [Questions and gates](#questions-and-gates)
-- [A Codex lead](#a-codex-lead)
+- [A lead other than Claude](#a-lead-other-than-claude)
 - [Status heard from Rex](#status-heard-from-rex)
 - [A bot's job on Rex](#a-bots-job-on-rex)
 - [What Rex trusts](#what-rex-trusts)
@@ -40,7 +40,7 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 | a workstream | a tab, labelled with its name (`start --tab` for a separate workstream or after four agents) | the first `start` in it |
 | a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split of the tab's largest agent pane, to its right when it is wide, else below it, so four make a two by two grid ([`helpers.layout`](CONFIGURE.md): `columns` or `rows` split the tab's last agent; when Rex does not show the layout, right of the tab's newest agent); a name whose pane is still there is refused |
 
-- **The lead** is Claude Code, or Codex with `--lead codex` ([A Codex lead](#a-codex-lead)). The pane's command is the agent CLI itself, with the brief pointer as its first prompt: nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
+- **The lead** is Claude Code, or any agent CLI on your `PATH` with `--lead <kind>` ([A lead other than Claude](#a-lead-other-than-claude)). The pane's command is the agent CLI itself, with the brief pointer as its first prompt where that CLI takes one; for a CLI that takes none, stampede types the pointer in once it may, by the rules for that lead. Nothing is typed into a shell. The pane stays open after the CLI ends, showing its last screen.
 - **The repo** is `--cwd`, else the git root of the folder `new` runs in, under `trust_root`. A worker starts in the repo, or in `--cwd <dir>`, its own worktree, or with `--clean-room <dir>` in an empty folder outside every repo with only its brief ([clean-room.md](../skills/herdr-fleet/references/clean-room.md)): Rex opens its pane there, and it gets no job folder.
 - **Focus.** Every pane opens with focus left where it is. `rex new` does not show the new session; open it in the Rex app by its label.
 - **What lives where.** Rex holds the panes and their status. The job folder holds the ask, the plan, the briefs, the reports and your gates, as on every backend, plus `backend` (`rex`), `rex.json` (the session, the tabs and each agent's pane) and `workspace` (the job's key, `rex-<12 hex>`). Every agent runs with that key in `STAMPEDE_JOB_KEY`, the job folder in `STAMPEDE_JOB_DIR`, and your `PATH` and settings as on Herdr Core (Rex would give it the login shell's), so the `pre-push` hook knows it is a job's agent and finds the job ([Safety](SAFETY.md)).
@@ -137,7 +137,7 @@ A second job, started from a plain terminal's environment (no `REX_` variable, `
 
 ## Telling an agent
 
-`stampede tell <job> lead "..."`, and a tell to a Claude worker, add a line to the agent's inbox file. A Claude agent's hooks read it, as on the Herdr TUI, and nothing types into a Claude lead's pane; a Codex lead gets the line typed in ([A Codex lead](#a-codex-lead)).
+`stampede tell <job> lead "..."`, and a tell to a Claude worker, add a line to the agent's inbox file. A Claude agent's hooks read it, as on the Herdr TUI, and nothing types into a Claude lead's pane; any other lead gets the line typed in ([A lead other than Claude](#a-lead-other-than-claude)).
 A tell to a Codex worker types the line into its pane, under every rule of `herdr-send`, a little stricter:
 - never into the pane the owner may be typing in: the focused pane of the session's active tab;
 - never into a working agent, one held at a dialog, or a pane where nothing reports a status;
@@ -171,7 +171,7 @@ With them it does three things:
 
 A job started locally or with `--front-door` sends none of these, and nothing else of its Rex panes either: `herdr-event-post` keeps every event of a Rex job whose folder names no bot on this computer, from the watcher, `finish` or the owner's Claude and Codex hooks in its panes (`StopFailure` and permission prompts included), while it is open and after `finish`.
 
-The one-time checks stay: `new` and `start` read a new pane's status until it is ready, for up to 60 seconds, and `tell` reads it before it types. Until a new pane works, `new` and `start` read its screen too: on Claude's prompt about one new project MCP server, with "Continue without using this MCP server" selected, they press Esc once, which leaves the server off, and print a line that says so; after that key, `BLOCKED` comes only at the 60 seconds, since a `blocked` record may still be the prompt's own. `BLOCKED <agent>: Rex shows it at a dialog` means a record says `blocked`. `NO_STATUS <agent>: no status yet after 60s, which is no proof of a dialog` means nothing reported a ready status: the CLI may still be starting, or wait at a startup dialog that reports none, as Codex does at its trust screen. Both exit 0: look at the pane, clear a dialog if one shows, then run the printed `tell` line if it sits idle. Once a new pane is on record in `rex.json`, `new` and `start` also hear its records once, as an attach does, and again after the start, up to three times a second apart, when Rex did not answer that read, so what it reported before the watcher knew its pane, such as a dialog for a bot, is heard. When Rex answers none of those reads, it is not: the start's own line, such as `BLOCKED`, still shows it to the lead. That read waits for a `finish` in progress, as the watcher's events do, and reads nothing once the job is finished. That read, and an attach's, never overwrites a newer event of the pane the watcher heard meanwhile: it is read again, up to three times. A pane with no record is never taken for a dialog, nor for gone: the front door's `wait` says `LEAD_GONE` only when the lead's pane is gone or the watcher heard its CLI exit, and otherwise looks for its card, or keeps waiting.
+The one-time checks stay: `new` and `start` read a new pane's status until it is ready, for up to 60 seconds, and `tell` reads it before it types. Until a new Claude pane works, `new` and `start` read its screen too, and no other kind's: on Claude's prompt about one new project MCP server, with "Continue without using this MCP server" selected, they press Esc once, which leaves the server off, and print a line that says so; after that key, `BLOCKED` comes only at the 60 seconds, since a `blocked` record may still be the prompt's own. `BLOCKED <agent>: Rex shows it at a dialog` means a record says `blocked`. `NO_STATUS <agent>: no status yet after 60s, which is no proof of a dialog` means nothing reported a ready status: the CLI may still be starting, or wait at a startup dialog that reports none, as Codex does at its trust screen. A lead that reports no status does not wait the 60 seconds: once its program runs, its screen stood still for 5 seconds and, where stampede has a reader for its prompt, that prompt reads empty, it counts as started; a reader that reads a dialog or a draft keeps the wait ([A lead other than Claude](#a-lead-other-than-claude)). Both exit 0: look at the pane, clear a dialog if one shows, then run the printed `tell` line if it sits idle. Once a new pane is on record in `rex.json`, `new` and `start` also hear its records once, as an attach does, and again after the start, up to three times a second apart, when Rex did not answer that read, so what it reported before the watcher knew its pane, such as a dialog for a bot, is heard. When Rex answers none of those reads, it is not: the start's own line, such as `BLOCKED`, still shows it to the lead. That read waits for a `finish` in progress, as the watcher's events do, and reads nothing once the job is finished. That read, and an attach's, never overwrites a newer event of the pane the watcher heard meanwhile: it is read again, up to three times. A pane with no record is never taken for a dialog, nor for gone: the front door's `wait` says `LEAD_GONE` only when the lead's pane is gone or the watcher heard its CLI exit, and otherwise looks for its card, or keeps waiting.
 `stampede doctor --rex` checks the watcher: `ok Rex watcher local.herdr-event-rex running (heartbeat 5s old)` (on Linux `ok Rex watcher herdr-event-rex running ...`, its systemd user service) and a line per open job: `ok Rex job rex-<12 hex> watched` once its watch has read every pane of the job, a pane whose program ended counting as read though Rex keeps it open (the watch's own attach acknowledged it, with the token the watcher expects of it, so an older watch never undoes it), `ok Rex job rex-<12 hex>: its watch is attaching` before that (a watch whose attach did not end in `ok`, or `stale` for an older watch, because it could not read a pane or its handler gave no answer in time, attaches again after 5, 10, 20 and 40 seconds, then every minute), or the fix on one line. While a job is watched, Rex numbers its panes' turns, so a hook's second claim of a turn writes nothing. Without the watcher, a job still runs: a bot hears only what its agents' own hooks post (a permission prompt, a `StopFailure`), nothing Rex reports (`blocked`, `dead`), and a line a hook missed waits for the next one.
 
 Two real runs on Rex 1.0.2. On 6 Dec 2026 a scratch pane reported `working`, a `done` that lasted one second, then `blocked` for five seconds, and exited 1. The watch handed on these events: the short `done` as a status but no notice, and the `blocked` as both.
@@ -198,16 +198,61 @@ On 5 Dec 2026, a bot's job ([below](#a-bots-job-on-rex), with a local stand-in f
 
 The watcher's own log, `~/Library/Logs/herdr-event-rex.log`, has a line per watch started and stopped, and one per thing it did, such as `RELAY dead slow-w: queued ...` with what `herdr-event-post` did. After `stopped watching`, it has the `Error: interrupted` of the `rex do` it stopped. Once `finish` clears the job, the lead's last turn end is an ordinary one and reaches the bot, as on Herdr Core.
 
-## A Codex lead
+## A lead other than Claude
 
-`stampede new --rex --lead codex` starts Codex as the lead, in the tab `lead`, with its notify hook, the network on, and its brief pointer as its first prompt. Its model and effort are the settings `lead.codex.model` and `lead.codex.effort`. `--fork` takes a Claude lead only.
-Rex takes a Claude or a Codex lead, nothing else: before stampede types into the pane you look at, it must read that prompt as empty, and it can read only those two. Any other lead is refused before anything is made, with `Rex takes a Claude or a Codex lead, ...: a <kind> lead runs on the Herdr TUI (drop --rex)`.
+`stampede new --rex --lead <kind>` starts any agent CLI on your `PATH` as the lead, in the tab `lead`; a CLI that is not on `PATH` is refused before anything is made. Its program, flags, first prompt and prompt reader come from one table, `leads.py` ([CONTRIBUTING.md](../CONTRIBUTING.md)); a name with no row there runs as its own program with no flag of stampede's, takes no first prompt and has no reader. `--fork` takes a Claude lead only, and workers stay Claude or Codex.
 
-- **Its inbox is typed into its pane.** Codex has no file hook. Each line for it (your `tell`, a worker's report, a `TURN` or `GONE` line) goes to its inbox, and the deliverer types the unread lines into its pane as one prompt, marked `[fleet-job inbox for <lead>, not typed by the owner]`. It runs after each line, and when the lead's turn ends.
-- **One exception to the focus rule: the job's own lead.** The lead is the focused pane of its session, the pane you look at. The deliverer types there all the same; workers keep the rule. Every other rule of [Telling an agent](#telling-an-agent) holds: only while the lead is idle or done, never over a draft, which is never cleared, and the lines count as read only once its status moves. While it works, waits at a dialog or holds a draft, the deliverer looks again every 5 seconds; after 4 hours it gives up and tells whoever started the job. So finish what you type in the lead's pane: a draft there holds its inbox back until you send or clear it.
+Such a lead has no file hook, so its inbox is typed into its pane: each line for it (your `tell`, a worker's report, a `TURN` or `GONE` line) goes to its inbox, and the deliverer types the unread lines into its pane as one prompt, marked `[fleet-job inbox for <lead>, not typed by the owner]`. It runs after each line, and when the lead's turn ends. The brief pointer of a CLI that takes no first prompt goes in the same way, at the start. Which rule types it depends on what the lead's pane shows at that moment, read live, never on a list:
+
+| the lead gives | stampede types when | the line counts as read when |
+|---|---|---|
+| a status and a prompt reader (Claude, Codex, Hermes, Grok, Kimi; Gemini with its status extension) | it is idle or done and its prompt reads empty; then the line, then Enter | its status moves |
+| a status, no reader | it is idle or done; the line is pasted with no Enter, and Enter follows only once the paste shows on its screen | its status moves |
+| no status | its program runs, its screen stood still for 1.5 seconds and, where it has a reader, its prompt reads empty; then the same paste, and Enter only once it shows | where it has a reader, its prompt reads empty again after the Enter, or 15 seconds on its screen shows no prompt at all (a dialog the line opened); with no reader, its screen moves after the Enter |
+
+What stampede cannot see for each, and what it does instead:
+
+| the lead gives | stampede cannot see | so it |
+|---|---|---|
+| a status and a reader | nothing it needs | types as above; a draft holds the line back, and is never cleared |
+| a status, no reader | a draft you left in its prompt | sends your draft with the line |
+| no status, a reader (Gemini without its [status extension](GUIDE.md#use-one-job-start-to-finish)) | whether it works or waits at a dialog; and whether a line was sent, when a dialog covers its prompt right after the Enter (it counts as sent, so it is never typed twice) | types only into a still screen whose prompt reads empty, and presses no Enter until the paste shows; a draft holds the line back, and is never cleared |
+| no status, no reader | whether it works, waits at a dialog, or holds a draft; and whether a line was sent, when something else on its screen moved after the Enter | types only into a still screen, presses no Enter until the paste shows (so a dialog that shows no typed text gets no Enter), and sends a draft with the line |
+
+For every lead but the first kind, `new` and `start` print one line that says what stampede cannot see, for example `lead-x reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a draft: ...`, before the started line, and `--json` carries it in the field `unseen`.
+
+- **It fails closed.** When a check cannot tell, nothing is typed, the lines stay unread and the deliverer's log has `FAILED <lead> (<why>)`. A paste goes only into a program that has turned on bracketed paste (Rex's `modes`), so it arrives as one paste and never as keys a CLI could take for its own shortcuts. A paste that did not show gets no Enter, and a line that did not count may sit in its prompt: from the moment a paste is sent until its line counts, every way it can fail, Rex not answering included, holds the pane, and nothing more is typed there until its screen changes.
+- **A lead with neither a status nor a reader** counts a line as sent once its screen moves after the Enter. stampede cannot tell that from a line still sitting in its prompt while something else on the screen moved, such as a clock, or a plain program that keeps the typed line in place. If such a lead does not react to a line, look at its pane: send or clear what sits in its prompt, then `tell` it again.
+- **One exception to the focus rule: the job's own lead.** The lead is the focused pane of its session, the pane you look at. The deliverer types there all the same, as on the Herdr TUI; workers keep the rule. While it works, waits at a dialog, holds a draft it can read or shows a moving screen, the deliverer looks again every 5 seconds; after 4 hours it gives up and tells whoever started the job. So finish what you type in the lead's pane: a draft there holds its inbox back where stampede can read it, and goes out with the next line where it cannot.
 - **Only the recorded yes counts.** stampede types into its pane, so a yes typed there never opens a gate. In a bot's job or a `--front-door` job, a gate goes through `ask --gate` and opens only once `gate-ok` prints `APPROVED`.
 - **A job started locally has no phone**, so `ask` is refused and no gate can be approved: the lead stops at a gate and says so in its report. An undecided question is its last message, and you answer it in its pane.
-- **A restarted lead.** Once its old pane is closed, `stampede start <job> <lead> --kind claude|codex --brief <job>/briefs/<lead>.md` starts it on either CLI, and rewrites its brief for that CLI.
+- **A status other than idle or done holds the line too.** Kimi keeps the status `error` after a failed turn, even at its empty prompt, so it gets nothing typed (`FAILED <lead> (status error)` in the deliverer's log) until its status changes: type in its pane, or fix what failed.
+- **`wait` and the watcher** do not take a lead with no status for gone or blocked: `LEAD_GONE` comes only once its pane is gone or Rex heard its program exit.
+- **A restarted lead.** Once its old pane is closed, `stampede start <job> <lead> --kind <kind> --brief <job>/briefs/<lead>.md` starts it on any CLI, and rewrites its brief for that CLI.
+
+A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6, a Claude Code 2.1.352 worker), with `--front-door`, paths shortened. Hermes reports its status and has a prompt reader, so it is typed by the first rule and `new` prints no line on what it cannot see:
+
+```text
+$ stampede new --rex --lead hermes --front-door --name merged-hermes --file ask.md --cwd repo3
+in the Rex session stampede-merged-hermes (session:...): open it in the Rex app to watch
+lead-merged-hermes $J
+$ stampede tell $J lead "build-rex, idle tell: reply only with the word one."     # then two more: with a draft in its prompt, and while it works
+DELIVERED lead-merged-hermes (inbox file; typed into its pane once it is idle)
+$ tail $J/hooks/deliver.log
+2026-12-18 09:52 SUBMITTED lead-merged-hermes      # idle, its prompt empty
+2026-12-18 09:53 FAILED lead-merged-hermes (a draft is in its prompt, or a prompt stampede does not know: stampede never clears one)
+2026-12-18 09:54 SUBMITTED lead-merged-hermes      # once the draft was cleared by hand
+2026-12-18 09:55 FAILED lead-merged-hermes (working: tell it after its turn)
+2026-12-18 09:55 SUBMITTED lead-merged-hermes
+$ stampede gate-ok $J b1d44ec5de0d --sha 108f50cb...
+stampede gate-ok: gate b1d44ec5de0d has no recorded yes: wait for it
+```
+
+Hermes took its brief pointer in its command (`hermes chat -q "<pointer>"`), so nothing was typed at start. It started one Claude worker, got its report line typed in, and asked a merge gate. A line sent while a half-typed draft sat in its prompt was held, the draft untouched, and went in once the draft was cleared. A yes typed into its pane opened nothing (`gate-ok` as above, and Hermes said so); the `tell ... 'GATE b1d44ec5de0d NO: ...'` line from the gate's outbox item declined it, and the lead finished. A stand-in CLI that reports no status started with its line, took a `tell` once its screen stood still, and held one sent while its screen moved (`FAILED ... (it reports no status and its screen is moving: tell it once it stands still)`, three times, then `SUBMITTED`). `cat`, which never turns on bracketed paste, got nothing typed: `BLOCKED lead-x: its brief pointer did not go in (... its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing)`. Signed out, Grok and Kimi stopped at their first screen and `new` printed `BLOCKED`; Gemini stopped at its folder-trust dialog, which reports no status, and `new` printed `NO_STATUS`. A paste that does not show, and a draft that goes out with the line where stampede has no reader, were tested against the fake Rex only.
+
+### A Codex lead
+
+`stampede new --rex --lead codex` starts Codex with its notify hook, the network on, and its brief pointer as its first prompt. Its model and effort are the settings `lead.codex.model` and `lead.codex.effort`. It reports its status and stampede reads its prompt, so it is typed into by the first rule above.
 
 ```text
 $ stampede tell $J lead "Take the second option"
@@ -239,8 +284,8 @@ The trust boundary is your Unix account, as on Herdr. A job's records, its key a
 
 | you ask for | you get |
 |---|---|
-| `--lead` with a lead other than Claude or Codex | refused: that lead runs on the Herdr TUI |
-| `start --kind cursor`, `hermes` or `kimi` | refused: start claude or codex |
+| `--lead` with a CLI that is not on `PATH` | refused before anything is made |
+| `start --kind` other than `claude` or `codex` for a worker | refused: start claude or codex (a restarted lead may be any kind) |
 | `start --pane`, `--parent`, `--outlive-parent`, or a program after `--` | refused: `--tab` and `--cwd` place an agent |
 | `ask`, `ask --gate` on a job started locally | refused: ask in your own pane, or start the job with `--front-door` |
 | `reopen`, `snapshot`, `next`, `tree`, `close` | refused: not built for Rex jobs |

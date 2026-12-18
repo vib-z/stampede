@@ -1,0 +1,5 @@
+{
+  "name": "stampede-status",
+  "version": "1.0.0",
+  "description": "Reports Gemini CLI's state to the terminal (OSC 7501), so Rex and Herdr Core show a stampede lead working, blocked or done."
+}

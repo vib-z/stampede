@@ -1,5 +1,5 @@
 """The hc call to Herdr Core and what it needs: errors, endpoint, environment, draft hold and typing guard."""
-import json, math, os, re, subprocess
+import json, math, os, re, subprocess, time
 from pathlib import Path
 
 from . import base as base_, job as job_, settings as settings_, out as out_
@@ -146,7 +146,7 @@ def hc_version(timeout=None):
 
 
 def typing_guard(timeout=None):
-    """(why, seconds): why lines must not be typed into a Codex lead's Core terminal on their own ('' when they may),
+    """(why, seconds): why lines must not be typed into the Core terminal of a lead but Claude on their own ('' when they may),
     and the hold that was resolved for it, which the send that follows is limited by. Only Core's draft hold keeps a
     person's typing apart from a typed line, so it has to be there (0.1.20 on) and long enough for a send to end
     before it runs out."""
@@ -165,7 +165,7 @@ def typing_guard(timeout=None):
 
 
 def typing_unsafe(timeout=None):
-    """typing_guard's reason alone: '' when lines may be typed into a Codex lead's Core terminal on their own."""
+    """typing_guard's reason alone: '' when lines may be typed into the Core terminal of a lead but Claude on their own."""
     return typing_guard(timeout=timeout)[0]
 
 
@@ -242,6 +242,42 @@ def skip_mcp(job, address):
     except HcError:
         pass
     return True
+
+
+STILL = 5  # seconds the screen of a lead that reports no status stands still before a line may be typed into it
+
+
+def ready(job, address, seconds=30, working=False):
+    """Up to seconds for a new lead of another CLI to stop starting: True once Core shows it idle, done, blocked or in
+    error (working too, for a lead that has its first prompt already), or ended, or once it reports no status and its screen, not blank, stood still for STILL seconds (hc wait
+    cannot tell: to Core a program that never reported works until it exits). False when neither came, or Core stopped
+    answering."""
+    end, last, since = time.monotonic() + seconds, None, time.monotonic()
+    while time.monotonic() < end:
+        try:
+            terminal = hc('get', address, job=job)
+            word = core_status(terminal)
+            if terminal.get('state') != 'live' or word not in (None, 'working') or (working and word == 'working'):
+                return True
+            screen = hc('read', address, '--lines', '40', job=job).get('text', '') if word is None else None
+        except HcError:
+            return False
+        if screen != last or not (screen or '').strip():
+            last, since = screen, time.monotonic()
+        elif time.monotonic() - since >= STILL:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def at_prompt(job, address):
+    """True when Core shows the terminal live and idle, done or reporting no status. ready says a lead stopped starting,
+    which one at a dialog (blocked) or in error did too; this says a first prompt may be typed into it."""
+    try:
+        terminal = hc('get', address, job=job)
+    except HcError:
+        return False
+    return terminal.get('state') == 'live' and core_status(terminal) in (None, 'idle', 'done')
 
 
 def core_status(terminal):

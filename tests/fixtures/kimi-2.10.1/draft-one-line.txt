@@ -1,0 +1,10 @@
+ 
+   [0m[38;2;245;245;245mKimi Code now starts in fullscreen by default.[0m                              
+   [0m[38;2;136;136;136mTo keep the conversation in your terminal's scrollback, choose Regular in   [0m
+ [0m[38;2;136;136;136m/settings → TUI mode.[0m                                                         
+ 
+ [0m[38;2;90;90;90m╭────────────────────────────────────────────────────────────────────────────╮[0m
+ [0m[38;2;90;90;90m│[0m > hello draft[0m[7m [0m                                                             [0m[38;2;90;90;90m│[0m
+ [0m[38;2;90;90;90m╰────────────────────────────────────────────────────────────────────────────╯[0m
+ [0m[1m[38;2;232;168;56mAsk When Needed[0m  [0m[38;2;224;224;224mK3-256k thinking: high[0m  [0m[38;2;136;136;136m…/scratch/build-clis/repo[0m  [0m[38;2;136;136;136mmaster[0m
+                                                           [0m[38;2;224;224;224mcontext: 0% (0/256k)[0m

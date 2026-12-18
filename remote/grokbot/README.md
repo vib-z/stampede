@@ -21,7 +21,7 @@ Ask these in chat, each with its recommended answer, then save them on the machi
 | ask | recommended | flag |
 |---|---|---|
 | Use pstack, working rules for a coding agent, on coding jobs? | yes | `--pstack yes\|no` |
-| Which agent leads a job? | claude | `--lead claude\|codex` (recommended), or on the Herdr TUI any agent Herdr starts (`--lead hermes`) |
+| Which agent leads a job? | claude | `--lead claude\|codex` (recommended), or any other agent (`--lead hermes`): on the Herdr TUI one Herdr starts, on Herdr Core and Rex one on `PATH` |
 | The lead's model? | the default of that agent | `--lead-model <model>` |
 | The lead's effort? | xhigh | `--lead-effort <level>` |
 | Every worker's effort? | medium | `--worker-effort <level>` |

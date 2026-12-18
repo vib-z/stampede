@@ -21,8 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 from events_log import events_log
 from test_core import CoreCase, FAKE_HC, SHA
-from test_fleet_job import valid_brief
+from test_fleet_job import empty_screen, valid_brief
 from test_herdr_reopen_snapshot import FAKE_HERDR, pane, rect
+
+HERDR = FAKE_HERDR.replace("print(json.dumps({'result': r}))", "print(r if key == 'agent read' else json.dumps({'result': r}))")
+assert HERDR != FAKE_HERDR   # Herdr prints a screen as text, never as JSON
 
 STAMPEDE = ROOT / 'scripts/stampede'
 FAKE_REX = ROOT / 'tests/fake_rex.py'
@@ -124,7 +127,7 @@ class Job:
         self.steps, self.error = {}, ''
         for folder in (self.repo, self.core, self.herdr, self.bin, self.events, self.root / 'routes'):
             folder.mkdir(parents=True)
-        for name, body in [('herdr', FAKE_HERDR), ('ask', ASK), ('moshi-hook', MOSHI)] + [(k, '#!/bin/sh\nexit 0\n') for k in {'claude', *self.kinds}]:
+        for name, body in [('herdr', HERDR), ('ask', ASK), ('moshi-hook', MOSHI)] + [(k, '#!/bin/sh\nexit 0\n') for k in {'claude', self.lead_kind or 'claude', *self.kinds}]:
             (self.bin / name).write_text(body)
             (self.bin / name).chmod(0o755)
         if self.bot:
@@ -149,15 +152,17 @@ class Job:
         self.fake_herdr()
 
     def fake_herdr(self):
-        """The fake Herdr's answers: one workspace w9 whose panes hold the lead and the workers, idle at an empty prompt;
-        each pane a Core job hands a worker to shows that worker as freshly started (named, no finished turn yet)."""
+        """The fake Herdr's answers: one workspace w9 whose panes hold the lead and the workers, idle at an empty prompt
+        (the lead's own CLI's, so its reader lets its brief pointer in); each pane a Core job hands a worker to shows
+        that worker as freshly started (named, no finished turn yet)."""
         repo, ws = str(self.repo), self.WS
         panes = [{**pane(f'{ws}:p{n}', f'{ws}:t{1 + (n > 1)}', name, repo, kind, 's-' + name), 'workspace_id': ws}
                  for n, (name, kind) in enumerate([(self.LEAD, self.lead_kind or 'claude')] + [('build-' + k, k) for k in self.kinds], 1)]
         (self.herdr / 'state.json').write_text(json.dumps({
             'pane get': {'pane': {**panes[0], 'foreground_cwd': repo}}, 'pane list': {'panes': panes},
             'agent wait': {'agent': {'agent_status': 'idle'}}, 'agent get': {'agent': {'agent_status': 'idle'}},
-            'agent read': '› Ask Codex to do anything', 'agent prompt': {'type': 'agent_prompted'},
+            'agent read': empty_screen(self.lead_kind) if self.lead_kind not in (None, 'claude') else '› Ask Codex to do anything',
+            'agent prompt': {'type': 'agent_prompted'},
             'agent list': {'agents': [{'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent']} for p in panes]},
             'pane get ' + self.room_pane: {'pane': {**pane(self.room_pane, f'{ws}:t2', '', str(self.room)), 'foreground_cwd': str(self.room)}},
             **{'agent get ' + p['pane_id']: {'agent': {'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent'],

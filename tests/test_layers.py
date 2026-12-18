@@ -28,6 +28,7 @@ LAZY = {
     # the deliverer types a Codex lead's inbox into its Rex pane (rex.send); rex imports tui at load
     ('tui', 'deliver'): {'relay', 'rex'},
     ('tui', 'type_unread'): {'relay', 'rex'},
+    ('tui', 'ready'): {'leads'},  # an agent's prompt reader is in its row; leads imports tui (its two first readers) at load
     ('rex', 'heard'): {'owner'},  # the Rex watcher's handler writes a backstop line as tell does; owner imports rex at load
     ('rex', 'write_due'): {'owner'},  # a backstop line the watcher could not write, written later the same way
 }
