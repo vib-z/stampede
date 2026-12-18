@@ -31,11 +31,11 @@ class Table(unittest.TestCase):
         self.assertIs(leads_.get('claude'), leads_.ROWS['claude'])
 
     def test_the_command_ends_with_the_first_prompt_only_where_the_cli_takes_one(self):
-        self.assertEqual(leads_.command('/job', 'lead-demo', 'claude', ['--model', 'm'], POINTER),
+        self.assertEqual(leads_.command('claude', ['--model', 'm'], POINTER),
                          ([str(self.bin / 'claude'), '--model', 'm', POINTER], False))
-        self.assertEqual(leads_.command('/job', 'lead-demo', 'pi', ['-x'], POINTER), ([str(self.bin / 'pi'), '-x'], True))
+        self.assertEqual(leads_.command('pi', ['-x'], POINTER), ([str(self.bin / 'pi'), '-x'], True))
         with mock.patch.dict(leads_.ROWS, {'pi': leads_.Lead('pi', first=('chat', '-q'))}):
-            self.assertEqual(leads_.command('/job', 'lead-demo', 'pi', ['-x'], POINTER),
+            self.assertEqual(leads_.command('pi', ['-x'], POINTER),
                              ([str(self.bin / 'pi'), '-x', 'chat', '-q', POINTER], False))
 
     def test_a_cli_that_is_not_on_path_is_named_by_its_program(self):

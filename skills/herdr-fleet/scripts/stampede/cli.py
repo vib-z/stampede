@@ -112,7 +112,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
-        argv, typed = leads_.command(job, agent, kind, args, agents_.pointer(agent, brief))
+        argv, typed = leads_.command(kind, args, agents_.pointer(agent, brief))
         session, block = rex_.open_pane(job, agent, tab, folder, argv)
     except BaseException:
         if previous is not None:  # nothing opened for the other CLI: its brief goes back
@@ -301,7 +301,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
-    argv, typed = leads_.command(job, lead, kind, [*(['--resume', fork, '--fork-session'] if fork else []), *args], pointer)
+    argv, typed = leads_.command(kind, [*(['--resume', fork, '--fork-session'] if fork else []), *args], pointer)
     session, block = rex_.open_session(job, label, repo, lead, argv)
     job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
     read = rex_.registered(job, block)

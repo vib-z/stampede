@@ -134,10 +134,10 @@ def program(kind):
     return path
 
 
-def command(job, agent, kind, args, pointer):
+def command(kind, args, pointer):
     """(argv, typed) for an agent started as the program of its own pane or terminal: its CLI, its flags (args), then
     its first prompt where its CLI takes one at start. typed: it takes none, so the caller types the pointer in once the
-    agent is idle. job and agent name the run, for a CLI that may one day need them."""
+    agent is idle."""
     row = get(kind)
     argv = [program(kind), *args]
     return (argv, True) if row.first is None else (argv + [*row.first, pointer], False)

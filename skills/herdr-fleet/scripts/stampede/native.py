@@ -316,7 +316,7 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
     brief.write_text(corebrief_.lead_brief(job, lead, owner, review, fork, key, space, cap(job), front, kind in KINDS))
     model, effort = agents_.lead_model(kind, job=job)
     session = str(uuid.uuid4()) if kind == 'claude' else ''
-    again, typed = leads_.command(job, lead, kind, agent_args(job, lead, kind, model, effort, lead=True)
+    again, typed = leads_.command(kind, agent_args(job, lead, kind, model, effort, lead=True)
                                   + (['--session-id', session] if session else []), pointer(lead, brief))
     argv = again[:1] + (['--resume', fork, '--fork-session'] if fork else []) + again[1:]  # only Claude forks; a reopen resumes its own session
     tags = {'stampede.job': key, 'stampede.role': 'lead', 'stampede.agent': lead, 'stampede.space': space, 'stampede.kind': kind,
