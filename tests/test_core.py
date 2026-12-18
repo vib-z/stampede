@@ -1,6 +1,6 @@
 """Herdr Core support in fleet-job: the job key, the launch environment, new, start and tell on Core, gates, reopen.
 Every Core call goes to tests/fake_hc.py through HC; nothing here starts a program or touches a real core."""
-import contextlib, fcntl, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, fcntl, hashlib, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -156,23 +156,28 @@ class FakeCoreState(CoreCase):
 
     @contextlib.contextmanager
     def during_a_call(self):
-        """The body runs while a fake `hc run` holds state.lock with the state it loaded, before it writes it back."""
-        self.shape(slow=0.3)
-        call = subprocess.Popen([sys.executable, str(FAKE_HC), 'run', '--bg', '--no-parent', '--cwd', '/tmp', '--', 'x'],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        deadline = time.monotonic() + 20
-        with (self.core / 'state.lock').open('a') as lock:
-            while True:
-                self.assertIsNone(call.poll(), 'the call ended before it was seen holding the lock')
-                self.assertLess(time.monotonic(), deadline, 'the call never took the lock')
-                try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    break
-                fcntl.flock(lock, fcntl.LOCK_UN)
-                time.sleep(0.01)
+        """The body starts once a fake `hc run`, in a thread, holds state.lock with the state it loaded. The call keeps
+        the lock 0.3 s more before it writes that state back: a change made then without the lock is lost."""
+        spec = importlib.util.spec_from_file_location('fake_hc', FAKE_HC)
+        hc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hc)
+        loaded, command = threading.Event(), hc.command
+
+        def held(state, argv):
+            command(state, argv)
+            loaded.set()
+            time.sleep(0.3)
+
+        def call():
+            with contextlib.redirect_stdout(io.StringIO()):
+                hc.main(['run', '--bg', '--no-parent', '--cwd', '/tmp', '--', 'x'])
+        hc.command = held
+        fake = threading.Thread(target=call)
+        fake.start()
+        self.assertTrue(loaded.wait(20), 'the call never loaded the state')
         yield
-        self.assertEqual(call.wait(timeout=30), 0, call.communicate()[1])
+        fake.join(20)
+        self.assertFalse(fake.is_alive(), 'the call never wrote the state back')
 
     def test_a_change_made_while_a_fake_call_runs_is_kept(self):
         self.add_terminal('t1')
