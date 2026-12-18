@@ -338,7 +338,7 @@ WantedBy=default.target" || return 0
 }
 linux_rex_watcher
 echo "Next, once per repo: herdr-trust <repo dir>   (pre-trusts it for Claude and Codex, so agents start without a dialog)"
-echo "New jobs run on the Herdr TUI. For Herdr Core by default: stampede config set backend core; for one job: stampede new --core"
+echo "New jobs run on the Herdr TUI. For Herdr Core or Rex by default: stampede config set backend core (or rex); for one job: stampede new --core (or --rex)"
 echo "Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)"
 [ -z "$UNITS" ] || echo "timer unit files written: $UNITS. They are stampede's own and a rollback leaves them"
 if [ "$JOURNAL" = 1 ] && [ -s "$BACKUP/journal" ]; then echo "rollback: bash $(printf %q "$BACKUP/rollback.sh")"; fi
