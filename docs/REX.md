@@ -208,7 +208,7 @@ Such a lead has no file hook, so its inbox is typed into its pane: each line for
 |---|---|---|
 | a status and a prompt reader (Claude, Codex, Hermes, Grok, Kimi; Gemini with its status extension) | it is idle or done and its prompt reads empty; then the line, then Enter | its status moves |
 | a status, no reader | it is idle or done; the line is pasted with no Enter, and Enter follows only once the paste shows on its screen | its status moves |
-| no status | its program runs, its screen stood still for 1.5 seconds and, where it has a reader, its prompt reads empty; then the same paste, and Enter only once it shows | its prompt reads empty again after the Enter, where it has a reader; with no reader, its screen moves after the Enter |
+| no status | its program runs, its screen stood still for 1.5 seconds and, where it has a reader, its prompt reads empty; then the same paste, and Enter only once it shows | where it has a reader, its prompt reads empty again after the Enter, or 15 seconds on its screen shows no prompt at all (a dialog the line opened); with no reader, its screen moves after the Enter |
 
 What stampede cannot see for each, and what it does instead:
 
@@ -216,7 +216,7 @@ What stampede cannot see for each, and what it does instead:
 |---|---|---|
 | a status and a reader | nothing it needs | types as above; a draft holds the line back, and is never cleared |
 | a status, no reader | a draft you left in its prompt | sends your draft with the line |
-| no status, a reader (Gemini without its [status extension](GUIDE.md#use-one-job-start-to-finish)) | whether it works or waits at a dialog | types only into a still screen whose prompt reads empty, and presses no Enter until the paste shows; a draft holds the line back, and is never cleared |
+| no status, a reader (Gemini without its [status extension](GUIDE.md#use-one-job-start-to-finish)) | whether it works or waits at a dialog; and whether a line was sent, when a dialog covers its prompt right after the Enter (it counts as sent, so it is never typed twice) | types only into a still screen whose prompt reads empty, and presses no Enter until the paste shows; a draft holds the line back, and is never cleared |
 | no status, no reader | whether it works, waits at a dialog, or holds a draft; and whether a line was sent, when something else on its screen moved after the Enter | types only into a still screen, presses no Enter until the paste shows (so a dialog that shows no typed text gets no Enter), and sends a draft with the line |
 
 For every lead but the first kind, `new` and `start` print one line that says what stampede cannot see, for example `lead-x reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a draft: ...`, before the started line, and `--json` carries it in the field `unseen`.

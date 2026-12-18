@@ -1879,6 +1879,22 @@ class ReaderNoStatusLead(JobCase):
         self.assertEqual(rex_.send(job, 'lead-demo', 'TURN build-x', 'gem', lead=True), (True, 'SUBMITTED lead-demo'),
                          'the fake takes the line on Enter: its prompt reads empty again')
 
+    def test_review_r2_on_geminis_own_screens_a_line_that_opens_its_dialog_at_once_counts(self):
+        """At the recheck: the Enter is followed at once by Gemini's permission dialog, which stays. The sent line shows
+        in a band there, but no prompt holds it, so it counts and is never typed again. A prompt that still holds the
+        line while something else on the screen moved does not count, as before."""
+        folder = ROOT / 'tests/fixtures/gemini-0.74.1'
+        empty, line = (folder / 'empty-fresh.txt').read_text(), 'SHELL touch probe2.txt'
+        pasted = (folder / 'draft-one-line.txt').read_text().replace('hello draft', line)
+        for then, said in (((folder / 'draft-dialog.txt').read_text(), (True, 'SUBMITTED lead-demo')),
+                           (pasted + '\nclock 10:01', (False, 'FAILED lead-demo (its prompt still holds text after the Enter; the line '
+                                                      'may sit in its prompt: nothing more is typed there until its screen changes)'))):
+            screens = iter([empty, empty, pasted])
+            with self.subTest(said[0]), mock.patch.object(rex_, 'screen', side_effect=lambda *_: next(screens, then)), \
+                    mock.patch.object(rex_, 'running', return_value=True), mock.patch.object(rex_, 'pastes', return_value=True), \
+                    mock.patch.object(rex_, 'call'), mock.patch.object(rex_, 'rex'):
+                self.assertEqual(rex_.paste('lead-demo', 's', 'b', line, leads_.gemini_prompt_empty, None, None), said)
+
     def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
         self.rex_shape(on_start={'': []})
         with mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):

@@ -18,7 +18,8 @@ class Lead:
     model: Optional[str] = None       # its model flag; None: stampede has none, and lead.<kind>.args carries the user's
     effort: Optional[str] = None      # its effort flag, likewise
     first: Optional[tuple] = None     # the words before a first prompt given at start, () for a bare argument; None: typed in
-    empty: Optional[Callable] = None  # (a screen read with its styles) -> True when its prompt holds no draft; None: no reader
+    empty: Optional[Callable] = None  # (a screen read with its styles) -> True when its prompt holds no draft; None: no reader.
+    #                                   A reader may answer None for a screen that shows no prompt of its CLI (False: it holds text)
     leave: tuple = ()                 # the keys that ask it to leave; none: stampede ends its pane or terminal
     skill: bool = False               # install.sh links the herdr-fleet skill for it; else its brief names the playbook by path
 
@@ -90,21 +91,24 @@ GEMINI_PLACEHOLDER = 'Type your message or @path/to/file'
 
 
 def gemini_prompt_empty(screen):
-    """True when a Gemini screen's prompt holds no draft: its last prompt line (' > ') is the first row of the prompt
-    band, under its upper edge (▄), holds the cursor, an inverse space, right after the marker, then only Gemini's
-    placeholder, and the next row is the band's lower edge (▀). A draft's lines sit in the band between the edges. Typed
-    text sits before the cursor, so the cell after the marker is not an inverse space while anything is typed; a draft's
-    next lines sit under the prompt line. A plain-text read shows no cursor: a draft. Read live from Gemini CLI 0.74.1
-    in Rex panes 80 and 40 columns wide on 18 Dec 2026, signed out and run against a local stand-in for the Gemini API
-    (its turns and its permission dialog came from it: tests/fixtures/gemini-0.74.1)."""
-    rows = plain(screen)
-    prompts = [i for i, row in enumerate(rows) if re.match(' ?> ', row)]
-    if not prompts or not 0 < prompts[-1] < len(rows) - 1 or not rows[prompts[-1] - 1].startswith('▄') \
-            or not rows[prompts[-1] + 1].startswith('▀'):
+    """True when a Gemini screen's prompt holds no draft, False when it holds one, None when the screen shows no prompt.
+    Its prompt is the last band on the screen (▄ above, ▀ below) and holds the cursor, an inverse cell; Gemini's echo of
+    a sent line is a band too, with no cursor, so a screen whose last band has none (its permission dialog, its sign-in,
+    a plain-text read) shows no prompt. An empty prompt is one row: ' > ', the cursor as an inverse space right after
+    the marker, then only Gemini's placeholder. Typed text sits before the cursor, and a draft's next lines sit in the
+    band under the prompt line. Read live from Gemini CLI 0.74.1 in Rex panes 80 and 40 columns wide on 18 Dec 2026,
+    signed out and run against a local stand-in for the Gemini API (its turns and its permission dialog came from it:
+    tests/fixtures/gemini-0.74.1)."""
+    rows, raw = plain(screen), screen.splitlines()
+    tops = [i for i, row in enumerate(rows) if row.startswith('▄')]
+    end = next((i for i in range(tops[-1] + 1, len(rows)) if rows[i].startswith('▀')), None) if tops else None
+    band = [styled(row, 7) for row in raw[tops[-1] + 1:end]] if end else []
+    if not any(on for row in band for _, on in row):
+        return None
+    if len(band) > 1 or not re.match(' ?> ', rows[tops[-1] + 1]):
         return False
-    shown = styled(screen.splitlines()[prompts[-1]], 7)
-    at = ''.join(char for char, _ in shown).index('> ') + 2
-    return shown[at:at + 1] == [(' ', True)] and ''.join(char for char, _ in shown[at + 1:]).strip() in ('', GEMINI_PLACEHOLDER)
+    at = ''.join(char for char, _ in band[0]).index('> ') + 2
+    return band[0][at:at + 1] == [(' ', True)] and ''.join(char for char, _ in band[0][at + 1:]).strip() in ('', GEMINI_PLACEHOLDER)
 
 
 # Each row's first prompt, reader and leave keys were seen live in Rex panes (references/clis.md); Cursor's row is from its --help.

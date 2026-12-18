@@ -64,7 +64,7 @@ class Readers(unittest.TestCase):
                 for path in screens:
                     shown = path.read_text()
                     for form in (shown, MOVES.sub(lambda run: ' ' * int(run[1] or 1), shown)):
-                        self.assertEqual(empty(form), path.name.startswith('empty-'), path)
+                        self.assertIs(bool(empty(form)), path.name.startswith('empty-'), path)
 
     def test_a_draft_whose_last_line_looks_like_an_empty_prompt_is_a_draft(self):
         """The review's R1: a many-line draft whose last line is the CLI's bare prompt marker, or for Gemini its whole
@@ -84,6 +84,15 @@ class Readers(unittest.TestCase):
         screen = (ROOT / 'tests/fixtures/gemini-0.74.1/empty-while-working.txt').read_text()
         self.assertIn('Thinking...', screen)
         self.assertTrue(leads_.gemini_prompt_empty(screen))
+
+    def test_geminis_reader_tells_a_prompt_that_holds_text_from_a_screen_with_no_prompt(self):
+        """The review's R2, at the recheck: False only while its composer, the band that holds the cursor, holds text;
+        None when no composer is on the screen. Its echo of a sent line is a band too, with no cursor: at its permission
+        dialog the sent line sits in one, which is no prompt holding a draft."""
+        for name, said in (('draft-one-line', False), ('draft-many-lines', False), ('draft-w40', False), ('draft-dialog', None),
+                           ('draft-dialog-trust', None), ('draft-sign-in', None), ('empty-fresh', True), ('empty-while-working', True)):
+            with self.subTest(name):
+                self.assertIs(leads_.gemini_prompt_empty((ROOT / f'tests/fixtures/gemini-0.74.1/{name}.txt').read_text()), said)
 
     def test_a_screen_a_reader_does_not_know_is_a_draft(self):
         for kind in ('claude', 'codex', *READ):
