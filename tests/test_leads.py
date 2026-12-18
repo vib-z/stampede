@@ -78,6 +78,13 @@ class Readers(unittest.TestCase):
                 self.assertNotEqual(screen, path.read_text())
                 self.assertFalse(leads_.get(kind).empty(screen))
 
+    def test_geminis_prompt_reads_empty_while_it_works(self):
+        """Gemini 0.74.1 keeps its cursor and placeholder in the prompt during a turn, its spinner on a row above the
+        band: seen live 10 s into a 30 s turn of the stand-in API, with no status of its own (no extension linked)."""
+        screen = (ROOT / 'tests/fixtures/gemini-0.74.1/empty-while-working.txt').read_text()
+        self.assertIn('Thinking...', screen)
+        self.assertTrue(leads_.gemini_prompt_empty(screen))
+
     def test_a_screen_a_reader_does_not_know_is_a_draft(self):
         for kind in ('claude', 'codex', *READ):
             empty = leads_.get(kind).empty
