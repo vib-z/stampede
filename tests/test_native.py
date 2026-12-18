@@ -1,6 +1,6 @@
 """A Core-native job (stampede new --core, docs/CORE-NATIVE.md): the lead as a root, helpers as Core children, the cap
 and its queue, the tabs, the tree, tell, and the shared commands. Every Core call goes to tests/fake_hc.py through HC."""
-import contextlib, json, os, shlex, subprocess, sys, unittest
+import contextlib, io, json, os, shlex, subprocess, sys, unittest
 from pathlib import Path
 from unittest import mock
 os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
@@ -1568,6 +1568,162 @@ class Outlived(NativeCase):
             path.unlink()
         _, out = self.quiet(native_.close, self.job)
         self.assertEqual(out.splitlines(), ['CLOSED keeper-log (t3)', 'CLOSED keeper (t2)', f'CLOSED {LEAD} (t4)'])
+
+
+class AnyLead(NativeCase):
+    """A lead of any CLI on a native job (docs/CORE-NATIVE.md, A lead of any CLI): its row's flags and its first prompt,
+    its brief pointer typed when its CLI takes none, STARTED with one line when Core shows it no status, no Esc but
+    Claude's, and tell, reopen and close for it."""
+    MCP = (Path(__file__).resolve().parent / 'fixtures/claude-2.1.352/mcp-one-w120.txt').read_text()
+
+    def setUp(self):
+        super().setUp()
+        (self.bin / 'kimi').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'kimi').chmod(0o755)
+        for patch in (mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', ('-y',), '-m', leave=('/', 'e', 'x', 'i', 't', 'enter'))}),
+                      mock.patch.object(hcapi_, 'STILL', 0)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def silent(self, **kw):
+        """new with a Kimi lead (no first prompt) whose terminal reports no status and shows a still screen."""
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n', **kw}})
+        return self.new(kind='kimi')
+
+    def test_a_lead_with_no_first_prompt_and_no_status_is_started_and_typed_its_pointer(self):
+        from stampede import settings as settings_
+        with mock.patch.object(settings_, 'SETS', ['lead.kimi.args=["--thinking"]']):
+            code, out = self.silent()
+        self.assertEqual(code, 0, out)
+        first, said, last = out.strip().splitlines()[-3:]
+        self.assertEqual((first, last), (f'STARTED {LEAD} (t1)', f'{LEAD} {self.job}'))
+        self.assertEqual(said, native_.blind('kimi'))
+        (run,) = self.runs()
+        program = self.program(run)
+        self.assertEqual(program[program.index(str(self.bin / 'kimi')) + 1:], ['-y', '--thinking'], 'no pointer, nothing of Claude\'s')
+        self.assertEqual(self.state()['terminals']['t1']['sent'], [f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says.'])
+        self.assertNotIn('keys', self.state()['terminals']['t1'])
+        node = json.loads((self.job / 'tree.json').read_text())['nodes'][LEAD]
+        self.assertEqual((node['kind'], node['typed'], node['argv'], node['session']), ('kimi', True, program, ''))
+        brief = (self.job / 'briefs' / (LEAD + '.md')).read_text()
+        self.assertIn('Core types no child\'s note into this terminal: to wait, run hc wait --children any --timeout 600', brief)
+        self.assertFalse({chr(0x2013), chr(0x2014)} & set(brief))
+
+    def test_json_carries_whether_core_sees_its_status(self):
+        from stampede import out as out_
+        ask = self.root / 'ask.md'
+        ask.write_text('Fix the login bug\n')
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n'}})
+        shown = io.StringIO()
+        with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(io.StringIO()):
+            out_.as_json('new', lambda: cli_.new(str(ask), None, core=True, cwd=str(self.repo), kind='kimi'))
+        result = json.loads(shown.getvalue())
+        self.assertEqual((result['status'], result['reports_status']), ('STARTED', False), result)
+
+    def test_a_lead_core_shows_idle_gets_its_pointer_and_the_usual_lines(self):
+        self.shape(on_run={LEAD: {'screen': 'kimi> \n'}})
+        code, out = self.new(kind='kimi')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-2:], [f'STARTED {LEAD} (t1)', f'{LEAD} {self.job}'])
+        self.assertEqual(len(self.state()['terminals']['t1']['sent']), 1)
+
+    def test_no_lead_but_claude_gets_the_esc_whatever_its_screen_reads(self):
+        for kind, row in (('kimi', None), ('grok', leads_.Lead('grok', first=()))):
+            with self.subTest(kind=kind), mock.patch.dict(leads_.ROWS, {kind: row} if row else {}):
+                self.setUp()
+                (self.bin / 'grok').write_text('#!/bin/sh\nexit 0\n')
+                (self.bin / 'grok').chmod(0o755)
+                self.shape(on_run={LEAD: {'screen': self.MCP}})
+                code, out = self.new(kind=kind)
+                self.assertEqual(code, 0, out)
+                self.assertNotIn('keys', self.state()['terminals']['t1'])
+                self.assertNotIn('MCP', out)
+        self.setUp()
+        self.shape(on_run={LEAD: {'screen': self.MCP}})
+        self.assertEqual(self.new(kind='codex')[0], 0)
+        self.assertNotIn('keys', self.state()['terminals']['t1'])
+        self.assertFalse(self.calls('read'), 'a Codex screen is never read')
+
+    def test_a_blocked_lead_is_blocked_and_keeps_its_pointer_for_later(self):
+        self.shape(on_run={LEAD: {'status': {'state': 'blocked', 'kind': 'permission'}}})
+        code, out = self.new(kind='kimi')
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'BLOCKED {LEAD}: permission', out)
+        self.assertIn('once it is ready: its CLI takes no first prompt, and it has not had it', out)
+        self.assertEqual(self.state()['terminals']['t1']['sent'], [])
+
+    def test_a_screen_that_never_stands_still_is_not_ready_and_a_working_lead_gets_no_line(self):
+        reads = iter(range(10 ** 6))
+
+        def hc(verb, *args, **kw):
+            return {'state': 'live', 'status': None} if verb == 'get' else {'text': f'loading {next(reads)}'}
+        with mock.patch.object(hcapi_, 'hc', side_effect=hc):
+            self.assertFalse(hcapi_.ready(None, 't1', seconds=1))
+            self.assertFalse(hcapi_.ready(None, 't1', seconds=0))
+        self.shape(on_run={LEAD: {'status': {'state': 'working'}}})
+        with mock.patch.object(hcapi_.time, 'sleep'):  # it works for all 30 s
+            code, out = self.new(kind='kimi')
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'NOT READY {LEAD}: working', out)
+        self.assertEqual(self.state()['terminals']['t1']['sent'], [])
+
+    def test_a_lead_with_its_first_prompt_and_no_status_is_started_while_its_screen_moves(self):
+        row = leads_.Lead('kimi', ('-y',), '-m', first=('-i',))
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n'}})
+        with mock.patch.dict(leads_.ROWS, {'kimi': row}), mock.patch.object(hcapi_, 'ready', return_value=False) as ready:
+            code, out = self.new(kind='kimi')  # ready False: its screen never stood still in 30 s
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-3:], [f'STARTED {LEAD} (t1)', native_.blind('kimi'), f'{LEAD} {self.job}'])
+        self.assertEqual(ready.call_args.kwargs, {'working': True})
+        self.assertEqual(self.state()['terminals']['t1']['sent'], [], 'its pointer is in its command')
+        self.assertEqual(self.program(self.runs()[0])[-2:], ['-i', f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says.'])
+
+    def test_a_working_lead_with_its_first_prompt_is_started_at_once(self):
+        with mock.patch.object(hcapi_, 'hc', return_value={'state': 'live', 'status': {'state': 'working'}}):
+            self.assertTrue(hcapi_.ready(None, 't1', working=True))
+            self.assertFalse(hcapi_.ready(None, 't1', seconds=0.6), 'a typed lead still waits for idle')
+        self.shape(on_run={LEAD: {'status': {'state': 'working'}}})
+        with mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', first=())}), mock.patch.object(hcapi_.time, 'sleep') as slept:
+            code, out = self.new(kind='kimi')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-2:], [f'STARTED {LEAD} (t1)', f'{LEAD} {self.job}'])
+        self.assertFalse(slept.called, 'no wait past the first look')
+
+    def test_tell_alive_blocked_and_wait_for_a_lead_with_no_status(self):
+        self.assertEqual(self.silent()[0], 0)
+        code, out = self.quiet(native_.tell, self.job, 'lead', 'Hello')
+        self.assertEqual((code, out.strip()), (0, f'SUBMITTED {LEAD} (t1)'))
+        self.assertEqual(self.state()['terminals']['t1']['sent'][-1], 'Hello')
+        self.assertTrue(native_.lead_alive(self.job))
+        self.assertIsNone(native_.lead_blocked(self.job), 'Core cannot see a dialog of a lead that reports no status')
+        self.assertEqual(self.quiet(native_.notify_lead, self.job, 'A note')[0], 0)
+
+    def test_reopen_starts_it_fresh_and_types_its_pointer_with_the_reopen_note(self):
+        self.assertEqual(self.silent()[0], 0)
+        argv = json.loads((self.job / 'tree.json').read_text())['nodes'][LEAD]['argv']
+        self.terminal('t1', state='finished', reason='killed', status=None)
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n'}})
+        code, out = self.quiet(native_.reopen, self.job, False, False, False)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f'STARTED {LEAD} (t2)', out)
+        self.assertEqual(self.program(self.runs()[-1]), argv)
+        (said,) = self.state()['terminals']['t2']['sent']
+        self.assertTrue(said.startswith(f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says. [stampede] You were reopened'), said)
+
+    def test_close_asks_it_to_leave_with_its_row_s_keys_only_when_core_shows_it_idle(self):
+        self.shape(on_run={LEAD: {'screen': 'kimi> \n', 'leaves': True}})
+        self.assertEqual(self.new(kind='kimi')[0], 0)
+        with mock.patch.object(native_, 'LEAVE_FOR', 3):
+            code, out = self.quiet(native_.close, self.job)
+        self.assertEqual((code, out.strip()), (0, f'CLOSED {LEAD} (t1)'))
+        self.assertEqual(self.calls('keys')[0][2:], ['t1', '/', 'e', 'x', 'i', 't', 'enter'])
+        self.assertFalse(self.calls('kill'))
+        self.setUp()
+        self.assertEqual(self.silent(leaves=True)[0], 0)
+        with mock.patch.object(native_, 'LEAVE_FOR', 0):
+            self.assertEqual(self.quiet(native_.close, self.job)[0], 0)
+        self.assertFalse(self.calls('keys'), 'no keys into a lead whose status Core does not show')
+        self.assertEqual([c[-1] for c in self.calls('kill')], ['t1'])
 
 
 class Wording(NativeCase):

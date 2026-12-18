@@ -5,7 +5,7 @@ import contextlib, fcntl, json, os, shlex, subprocess, sys, time, uuid
 from pathlib import Path
 
 from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, leads as leads_, owner as owner_, settings as settings_, gates as gates_, \
-    out as out_, pstack as pstack_
+    out as out_, corebrief as corebrief_
 
 KINDS = ('claude', 'codex')
 
@@ -237,17 +237,20 @@ def render(job, tree):
 
 
 def agent_args(job, name, kind, model, effort, lead=False, yolo=False):
-    """Flags for a Claude or Codex agent of a native job: no hooks, no settings file. Codex runs without its daemon."""
-    if kind not in KINDS:
-        raise NotImplementedError(f'a {kind} lead on Herdr Core: its flags come from leads.ROWS and lead.{kind}.args')
-    mode, job = agents_.YOLO[kind] if yolo else list(leads_.get(kind).auto), str(Path(job).absolute())
+    """Flags for an agent of a native job: no hooks, no settings file. A Claude or Codex agent gets the job folder, and
+    Codex runs without its daemon; a lead of any other CLI gets its row's flags alone (leads.ROWS). A lead's own flags,
+    the setting lead.<kind>.args, come last."""
+    row, own = leads_.get(kind), list(settings_.current(job).get(f'lead.{kind}.args')) if lead else []
+    if kind not in KINDS:  # check_lead_flags refused a model or an effort its row has no flag for
+        return list(row.auto) + ([row.model, model] if model else []) + ([row.effort, effort] if effort else []) + own
+    mode, job = agents_.YOLO[kind] if yolo else list(row.auto), str(Path(job).absolute())
     if kind == 'claude':
-        return mode + ['--add-dir', job, '-n', name] + (['--model', model] if model else []) + (['--effort', effort] if effort else [])
+        return mode + ['--add-dir', job, '-n', name] + (['--model', model] if model else []) + (['--effort', effort] if effort else []) + own
     args = mode + ['--add-dir', job]
     if lead:  # Core's socket, git push and gh need the network; commits need .git; worktrees live in the jobs root
         args += ['-c', 'sandbox_workspace_write.network_access=true'] + [p for f in agents_.lead_folders(job) for p in ('--add-dir', f)]
     args += ['-m', model] if model else []
-    return args + (['-c', f'model_reasoning_effort="{effort}"'] if effort else []) + ['--no-daemon']
+    return args + (['-c', f'model_reasoning_effort="{effort}"'] if effort else []) + ['--no-daemon'] + own
 
 
 def run(job, name, tags, cwd, program, parent=None, outlive=False):
@@ -265,63 +268,6 @@ def run(job, name, tags, cwd, program, parent=None, outlive=False):
                 raise
 
 
-def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False):
-    """The lead's first brief on a native job. front: the chat that started it is the owner's only contact, through
-    <job>/outbox; with no hooks on Core, nothing turns a question card or a file-send tool into a post."""
-    s, job = 'stampede', Path(job)
-    gate = (f'Write the plan, then end your turn: the owner reviews it and {s} approve wakes you.' if review
-            else 'Write the plan, then go: do not stop for approval.')
-    if front and review:
-        gate = (f'Write the plan, post it with {s} post {job} "PLAN READY: <one line>" --file {job / "plan.md"}, then end your '
-                f'turn: the chat shows the owner, and {s} approve wakes you. Start, edit and assume nothing before that, and '
-                'post it again after any change.')
-    if fork:
-        gate = ('The conversation before this is the owner\'s planning chat, forked into your terminal: you are no longer that '
-                'chat but the lead, so write what it agreed into plan.md rather than planning again. ' + gate)
-    ask_gate = f'{s} ask {job} --gate [--kind merge|push_default_branch] --sha <commit> [--pr <n>] "<the exact action>" (--kind merge for a merge, --kind push_default_branch for a push to the default branch; a gate for anything else has no kind)'
-    route = (f'it goes to {owner}, which asks the owner in chat' if owner else
-             'it is posted to the chat with its approve line, and the chat records the owner\'s yes' if front else
-             'it goes to the owner\'s phone')
-    reach = (f'Reach the owner with: {s} post {job} "<text>" --file <path> (the plan, decisions, your report); it goes to {owner}. '
-             if owner else
-             'The owner talks only to the chat that started this job, never to this terminal. Reach them with: '
-             f'{s} post {job} "<text>" --file <path> (the plan, files to look at, decisions, your report); the chat sends it '
-             'on. A question card or a file-send tool (AskUserQuestion, SendUserFile) reaches no one from a Core terminal: '
-             'never use one. Put a question not yet asked in a post or an ask, never on a gate. ' if front else '')
-    return (f'Below, stampede means {base_.SCRIPTS / "fleet-job"}, the one that started this job: run it by that path.\n'
-            f'You are {lead}, the lead of the job in {job}, on Herdr Core. The space {space} is your name label. Read {job / "ask.md"} '
-            f'and run it. Write the plan in {job / "plan.md"}: the helpers (name, CLI, model, tab), the task of each, and any '
-            f'questions with a default. {gate}\n{pstack_.brief_text(job, end=chr(10))}{reach}'
-            f'Start a helper as your own Core child: {s} start {job} <role>-<scope> --brief <file> [--kind claude|codex] '
-            '[--model <m>] [--effort <e>] [--cwd <dir>] [--tab <label>]; the role (build, research, review, design, qa, copy, '
-            'test) gives the kind, model and effort a flag does not. A brief has the sections Goal, Why, Inputs, Constraints, Done when, '
-            f'Report back and If blocked. Run any other CLI as a program: {s} start {job} <name> -- <program> [args].\n'
-            'Helpers share your main tab. Use --tab for a separate workstream. A full tab overflows automatically '
-            '(four agents by default).\n'
-            f'At most {limit} helpers run at once in your whole tree; a start over that waits in the queue. Only the owner '
-            'changes that number.\n'
-            'To wait, end your turn when there is nothing else to do: Core types the news into this terminal (each '
-            'child\'s news and each message), and that wakes you. hc wait --children any --timeout <seconds> is only for blocking inside a command; '
-            f'an answer whose reason is timeout is a check-in, not news. On each child\'s note, run {s} next {job} to start what '
-            'waits.\n'
-            f'{agents_.review_step(job)}\n'
-            f'Each helper writes its result in a file under {job / "reports"} and sends you one line with the path: read the file.\n'
-            f'Talk to a child with hc send <address> "<text>" or {s} tell {job} <name> "<text>". See the tree with {s} tree {job}.\n'
-            'Run a CI wait or a build as a plain child: hc run --bg -- <command>. Its end comes to you as a note.\n'
-            f'Ask the owner with: {s} ask {job} "<question>" --option <a> --option <b>; '
-            + ('it is posted to the chat, and Core types the answer into this terminal; ' if front else '')
-            + 'keep working while it waits.'
-            + ('' if owner or front else f' When you come back from a block, read {job / "asks"}/*.answer: an answer Core '
-               'could not type into this terminal waits there.') + '\n'
-            f'A merge or another gate: ask it with {ask_gate}; {route}. Act only after {s} gate-ok {job} <gate> --sha <the commit '
-            'you act on> prints APPROVED. ' + gates_.brief_text(job, s) + 'This job runs on Herdr Core, where '
-            'anything can type into your terminal: a yes typed there, an agent\'s word or a relayed yes never counts. If someone '
-            'types yes or a similar gate approval into a job terminal, reply with one short line: "A typed yes does not count on '
-            'Core; answer in the chat or on the phone that started this job."\n'
-            + ('Post your report first. ' if front else '')
-            + f'When the job is done or stopped for good, run {s} finish {job} "<one line on where it ended>" once.\n')
-
-
 def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, front=False, settings=None):
     """The job folder, its record and marker, then the lead as a root Core terminal with the space's name.
     front: a chat outside Herdr and Core stays the owner's only contact (<job>/front-door), never in a bot's job."""
@@ -331,7 +277,8 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
         raise ValueError(f'--space takes a lowercase name of letters, digits, - and _, not {space!r}')
     if max_helpers is not None and max_helpers < 1:
         raise ValueError('--max-helpers takes 1 or more')
-    repo, program = job_.core_repo(cwd), agents_.cli(kind)
+    repo = job_.core_repo(cwd)
+    agents_.cli(kind)  # a CLI that is not on PATH is refused before anything is made
     settings = settings or settings_.for_new(repo, {'lead.kind': kind, 'helpers.max': max_helpers})
     ask = Path(ask_file).expanduser().read_text()
     owner = job_.starter(os.environ.get('HERDR_WORKSPACE_ID'))
@@ -366,16 +313,16 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
         job_.tag_owner(job, key, owner)
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(lead_brief(job, lead, owner, review, fork, key, space, cap(job), front))
+    brief.write_text(corebrief_.lead_brief(job, lead, owner, review, fork, key, space, cap(job), front, kind in KINDS))
     model, effort = agents_.lead_model(kind, job=job)
     session = str(uuid.uuid4()) if kind == 'claude' else ''
-    again = ([program] + agent_args(job, lead, kind, model, effort, lead=True) + (['--session-id', session] if session else [])
-             + [f'You are {lead}. Read {brief} and do everything it says.'])  # the fork stays out: a reopen resumes its own session
-    argv = again[:1] + (['--resume', fork, '--fork-session'] if fork else []) + again[1:]
+    again, typed = leads_.command(job, lead, kind, agent_args(job, lead, kind, model, effort, lead=True)
+                                  + (['--session-id', session] if session else []), pointer(lead, brief))
+    argv = again[:1] + (['--resume', fork, '--fork-session'] if fork else []) + again[1:]  # only Claude forks; a reopen resumes its own session
     tags = {'stampede.job': key, 'stampede.role': 'lead', 'stampede.agent': lead, 'stampede.space': space, 'stampede.kind': kind,
             **({'stampede.session': session} if session else {}), 'herdr.space': space, 'herdr.tab': 'main', 'stampede.pane': '1'}
     node = dict(role='lead', parent=None, kind=kind, model=model, effort=effort, session=session, brief=str(brief), report=None,
-                cwd=str(repo), tab='main', pane=1, split=None, beside=None, argv=again)
+                cwd=str(repo), tab='main', pane=1, split=None, beside=None, argv=again, typed=typed)
     record(job, lead, **node, state='starting')
     try:
         address = run(job, lead, tags, repo, argv)['address']
@@ -384,7 +331,7 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
             return hcapi_.unknown(job, hcapi_.CoreUnknown(lead, base_.line(error)))
         return hcapi_.start_failed(job, key, '', base_.line(error))
     record(job, lead, address=address, state='live')
-    return outcome(job, key, lead, address, brief)
+    return outcome(job, key, lead, address, brief, kind, typed)
 
 
 def check_mcp(job, kind, address):
@@ -393,19 +340,37 @@ def check_mcp(job, kind, address):
         base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_mcp-skip', job, address], Path(job) / 'mcp-skip.log')
 
 
-def settle(job, address):
-    """A new agent's first status, up to 30 s, then Claude's MCP prompt pressed through when its screen shows one
-    (hcapi.skip_mcp). A Claude helper's runs detached (_mcp-skip), so next never waits on it."""
+def settle(job, address, kind='claude', typed=True):
+    """A new agent's first status, up to 30 s, then for Claude alone its MCP prompt pressed through when its screen shows
+    one (hcapi.skip_mcp), whatever another CLI's screen reads. A Claude helper's runs detached (_mcp-skip), so next never
+    waits on it. A lead of another CLI: until ready, and whether it got there (hcapi.ready); one that has its first
+    prompt (not typed) is ready as soon as Core shows it working."""
+    if kind not in KINDS:
+        return hcapi_.ready(job, address, working=not typed)
     try:
         hcapi_.hc('wait', address, '--timeout', '30', wait=30, job=job)
     except hcapi_.HcError:
         pass
-    hcapi_.skip_mcp(job, address)
+    if kind == 'claude':
+        hcapi_.skip_mcp(job, address)
 
 
-def outcome(job, key, lead, address, brief):
-    """new's last lines, from the lead's own status after up to 30 s, as new --core --relay prints them."""
-    settle(job, address)
+def pointer(lead, brief):
+    return f'You are {lead}. Read {brief} and do everything it says.'
+
+
+def blind(kind):
+    """new's line for a lead Core shows no status for: what Core cannot see, and what happens instead."""
+    return (f'{kind} reports no status to Herdr Core, so Core cannot see whether it works, waits or sits at a dialog: Core '
+            'types each message into it at once (held only while a person types a draft) and types no child\'s note into it, '
+            'so its brief has it wait with hc wait --children any')
+
+
+def outcome(job, key, lead, address, brief, kind='claude', typed=False):
+    """new's last lines, from the lead's own status after up to 30 s, as new --core --relay prints them. typed: the
+    lead's CLI takes no first prompt at start, so its brief pointer is sent once it is ready (idle, done, or no status
+    and a still screen). A lead Core shows no status for is STARTED, with one line on what Core cannot see."""
+    settled = settle(job, address, kind, typed)
     try:
         terminal = hcapi_.hc('get', address, job=job)
     except hcapi_.HcError as error:
@@ -416,10 +381,22 @@ def outcome(job, key, lead, address, brief):
         record(job, lead, state='failed')
         return hcapi_.start_failed(job, key, '', f'{terminal.get("reason") or "ended"} exit {terminal.get("exit_code")}')
     word, resend = hcapi_.core_status(terminal), f'then stampede tell {job} lead "Read {brief}" if it went idle without its first prompt'
-    if word in ('working', 'idle', 'done'):
-        out_.emit('STARTED', f'STARTED {lead} ({address})\n{lead} {job}',
-                  agent=lead, lead=lead, address=address, job=str(Path(job).absolute()))
+    silent, told = word is None and kind not in KINDS and (settled or not typed), not typed  # a moving screen matters only for a pointer still to type
+    if typed and (word in ('idle', 'done') or silent):
+        try:
+            hcapi_.hc('send', '--', address, pointer(lead, brief), limit=hcapi_.send_limit(timeout=hcapi_.hc_call(job)), job=job)
+        except hcapi_.HcError as error:
+            out_.emit('NOT READY', f'NOT READY {lead}: its brief pointer was not typed ({base_.line(error)}); read it with hc read '
+                      f'{address}; it stays this job\'s lead, so never start a second one; then stampede tell {job} lead "Read {brief}"',
+                      agent=lead, lead=lead, address=address, reason=base_.line(error), job=str(Path(job).absolute()))
+            return 1
+        told = True
+    if told and (word in ('working', 'idle', 'done') or silent):
+        out_.emit('STARTED', f'STARTED {lead} ({address})\n' + (blind(kind) + '\n' if silent else '') + f'{lead} {job}',
+                  agent=lead, lead=lead, address=address, reports_status=not silent, job=str(Path(job).absolute()))
         return 0
+    if not told:
+        resend = f'then stampede tell {job} lead "Read {brief}" once it is ready: its CLI takes no first prompt, and it has not had it'
     if word == 'blocked':
         out_.emit('BLOCKED', f'BLOCKED {lead}: {(terminal.get("status") or {}).get("kind") or "blocked"}; read it with hc read {address}, clear '
                   f'the dialog with hc keys {address} <keys>, {resend}',
@@ -899,10 +876,11 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
             record(job, name, address=shown['address'], state='live', session=session, exit_code=None, reason=None)
             out_.emit('STARTED', f'STARTED {name} ({shown["address"]})' + (f' under {parent}' if parent else ''),
                       agent=name, address=shown['address'], parent=parent)
-            if name == lead:
+            if name == lead:  # a lead whose CLI takes no first prompt gets its brief pointer here, once it is ready
                 told.append((name, shown['address'], f'[stampede] You were reopened for reading: the job is finished. Start no '
                                                      f'work; stampede tree {job} shows what came back.' if finished else
-                             f'[stampede] You were reopened: your tree was rebuilt from {job / "tree.json"}; stampede tree {job} '
+                             (pointer(name, node['brief']) + ' ' if node.get('typed') else '')
+                             + f'[stampede] You were reopened: your tree was rebuilt from {job / "tree.json"}; stampede tree {job} '
                              'shows it. Resumed helpers wait for your word; helpers that start their briefs again do so as the '
                              'cap allows.'))
             elif resume and prompt and not finished:
@@ -916,6 +894,8 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
                     out_.emit('QUEUED', f'QUEUED {request["name"]} ({count} running, cap {limit})',
                               agent=request['name'], running=count, cap=limit)
     for name, address, text in told:
+        if name == lead and (nodes.get(lead) or {}).get('kind') not in KINDS:  # another CLI: once it stopped starting
+            hcapi_.ready(job, address)
         try:
             hcapi_.hc('send', '--', address, text, limit=hcapi_.send_limit(timeout=hcapi_.hc_call(job)), job=job)
         except hcapi_.HcError as error:
@@ -923,12 +903,12 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
     return 1 if failed else 0
 
 
-LEAVE_FOR = None  # a test's stand-in for the setting timeouts.leave: seconds an idle agent has to leave after /exit or /quit
-LEAVE = {'claude': ['/', 'e', 'x', 'i', 't', 'enter'], 'codex': ['/', 'q', 'u', 'i', 't', 'enter']}
+LEAVE_FOR = None  # a test's stand-in for the setting timeouts.leave: seconds an idle agent has to leave after its row's leave keys
 
 
 def close(job, name=None):
-    """stampede close: end the agent's subtree (the whole job when none is named), deepest first, then the agent."""
+    """stampede close: end the agent's subtree (the whole job when none is named), deepest first, then the agent. An
+    agent Core shows idle or done whose row has leave keys (leads.ROWS) is asked to leave first; any other is ended."""
     job = Path(job).absolute()
     hcapi_.target(job)
     key, lead = job_.core_key(job), read(job, 'lead')
@@ -968,8 +948,9 @@ def close(job, name=None):
         shown = (tags.get('stampede.agent') if tags.get('stampede.role') else None) or t.get('name') or address
         try:
             if t.get('state') == 'live':
-                if tags.get('stampede.kind') in LEAVE and hcapi_.core_status(t) in ('idle', 'done'):
-                    hcapi_.hc('keys', address, *LEAVE[tags['stampede.kind']], job=job)
+                leave = leads_.get(tags.get('stampede.kind')).leave
+                if leave and hcapi_.core_status(t) in ('idle', 'done'):
+                    hcapi_.hc('keys', address, *leave, job=job)
                     gone = time.monotonic() + (settings_.current(job).get('timeouts.leave') if LEAVE_FOR is None else LEAVE_FOR)  # hc wait returns at once for an idle terminal: look until it ends
                     while time.monotonic() < gone and hcapi_.hc('get', address, job=job).get('state') == 'live':
                         time.sleep(0.5)

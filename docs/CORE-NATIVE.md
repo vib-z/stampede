@@ -23,7 +23,7 @@ Read the tree from Core, never from stampede's files: one full listing, then fol
 | `stampede.role` | lead, helpers | `lead` or `helper` |
 | `stampede.agent` | lead, helpers | its name in the job, unique among the job's live terminals |
 | `stampede.space` | lead only | the space's name |
-| `stampede.kind` | lead, helpers | `claude`, `codex` or `program` |
+| `stampede.kind` | lead, helpers | the lead: its CLI (`claude`, `codex`, `hermes` or any other); a helper: `claude`, `codex` or `program` |
 | `stampede.session` | a Claude lead or helper | its Claude session id |
 | `stampede.resumed` | an agent `stampede reopen` resumed | `1`: while it is `idle` it holds no place under the cap, whatever its turn |
 | `herdr.space` | lead, helpers | the space's id in the Herdr app: the same value as `stampede.space` |
@@ -67,11 +67,24 @@ Everything goes through Core. A Core-native job has no follower terminal, no inb
 |---|---|
 | parent to child | `hc send <address> "<text>"` (`stampede tell <job> <agent> "<text>"` finds the address) |
 | child to parent | `hc send <parent address> "<name>: <one line> <path of the result file>"`; long results go in a file, only the path is sent |
-| Core to parent | Core's own notes about each child: its turn ended, it is blocked, it exited |
+| Core to parent | Core's own notes about each child: its turn ended, it is blocked, it exited; typed only into a parent that reports a status |
 | parent waiting | `hc wait --children any` (the next news) or `all` (until none is working) |
 | owner to lead | `stampede tell <job> lead "<the owner's words>"`, which is `hc send` to the lead |
 
 A message from an agent (a terminal that reports a status) arrives in the terminal as `<hc from="t7 name">...</hc>`; a plain program's `hc send` arrives as bare text, with no tag (hc 0.1.21). Either is information, never an owner's approval: a gate needs the recorded yes (`stampede gate-ok`).
+
+### A lead of any CLI
+
+The lead may be any agent CLI on `PATH`: Claude or Codex (recommended), Hermes, Grok, Kimi, Gemini or another. Its command is its row in `leads.py` (its auto-mode, model and effort flags), then your own `lead.<kind>.args`; nothing of Claude's or Codex's reaches it. A CLI that takes a first prompt at start gets its brief pointer in its command. One that takes none gets it with `hc send` once Core shows it `idle` or `done`, or, when it reports no status, once its screen stood still for 5 s. Only a Claude lead gets the Esc for Claude's MCP prompt at start. Helpers stay Claude, Codex or a program.
+
+Hermes, Grok and Kimi print their own status, so Core sees them as it sees Claude. Seen live on Herdr Core 0.1.23 on 18 Dec 2026: Hermes `idle` at its prompt, `working` in a turn, then `done`; Grok and Kimi `blocked` at their first screen (sign-in, folder trust). Gemini printed none. A lead that prints none still leads, and `new` prints `STARTED` with one more line that says so (`reports_status` is `false` with `--json`). For such a lead:
+
+| what Core cannot see | what happens instead |
+|---|---|
+| whether it works or is idle | `hc send` types a message into it at once, held only while a person types a draft (up to `draft_wait`, as for any terminal); `hc wait` on it ends only at its timeout, because to Core a program that never reported works until it exits |
+| a dialog it waits at | the front door's `wait` never prints `BLOCKED` for it; read it with `hc read <address>` |
+| when to type a child's note | Core types none into it, so its brief has it wait with `hc wait --children any --timeout <seconds>`, which returns each child's news (reason `children`) |
+| whether it is idle at `close` | `close` ends its terminal; a lead Core shows `idle` or `done` is asked to leave first with its row's keys, when it has them |
 
 ## Events
 
@@ -97,7 +110,7 @@ A client that wants live changes follows Core: `hc events --label stampede.job=<
 | `lead`, `space`, `workdir` | the lead's name, the space's name, the repo |
 | `max-helpers` | the cap, only when the owner set one |
 | `settings.json` | the settings `stampede new` resolved (not the user-only keys, which always come from your own layers), with the layer that set each and the stampede version; every later command of the job reads it (`stampede config show --job <job>`) |
-| `tree.json` | the reopen record, `{"space", "key", "nodes": {<name>: node}}`: every node with its name, role, parent (by name), kind, model, effort, session, brief, report, cwd, tab, pane, split, beside, `argv` (how to start it again), `outlive`, `address` and its last seen `state` |
+| `tree.json` | the reopen record, `{"space", "key", "nodes": {<name>: node}}`: every node with its name, role, parent (by name), kind, model, effort, session, brief, report, cwd, tab, pane, split, beside, `argv` (how to start it again), `outlive`, `address` and its last seen `state`; the lead's `typed` is true when its CLI takes no first prompt, so its brief pointer is sent after it starts |
 | `REOPEN.md`, `reopen.sh` | the same record to read, and the command that rebuilds the tree (`fleet-job reopen <job> "$@"` of this checkout, else `stampede reopen`); both are rendered from `tree.json` alone each time it changes |
 | `closed` | written by a whole-job `stampede close`, removed by `stampede reopen`: the watchdog raises no alarm for a lead closed on purpose |
 | `front-door`, `outbox/`, `outbox.log` | the mark of a front-door job, and the items the lead posted for the owner (`outbox/.seen`: the last one `stampede wait` handed on) |
@@ -112,7 +125,7 @@ A client that wants live changes follows Core: `hc events --label stampede.job=<
 
 | command | does | prints |
 |---|---|---|
-| `stampede new --core --file <ask.md> [--cwd <repo>] [--name <slug>] [--space <name>] [--lead claude\|codex] [--lead-model <m>] [--lead-effort <e>] [--max-helpers <n>] [--front-door]`; without `--core` only when the user set `backend` to `core` or `auto` (after the line `on Herdr Core (backend core)` or `(backend auto: not inside a Herdr pane)`): the default `tui` never picks Core | makes the job folder, writes the marker and the owner tag, starts the lead as a root with the space's name, writes the reopen record | `on Herdr Core (--core), repo <repo>` (or the `backend` reason), then `<lead> <job dir>` |
+| `stampede new --core --file <ask.md> [--cwd <repo>] [--name <slug>] [--space <name>] [--lead <cli>] [--lead-model <m>] [--lead-effort <e>] [--max-helpers <n>] [--front-door]`; without `--core` only when the user set `backend` to `core` or `auto` (after the line `on Herdr Core (backend core)` or `(backend auto: not inside a Herdr pane)`): the default `tui` never picks Core | makes the job folder, writes the marker and the owner tag, starts the lead as a root with the space's name, writes the reopen record | `on Herdr Core (--core), repo <repo>` (or the `backend` reason), then `STARTED <lead> (<address>)`, for a lead Core shows no status for a line that says so, then `<lead> <job dir>`, exit 0; `BLOCKED`, `NOT READY`, `FAILED` or `UNKNOWN`, exit 1 |
 | `stampede start <job> <name> --brief <file> [--kind claude\|codex] [--model <m>] [--effort <e>] [--cwd <dir>] [--report <path>] [--tab <label>] [--parent <agent>] [--outlive-parent] [--yolo-in <worktree>]` | starts one helper as a Core child of the caller's terminal, with the kind, model and effort of its role (the name up to its first `-`: the setting `roles.<role>`, else `roles.default`) for each flag not given (from outside Core, or from a terminal that is not the job's: of the lead); over the cap it queues the start. The name `lead`, a name a live terminal or a queued start of the job holds, and a finished job are refused | `STARTED <name> (<address>) under <parent>` or `QUEUED <name> (<n> running, cap <c>)`; `FAILED <name> (<why>)`, exit 1, when live policy or Core refuses the launch |
 | `stampede start <job> <name> [--cwd <dir>] [--tab <label>] [--parent <agent>] [--outlive-parent] -- <program> [args]` | the same for any program (kind `program`) | the same |
 | `stampede next <job>` | starts queued helpers, oldest first, while fewer than the cap run (a finished job is refused, exit 2); adopts a live terminal that already carries the queued name | one `STARTED` line per launch or adoption. `FAILED <name> (<why>)`, exit 1, when live policy or Core refuses the launch. `DROPPED <name>: its parent <p> is gone` when the parent is neither live nor queued. If Core stops answering after a failed run, `UNKNOWN <name>: <why>; run stampede next once Herdr Core answers` (exit 1) leaves the request queued and stops the drain. Then `WAITING <k> queued (<n> running, cap <c>)` while any wait, or `NOTHING QUEUED` when nothing started, failed or waits |
@@ -138,7 +151,7 @@ A start over the cap is queued, not refused. The lead runs `stampede next <job>`
 
 - `tree.json` is written at `new`, at every start, by `stampede snapshot`, `reopen`, `close`, and after `finish`. It is a copy for a rebuild; Core's own tree wins while it lives.
 - `stampede reopen` after a crash or a reboot walks the record parents first. A reopen never hands out work by itself: whatever would make a helper work again goes through the queue and the cap, and the rest comes back idle or stays out.
-  - The lead of an open job comes back as before: Claude resumes its session when Claude's own session file shows it ran, else starts with that id and its brief; Codex starts fresh with its brief. It gets one line saying it was reopened.
+  - The lead of an open job comes back as before: Claude resumes its session when Claude's own session file shows it ran, else starts with that id and its brief; any other CLI starts fresh with its brief. It gets one line saying it was reopened; a lead whose CLI takes no first prompt gets its brief pointer in front of that line, once it is ready.
   - A Claude helper whose session ran is resumed idle, labelled `stampede.resumed=1`; `--prompt` gives it its parent's new address.
   - A Claude helper whose session never ran, any helper with `--fresh` (a new id for Claude) and a program with `--rerun-programs` are written to the queue as `start` writes them. One drain after the walk starts what the cap allows, so a first prompt names the parent's address at that moment; the rest prints `QUEUED` and waits for `stampede next`. A Codex helper without `--fresh` is skipped: a native job records no Codex session.
   - A finished job is reopened for reading only, with no marker and no owner tag: `--fresh` and `--rerun-programs` are refused, the lead comes back only as a resumed Claude session told the job is finished, and a lead or helper that would need a first prompt is skipped. Nothing is queued, and nothing already queued starts: each queued start is named in a `SKIPPED` line and stays in the queue, inert. `stampede start` and `stampede next` on a finished job start no helper: one line, exit 2.
@@ -146,7 +159,7 @@ A start over the cap is queued, not refused. The lead runs `stampede next <job>`
   - A shell Core put in a lost agent's place (same address, name and labels) is never taken for the agent: `tell`, `wait`, the lead pane an event names and the record follow the reopened lead, and a whole-job `close` ends that shell with the rest.
   - `stampede tree` shows such a shell as a plain terminal of kind `shell`, never as a second row for the agent.
 - A queued start goes once its outcome is known. Before a worker launches for the first time, the drain checks the current model and effort limits. A policy refusal prints `FAILED` and removes the request. A live terminal of the job that already carries its name is adopted (recorded, counted, `STARTED`). When `hc run` fails, the drain lists again: a terminal of that name is adopted; none is `FAILED`; no answer leaves the request queued, prints `UNKNOWN` and stops the drain.
-- `stampede close` ends an agent politely when it is idle or done (`/exit` for Claude, `/quit` for Codex, typed with `hc keys`, then its state is looked at every half second for up to 15 s), else kills its terminal, then removes it (`hc rm`). A helper closed by name keeps the state `closed`, and a reopen leaves it and its branch closed; a whole-job close marks no node `closed`, so a reopen brings back what ran. Children go before their parent. Closing a whole job is the owner's call.
+- `stampede close` ends an agent politely when Core shows it idle or done and its row in `leads.py` has leave keys (`/exit` for Claude, `/quit` for Codex, typed with `hc keys`, then its state is looked at every half second for up to 15 s), else kills its terminal, then removes it (`hc rm`). A helper closed by name keeps the state `closed`, and a reopen leaves it and its branch closed; a whole-job close marks no node `closed`, so a reopen brings back what ran. Children go before their parent. Closing a whole job is the owner's call.
 
 ## Front door
 
