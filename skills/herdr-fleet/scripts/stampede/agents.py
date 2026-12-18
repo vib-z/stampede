@@ -388,12 +388,12 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
                'your last message, and the owner answers in your pane. ')
     return (f'Every fleet-job below means {base_.SCRIPTS / "fleet-job"}: the one that started this job, so run it by that path '
             f'(a fleet-job on PATH may be older and lack its commands). '
-            f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and follow Fleet (skill ID herdr-fleet)'
+            f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and follow fleet (skill ID herdr-fleet)'
             + ('. ' if leads_.get(kind).skill else f'. Read {PLAYBOOK} first. ')
             + pstack_.brief_text(job, kind) +
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
             + reach + ask +
             f'Answer a worker with: fleet-job tell {job} <agent> "<text>". {workers}'
-            f'For a merge or any other gate in Fleet, {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
+            f'For a merge or any other gate in fleet, {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'
             f'When the job is done or stopped for good, run fleet-job finish {job} "<one line on where it ended>" once.\n')

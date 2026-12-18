@@ -1,6 +1,6 @@
 ---
 name: share-plan
-description: Use only when the owner explicitly asks to see or approve the plan before work starts ("share the plan first", "show me the plan", "let me approve it"). Shows the plan where the owner asked, takes Approve or a change, records the yes with stampede approve, and only then lets the lead start helpers. Otherwise the lead follows Fleet and starts work after planning.
+description: Use only when the owner explicitly asks to see or approve the plan before work starts ("share the plan first", "show me the plan", "let me approve it"). Shows the plan where the owner asked, takes Approve or a change, records the yes with stampede approve, and only then lets the lead start helpers. Otherwise the lead follows fleet and starts work after planning.
 ---
 
 # Share the plan

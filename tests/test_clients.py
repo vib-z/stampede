@@ -266,7 +266,7 @@ class Outcomes(unittest.TestCase):
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
                 brief = job.lead_brief()
                 if job.backend != 'native':
-                    self.assertIn('Fleet (skill ID herdr-fleet)', brief)
+                    self.assertIn('fleet (skill ID herdr-fleet)', brief)
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
                 if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
                     if job.on_rex:

@@ -1,9 +1,9 @@
 ---
 name: herdr-fleet
-description: Use Fleet to lead a stampede job on Herdr, Rex or Herdr Core, or when a brief in Herdr asks for parallel work. Plan, start agents in panes or Core terminals, review on another model and respect the owner's gates.
+description: Use fleet to lead a stampede job on Herdr, Rex or Herdr Core, or when a brief in Herdr asks for parallel work. Plan, start agents in panes or Core terminals, review on another model and respect the owner's gates.
 ---
 
-# Fleet
+# fleet
 
 Keep the job in one tab; open another only for a separate workstream or past four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).

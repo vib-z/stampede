@@ -1,12 +1,12 @@
 ---
 name: grokbot-herdr
-description: "FIRST skill to read whenever a Grok Bot, or any bot outside Herdr, needs Herdr on the owner's machine: connect over SSH, health check, a tagged workspace, a safe stampede start, then act only on the events that come back. Hands off to herdr and Fleet."
+description: "FIRST skill to read whenever a Grok Bot, or any bot outside Herdr, needs Herdr on the owner's machine: connect over SSH, health check, a tagged workspace, a safe stampede start, then act only on the events that come back. Hands off to herdr and fleet."
 ---
 
 # grokbot-herdr: a bot's way into Herdr
 
 For: a bot on its own computer, OUTSIDE Herdr, that starts and relays a stampede job on the owner's machine over SSH.
-Use before any Herdr work; then [Fleet](../herdr-fleet/SKILL.md)'s external-caller rules, `herdr` and moshi-best-practices.
+Use before any Herdr work; then [fleet](../herdr-fleet/SKILL.md)'s external-caller rules, `herdr` and moshi-best-practices.
 Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An event's line may say `fleet-job`: the same command.
 
 ## Steps
@@ -16,7 +16,7 @@ Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An ev
    - Exit 0: go on; report each `warn`, fix only your own (a stale tag or worktree).
    - Exit 1: stop and tell the owner the `PROBLEM` lines. A `PROBLEM herdr`: never start the server.
    - `event relay not installed`: run `herdr-doctor --relay`, same backend flag; stop on its `PROBLEM` lines.
-3. **Size the job** by Fleet's sizing rule. Small: no job, one tagged pane of your own, `herdr-send` to a [brief](../herdr-fleet/references/brief.md); never a bare agent CLI over SSH or `nohup`.
+3. **Size the job** by fleet's sizing rule. Small: no job, one tagged pane of your own, `herdr-send` to a [brief](../herdr-fleet/references/brief.md); never a bare agent CLI over SSH or `nohup`.
 4. **Workspace and tag** (a TUI job):
    - Make your own: `herdr workspace create --cwd <repo> --label bot-<task> --no-focus`, and keep its literal ids.
    - Tag it before any agent starts: `herdr-events-owner <workspace id> <bot slug>`. Untagged, your bot hears none of its events.

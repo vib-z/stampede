@@ -2,7 +2,7 @@
 
 Rex workers share the lead tab by default, in a grid: a new pane splits the tab's largest pane, to the right when it is wide and below when it is tall. Native Core already groups the job in `main`. On the TUI the lead chooses the pane.
 
-[Fleet](../skills/herdr-fleet/SKILL.md) is the lead's playbook on Herdr, Rex and Herdr Core. Its skill ID and folder stay `herdr-fleet`. The cross-client tests check the new name in generated briefs on the Herdr TUI, Core relay and Rex. The [command reference](CLI.md#clean-rooms) covers `start --clean-room`. Stampede no longer ships a separate clean-room playbook.
+[fleet](../skills/herdr-fleet/SKILL.md) is the lead's playbook on Herdr, Rex and Herdr Core. Its skill ID and folder stay `herdr-fleet`. The cross-client tests check the new name in generated briefs on the Herdr TUI, Core relay and Rex. The [command reference](CLI.md#clean-rooms) covers `start --clean-room`. Stampede no longer ships a separate clean-room playbook.
 
 Worker brief prompts and fleet notifications call the team a stampede fleet.
 

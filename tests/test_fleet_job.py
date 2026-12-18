@@ -1743,7 +1743,7 @@ class LeadChoice(unittest.TestCase):
     def test_a_typed_lead_of_another_kind_reads_the_playbook_by_its_path(self):
         _, job, _ = self.new(kind='hermes')
         text = (job / 'briefs/lead-fix-login-bug.md').read_text()
-        self.assertIn(f'follow Fleet (skill ID herdr-fleet). Read {SCRIPTS.parent / "SKILL.md"} first.', text)
+        self.assertIn(f'follow fleet (skill ID herdr-fleet). Read {SCRIPTS.parent / "SKILL.md"} first.', text)
         _, job, _ = self.new(kind='codex')   # Claude and Codex have the skill installed: their text stays
         self.assertNotIn(str(SCRIPTS.parent / 'SKILL.md'), (job / 'briefs/lead-fix-login-bug.md').read_text())
 
