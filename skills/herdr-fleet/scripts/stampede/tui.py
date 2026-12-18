@@ -3,7 +3,7 @@ import fcntl, json, os, re, signal, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_
+from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_, send as send_
 
 HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-send'
 
@@ -77,7 +77,10 @@ def deliver_soon(job):
     base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_deliver', job], job / 'hooks' / 'deliver.log')
 
 
-DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 1500  # seconds between looks, seconds one deliverer waits, characters per prompt
+DELIVER_EVERY, DELIVER_FOR, DELIVER_MAX = 5, 4 * 3600, 500  # seconds between looks, seconds one deliverer waits, characters per prompt
+# Claude Code 2.1.332 shows a typed prompt of about 800 characters or more as '[Pasted text #1]' (live, 25 Nov 2026): a
+# prompt of the deliverer's stays in its own words in the box, so a lone placeholder there is never its own, and its
+# box stays short enough (about 11 rows in a 50-column pane) for its prompt line to show.
 DELIVER_CALL, DELIVER_SEND = 15, 120  # seconds a Herdr look and a herdr-send may take before the deliverer stops waiting
 POINTER_WAIT = 30  # seconds a typed lead's brief pointer waits for it to be ready, as on Herdr Core
 SETTLE = 1.5  # seconds the screen of a lead with no draft check must stay the same before a line is typed
@@ -102,11 +105,12 @@ def deliver(job):
     """Type a typed lead's unread inbox lines (inbox/<lead>.md and inbox.log) into its pane while it is idle or done,
     the owner looking at it or not, until none is unread (a Herdr Core job: deliver_core, after typing_unsafe says it may
     type at all).
-    A typed lead on Rex (Codex): the same loop through rex.send, which types into the lead's pane past the focus rule
+    A typed lead on Rex: the same loop through rex.send, which types into the lead's pane past the focus rule
     (rex.TYPE_INTO_FOCUSED_LEAD) and under every other rule of send. A Claude lead on Rex: deliver_rex, which types nothing.
     A Claude lead on the Herdr TUI: its file hook reads the lines and moves the same offsets, so the deliverer first
     gives it HOOK_GRACE seconds and then types only what the hook did not take, once the lead is idle with an empty prompt;
-    it exits at once when Herdr shows no Claude agent in the lead's name.
+    it exits at once when Herdr shows no Claude agent in the lead's name. A prompt that holds only the deliverer's own
+    earlier text (pending) counts as empty: herdr-send clears it and types the unread lines again.
     One deliverer at a time: another one exits at once, and the one running looks
     again after letting go of its lock, so a line written meanwhile is never stranded. A read offset moves only after
     herdr-send says SUBMITTED. Exit 3 when the lead stayed busy, drafting or gone for DELIVER_FOR seconds; exit 4
@@ -147,7 +151,7 @@ def deliver(job):
                     gave_up(job, lead)
                     return 3
                 try:  # on Rex, rex.send checks the status, the prompt and a draft itself
-                    if (rex or ready(lead, kind)) and type_unread(job, lead):
+                    if (rex or ready(lead, kind, ours=pending(job, lead))) and type_unread(job, lead):
                         continue
                 except (ValueError, rex_.RexError) as error:  # the next kick from outside the sandbox delivers the line
                     print(f'{datetime.now():%Y-%m-%d %H:%M} CANNOT REACH {"REX" if rex else "HERDR"} ({base_.line(error)}): left for the next deliverer')
@@ -216,24 +220,6 @@ CODEX_FOOTER = re.compile(r' *(← for agents( ·( \?( for( [a-z]*)?)?)?)?|\? fo
 SPARKLE = re.compile('[' + chr(0x2800) + '-' + chr(0x28ff) + ']')  # Codex's startup sparkles, braille dots: not text
 
 
-def cells(row):
-    """[(character, dim)] for one row of a screen read with --format ansi: each printed character, and whether it was
-    drawn dim (SGR 2). A row of plain text gives every character as not dim."""
-    out, dim, at = [], False, 0
-    for found in ESCAPE.finditer(row):
-        out += [(char, dim) for char in row[at:found.start()] if char != '\r']
-        at = found.end()
-        if found.group(2) == 'm' and '?' not in found.group(1):
-            codes, i = [int(code) if code else 0 for code in found.group(1).replace(':', ';').split(';')], 0
-            while i < len(codes):
-                if codes[i] in (38, 48, 58):  # a colour, then 5;n or 2;r;g;b
-                    i += 3 if codes[i + 1:i + 2] == [5] else 5
-                    continue
-                dim = True if codes[i] == 2 else False if codes[i] in (0, 22) else dim
-                i += 1
-    return out + [(char, dim) for char in row[at:] if char != '\r']
-
-
 def composer_empty(screen):
     """True when a Codex screen's prompt holds no draft. An empty Codex composer is its prompt line (», ›, ❯ or > in
     column 0) holding a dim placeholder, one blank row, its status rows, and a footer of hints as the last row. While anything is
@@ -249,7 +235,7 @@ def composer_empty(screen):
     draft. Live tests: tests/fixtures/codex-0.170. Codex 0.177.3 (read live in tmux and in a Rex pane on 17 Dec 2026,
     tests/fixtures/codex-0.177) draws a rule above and below its composer, so the row under the prompt line is that rule,
     not a blank row; a draft's second line still sits between the two, and its footer reads 'tab to queue message'."""
-    lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in cells(row)] for row in screen.splitlines()]
+    lines = [[(SPARKLE.sub(' ', char), dim) for char, dim in send_.cells(row)] for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     while rows and not rows[-1]:
         rows.pop()
@@ -271,7 +257,7 @@ def claude_prompt_empty(screen):
     marker but Claude's dim placeholder, if anything, and the next row is the box's lower border. Any other screen is a
     draft. Read live from Claude Code 2.1.331 in a Herdr 0.9.5 pane on 24 Nov 2026: '❯' and a no-break space, or that
     and a dim 'Try "..."'."""
-    lines = [cells(row) for row in screen.splitlines()]
+    lines = [send_.cells(row) for row in screen.splitlines()]
     rows = [''.join(char for char, _ in line).rstrip() for line in lines]
     prompts = [i for i, row in enumerate(rows) if row.startswith('❯')]
     if not prompts or prompts[-1] + 1 >= len(rows) or not rows[prompts[-1] + 1].lstrip().startswith('─'):
@@ -280,13 +266,10 @@ def claude_prompt_empty(screen):
     return not shown or ('\x1b[' in screen and all(dim for _, dim in shown))
 
 
-def ready(agent, kind='codex'):
-    """True when Herdr shows the lead idle or done with nothing typed in its prompt. The owner may be looking at its pane:
-    the lead's own inbox is typed there all the same (see herdr_send), so the prompt reader is what keeps a line off a
-    draft. A draft is seen only where the agent's row has a reader (leads.ROWS): for any other kind stampede cannot read
-    one, so it takes a screen unchanged over SETTLE seconds (an agent can look idle to Herdr while it still works, and an
-    owner who is typing moves it), and a line may be typed after a draft the owner left (herdr-send never clears it with
-    ctrl+c there). A ValueError when Herdr does not answer in DELIVER_CALL seconds; False when it has no such agent."""
+def ready(agent, kind='codex', ours=((), None)):
+    """An idle or done lead may receive its own inbox even while focused. Use its prompt reader when available.
+    Only an unfocused Claude or Codex prompt can have our earlier text cleared. With no reader, wait for
+    a steady screen. A draft left there may go with the line."""
     try:
         shown = herdrapi_.herdr('agent', 'get', agent, timeout=DELIVER_CALL).get('agent', {})
     except herdrapi_.HerdrError:
@@ -295,11 +278,51 @@ def ready(agent, kind='codex'):
         return False
     from . import leads as leads_
     empty = leads_.get(kind).empty
-    if empty:
-        return empty(screen_of(agent))
-    before = screen_of(agent)
-    time.sleep(SETTLE)
-    return screen_of(agent) == before
+    screen = screen_of(agent)
+    if not empty:
+        time.sleep(SETTLE)
+        return screen_of(agent) == screen
+    if shown.get('focused') or kind not in ('claude', 'codex'):
+        return empty(screen)
+    texts, marker = ours
+    shown, cut = send_.shape(screen)
+    return (empty(screen) or send_.holds(screen, texts, lone=False, clipped=False)
+            or bool(marker) and not cut and re.sub(r'\s+', '', shown).startswith(re.sub(r'\s+', '', marker)))
+
+
+def pending(job, lead):
+    """(texts, marker) for ready: the deliverer's own text that may still sit in the lead's prompt. texts: the last
+    texts it typed there (typed-<lead>.json) and the text it would type now. Clearing one loses nothing: its lines are
+    unread and typed again, or were delivered, and a copy Claude left in the prompt after a slow submit would be a
+    second one. marker: before any record (a prompt left by stampede 0.2.5), a prompt that starts with our mark,
+    [fleet-job inbox for <lead>, not typed by the owner], is ours. An owner's draft, our text with a word of theirs
+    added, a paste placeholder alone (DELIVER_MAX keeps ours in their own words), or a box whose prompt line is off
+    the screen (its hidden start may be the owner's) is never ours."""
+    typed = typed_record(job, lead)
+    found = unread(job, lead)
+    texts = (typed or {}).get('texts', []) + ([inbox_text(lead, found)] if found else [])
+    return texts, None if typed else mark(lead)
+
+
+def remember(job, lead, text):
+    """Note a text the deliverer types into the lead's prompt: its last 5."""
+    texts = [t for t in (typed_record(job, lead) or {}).get('texts', []) if t != text] + [text]
+    (Path(job) / 'hooks' / ('typed-' + lead + '.json')).write_text(json.dumps({'texts': texts[-5:]}) + '\n')
+
+
+def typed_record(job, lead):
+    """typed-<lead>.json, or None when there is none or it does not parse (then only our mark tells our text)."""
+    try:
+        typed = json.loads((Path(job) / 'hooks' / ('typed-' + lead + '.json')).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(typed, dict) or not isinstance(typed.get('texts'), list):
+        return None
+    return {'texts': [t for t in typed['texts'] if isinstance(t, str)]}
+
+
+def mark(lead):
+    return f'[fleet-job inbox for {lead}, not typed by the owner]'
 
 
 def unread(job, agent):
@@ -318,14 +341,14 @@ def type_unread(job, lead, limit=None):
     them (point_owed), which says where to read them."""
     from . import relay as relay_, rex as rex_
     found = unread(job, lead)
-    text = f'[fleet-job inbox for {lead}, not typed by the owner] ' + ' '.join(
-        f'{path.name}: ' + ' | '.join(lines) for path, lines, _ in found)
-    if len(text) > DELIVER_MAX:
-        text = text[:DELIVER_MAX - 120].rstrip() + ' ... (cut: read the rest at the end of ' + ' and '.join(
-            str(path) for path, _, _ in found) + ')'
-    text = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', text)  # typed into a prompt: no control characters
-    submitted, said = (relay_.send_core(job, lead, text, limit) if job_.backend(job) == 'core' else
-                       rex_.send(job, lead, text, job_.lead_kind(job), lead=True) if job_.backend(job) == 'rex' else herdr_send(job, lead, text))
+    text = inbox_text(lead, found)
+    if job_.backend(job) == 'core':
+        submitted, said = relay_.send_core(job, lead, text, limit)
+    elif job_.backend(job) == 'rex':
+        submitted, said = rex_.send(job, lead, text, job_.lead_kind(job), lead=True)
+    else:
+        remember(job, lead, text)
+        submitted, said = herdr_send(job, lead, text)
     print(f'{datetime.now():%Y-%m-%d %H:%M} {said}')
     if submitted is not False:
         with (Path(job) / 'hooks/.wake.lock').open('a') as lock:
@@ -335,6 +358,20 @@ def type_unread(job, lead, limit=None):
             for path, lines, end in found:
                 mark_read(job, lead, path.resolve(), end, lines, ack=submitted is True)
     return submitted
+
+
+def inbox_text(lead, found):
+    """The one prompt that carries unread lines ([(path, lines, end)]), marked as from fleet-job, never over DELIVER_MAX
+    characters: cut, with where to read the rest (the files' full paths, or their names in the job folder when the
+    paths are too long to fit)."""
+    text = mark(lead) + ' ' + ' '.join(f'{path.name}: ' + ' | '.join(lines) for path, lines, _ in found)
+    if len(text) > DELIVER_MAX:
+        names = [[str(path) for path, _, _ in found],
+                 ['/'.join(path.parts[-2:]) if path.parent.name == 'inbox' else path.name for path, _, _ in found]]
+        rests = [' ... (cut: read the rest at the end of ' + ' and '.join(files) + ')' for files in names]
+        rest = next((r for r in rests if len(mark(lead)) + 60 + len(r) <= DELIVER_MAX), rests[-1])
+        text = (text[:max(0, DELIVER_MAX - len(rest))].rstrip() + rest)[:DELIVER_MAX]
+    return re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', text)  # typed into a prompt: no control characters
 
 
 def watched(job, agent, lead):

@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, tui as tui_, handed as handed_, settings as settings_, gates as gates_, \
-    out as out_
+    out as out_, send as send_
 
 
 def deliver_core(job, lead):
@@ -562,7 +562,7 @@ def drafted(address, job=None):
         screen = hcapi_.hc('read', address, '--lines', '8', job=job).get('text', '')
     except hcapi_.HcError:
         return False
-    return handed_.typed(screen)
+    return send_.typed(screen)
 
 
 def tell_core(job, name, text):
@@ -638,7 +638,7 @@ def core_hint():
     return '; Herdr Core answers here, so this job can run on it: new --core --file <ask.md> [--cwd <repo>]'
 
 
-def new_core(ask_file, name, review, fork, cwd, kind='claude', app=False, settings=None):
+def new_core(ask_file, name, review, fork, cwd, kind='claude', app=False, settings=None, dashboard=False):
     """A whole job on Herdr Core. The record first (folder, backend, key, owner and its tag, marker, the lead's row), then
     the follower, then the lead with its brief pointer as the first prompt. Only a confirmed failure (the relay or the lead
     never ran, or its terminal already finished) takes the start back; a live lead that is not ready stays one job.
@@ -659,7 +659,7 @@ def new_core(ask_file, name, review, fork, cwd, kind='claude', app=False, settin
     if earlier:
         raise ValueError('terminals of an earlier job at this path still run: kill them '
                          f'(hc ls --all --label stampede.job={key}) or use another --name')
-    lead = job_.make_job(repo, job, ask, owner, review, name)
+    lead = job_.make_job(repo, job, ask, owner, review, name, dashboard=dashboard)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     (job / 'backend').write_text('core\n')
@@ -670,7 +670,7 @@ def new_core(ask_file, name, review, fork, cwd, kind='claude', app=False, settin
     brief.parent.mkdir()
     if app:
         (job / 'app-space').write_text('stampede-' + key[3:] + '\n')
-    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, key, kind=kind))
+    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, key, kind=kind, dashboard=dashboard))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     args += ['--no-daemon'] if kind == 'codex' else []  # else Codex runs its commands outside the terminal
     session = str(uuid.uuid4()) if kind == 'claude' else ''  # Codex names its own session, at its first turn end

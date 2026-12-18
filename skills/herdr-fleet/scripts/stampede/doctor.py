@@ -98,7 +98,23 @@ def pstack():
                   pstack_.INSTALL[kind] + '; or switch it off: stampede setup --pstack no')]
 
 
-CHECKS = (python, checkout, commands, config, pstack)  # each returns its lines; a new check is one more function here
+def faceplate():
+    """Faceplate for stampede dashboard (the setting dashboard.app): found with its version, switched to text, or a warning
+    with the install line. Never a PROBLEM: no job needs it."""
+    if settings_.load(repo=repo()).get('dashboard.app') == 'text':
+        return [check('faceplate', 'ok', 'stampede dashboard prints your jobs as text (dashboard.app = "text")')]
+    path = shutil.which('faceplate')
+    if not path:
+        return [check('faceplate', 'warn', 'faceplate is not on PATH, so stampede dashboard prints your jobs as text',
+                      'brew install vib-z/tap/faceplate (docs/DASHBOARD.md)')]
+    try:
+        version = base_.line(subprocess.run([path, '--version'], capture_output=True, text=True, timeout=10).stdout) or 'faceplate'
+    except (OSError, subprocess.SubprocessError):
+        version = 'faceplate'
+    return [check('faceplate', 'ok', f'{version} for stampede dashboard ({path})')]
+
+
+CHECKS = (python, checkout, commands, config, pstack, faceplate)  # each returns its lines; a new check is one more function here
 
 
 def herdr_doctor(core, tui, rex=False):

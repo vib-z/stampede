@@ -48,7 +48,7 @@ Real jobs showed all four ([docs/RUNS.md](RUNS.md)). So in stampede the lead pla
 | part | what it does |
 |---|---|
 | [`stampede`](../skills/stampede/SKILL.md) (skill) | the front door: say "use stampede" in any project chat. It writes your ask to a file, opens a Herdr workspace for the project and starts the lead |
-| [`herdr-fleet`](../skills/herdr-fleet/SKILL.md) | the steps the lead follows: plan, panes, hooks, review, gates, report, reopen |
+| [fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for Herdr, Rex and Herdr Core. Its skill ID is `herdr-fleet` |
 | [`grokbot-herdr`](../skills/grokbot-herdr/SKILL.md) | the front door for a bot that reaches your computer over SSH |
 | [`share-plan`](../skills/share-plan/SKILL.md) | shows you the plan before any agent starts, only when you ask |
 | [`stampede`](../scripts/stampede) (command) | the command itself: `new`, `start`, `tell`, `ask`, `cancel`, `approve` and more ([docs/CLI.md](CLI.md)) |
@@ -198,6 +198,10 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 - **Switch it off** for every job with `stampede setup --pstack no`, for one project with `pstack = false` under `[dev]` in its `.stampede.toml`, or for one job with `stampede new --file ask.md --set dev.pstack=false`. The setting is [`dev.pstack`](CONFIGURE.md#every-key-with-its-default).
 - **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/herdr-fleet/references/pstack.md).
 
+**Faceplate.** `stampede dashboard` shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), made by the same author as stampede. Jobs waiting for your yes come first. Boards can never answer a gate.
+
+To get a board for one job, say "Make a Faceplate board for this job and show the pull request checks" or run `stampede new --file ask.md --dashboard`. Only then does the lead fit the board to the job. You can also open a basic board later with `stampede dashboard <job>`. Without Faceplate, that command prints the job as text. See [Dashboard](DASHBOARD.md).
+
 ## See it
 
 ![The build tab of a fleet in Herdr: four panes side by side. build-steps-plan and build-steps-run are Claude Code agents that have just finished; build-scripts and build-app are Codex agents still working.](images/fleet-build-tab.png)
@@ -257,6 +261,7 @@ settings.json the settings stampede new resolved (not the user-only ones), and t
 workdir       the repo the agents work in
 lead          the lead's name
 plan.md       the lead's plan
+dashboard.toml optional Faceplate board, created by new --dashboard or on first opening with stampede dashboard <job>
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
 screen/       selected pictures for a screen brief, named frame-01.png and so on
@@ -327,7 +332,7 @@ stampede new: --fork forks a Claude chat, so it takes a Claude lead, not codex: 
 ```
 
 **Any other agent can lead.** On the Herdr TUI, any agent Herdr starts: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). On Herdr Core (`--core`) and on Rex (`--rex`), any agent whose CLI is on your `PATH`; one that is not is refused before anything is made. Only the earlier `--core --relay` path keeps to Claude or Codex. Workers stay as they are on each backend.
-It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also names the herdr-fleet playbook by its path, since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
+It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also gives the path to [fleet](../skills/herdr-fleet/SKILL.md), since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
 stampede starts it in its CLI's auto mode with its model and effort flags where it knows them: one row per CLI in `leads.py` (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)).
 Some agents report no status, so stampede cannot see whether they work or wait; `new` then prints one more line that says so, and what stampede does instead ([Rex](REX.md#a-lead-other-than-claude), [Herdr Core](CORE-NATIVE.md#a-lead-of-any-cli)).
 Gemini reports none of its own. To give a Gemini lead a status, run once `gemini extensions link <checkout>/skills/herdr-fleet/gemini-status`, `<checkout>` being your stampede checkout (Gemini asks for your consent and lists its hooks); `gemini extensions uninstall stampede-status` undoes it. Without it a Gemini lead still leads.
@@ -346,8 +351,8 @@ stampede new: the lead of a --core --relay job runs on claude or codex, not herm
 ```
 
 **How the lead gets news.** A Codex lead, and any lead but Claude, has no file hook. Instead, a short-lived deliverer types its new inbox lines into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`.
-It types only once the pane is idle and has nothing typed in its prompt, also while you look at that pane: the lead's own pane is the one exception to the focus rule, and a draft there is never cleared. stampede reads a draft only where the CLI's row has a prompt reader (Claude, Codex, Hermes, Grok, Kimi, Gemini): for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Rex the rule depends on what the lead reports ([Rex](REX.md#a-lead-other-than-claude)). On Herdr Core, Core delivers them.
-A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's file watcher can miss a change, so after 30 seconds the deliverer types any line the hook did not take, once the lead is idle with an empty prompt.
+It types only once the pane is idle and has nothing typed in its prompt, also while you look at that pane: the lead's own pane is the one exception to the focus rule, and a draft there is never cleared. On the Herdr TUI, if the last check of a focused Claude or Codex pane fails or returns a blank screen, the line waits. stampede reads a draft only where the CLI's row has a prompt reader (Claude, Codex, Hermes, Grok, Kimi, Gemini): for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Rex the rule depends on what the lead reports ([Rex](REX.md#a-lead-other-than-claude)). On Herdr Core, Core delivers them.
+A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's file watcher can miss a change, so after 30 seconds the deliverer types any line the hook did not take, once the lead is idle with an empty prompt. On the Herdr TUI, if an unfocused Claude or Codex prompt holds only the deliverer's own earlier text, it clears that text and types the lines once.
 If a lead's lines stay unread for 4 hours, the deliverer sends one `blocked` event (`kind` `undelivered`).
 Since this text is typed in, such a lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.
 

@@ -10,6 +10,7 @@ The job folder is the one channel. It sits outside every repo, so it serves agen
 | `briefs/<agent>.md` | lead | one brief on the [hand-off template](brief.md) |
 | `briefs/_review.md` | lead | the review brief: diff range, checks, what it may fix ([review.md](review.md)) |
 | `briefs/fixes-<scope>.md` | lead | accepted findings to fix, on the template, unchanged sections referenced |
+| `dashboard.toml` | `stampede new --dashboard` or `stampede dashboard <job>` | optional Faceplate board. With `--dashboard`, the lead [adds panels](dashboard.md) for the job |
 | `register.md` | lead | the roster (agent, pane, model, worktree, port), status and each lane's `Reviewed: <lane> <sha>`, so anyone can resume |
 | `reports/<lane>.md` | each agent, one per lane | its last action: done, files touched, unverified, decisions |
 | `questions/<agent>.md` | any agent | a decision it cannot make; it carries on with other work |

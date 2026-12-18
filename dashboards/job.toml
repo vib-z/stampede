@@ -1,0 +1,51 @@
+# One stampede job as a live Faceplate board (github.com/vib-z/faceplate): the gates waiting for your yes, each agent
+# with its state, newest line and report, and the job's newest lines. stampede new --dashboard copies it into the job folder as
+# dashboard.toml, with the job's name and full paths in its source; with --dashboard the lead adds panels for the job
+# (skills/herdr-fleet/references/dashboard.md). stampede dashboard <job> opens it. Its source reads
+# `stampede dashboard <job> --json`, which only reads the job folder. It has no actions: a gate still takes your yes
+# where the job asked it.
+title = "stampede job"
+refresh_every = "10s"
+
+[[source]]
+id = "job"
+exec = ["stampede", "dashboard", ".", "--json"]
+
+[[panel]]
+id = "needs"
+title = "Waiting on you"
+source = "job"
+kind = "needs"
+items = "needs"
+fields = { label = "label", state = "state", since = "since", question = "question", where = "where" }
+
+[[panel]]
+id = "agents"
+title = "Agents"
+source = "job"
+kind = "agents"
+items = "agents"
+fields = { label = "name", state = "state", since = "since", last = "last" }
+
+[[panel]]
+title = "Reports"
+source = "job"
+kind = "table"
+size = "full"
+columns = [
+  { path = "agents[].name", title = "Agent" },
+  { path = "agents[].state", title = "State" },
+  { path = "agents[].status", title = "Status" },
+  { path = "agents[].age", title = "Changed" },
+  { path = "agents[].report", title = "Report" },
+]
+
+[[panel]]
+title = "Newest lines"
+source = "job"
+kind = "log"
+items = "lines"
+size = "full"
+
+# The panels this job needs go below: copy a source and its panels from a Faceplate recipe (a pull request's checks,
+# a deploy, a launch's numbers) and check the board: skills/herdr-fleet/references/dashboard.md says how.

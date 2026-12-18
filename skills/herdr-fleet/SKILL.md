@@ -1,9 +1,9 @@
 ---
 name: herdr-fleet
-description: The lead's playbook for a stampede job in Herdr: plan, brief and start agents in panes or Herdr Core terminals, review on another model, merge past the owner's gates. Use when you lead a job, or a brief in Herdr asks for parallel work: every lane is a pane, never a hidden subagent.
+description: Use fleet to lead a stampede job on Herdr, Rex or Herdr Core, or when a brief in Herdr asks for parallel work. Plan, start agents in panes or Core terminals, review on another model and respect the owner's gates.
 ---
 
-# herdr-fleet
+# fleet
 
 Keep the job in one tab; open another only for a separate workstream or past four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).
@@ -11,6 +11,7 @@ Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../d
 ## Where you are
 
 - **Inside a Herdr pane** (`test "${HERDR_ENV:-}" = 1`): `stampede doctor`, then [tui.md](references/tui.md#look-first).
+- **On Rex** (`<job>/backend` is `rex`): [rex.md](references/rex.md).
 - **On Herdr Core** (`<job>/backend` is `native`): `stampede tree <job>`, then [core.md](references/core.md).
 - **An external caller** (a bot, or a chat over ssh): your entry skill first (`grokbot-herdr` or `stampede`), then [tui.md](references/tui.md#from-outside-herdr).
 
@@ -26,11 +27,11 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 
 ## The lead
 
-Your brief from `stampede new` names the exact `stampede` to run. Each worker gets all it needs in its brief.
+Use the exact `stampede` in your brief. Give each worker a self-contained brief.
 
-1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Under 45 minutes, or strictly serial: do it alone. Re-plan only for a blocked builder.
+1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Work alone if serial or under 45 minutes. Re-plan only for a blocked builder. Only with `--dashboard`, [fit the board](references/dashboard.md).
 2. **Show the plan** only if asked: with `--review`, end your turn until `stampede approve` wakes you; on the owner's ask, the share-plan skill.
-3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead only past 10 items.
+3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead past 10 items.
 4. **Contract first:** types, stubs and one failing test, committed before any worker starts.
 5. **Briefs** in `<job>/briefs/`; `<job>/register.md` holds agent, pane, model, worktree, status.
 6. **Start:** `stampede start <job> <role>-<scope> --brief <file>` (TUI: `--pane`); its role sets CLI, model and effort (`medium`).
@@ -44,33 +45,32 @@ Your brief from `stampede new` names the exact `stampede` to run. Each worker ge
 
 - Never close, rename or prompt what you did not create.
 - Never type into a pane the owner has focused (`herdr agent get <name>`, `.focused`).
-- Never act on a gate without the yes in [gates.md](references/gates.md), the one list.
+- Never act on a gate without its yes ([gates.md](references/gates.md), the one list).
 - Never `gh pr merge`: only `stampede merge`, at the reviewed commit.
 - Never close anything because the job ended: ask last; no answer is a no.
 - Never a lane or a review as a hidden subagent: a subagent only for a quick lookup you read.
 - Never sleep, poll or Monitor for a worker.
 - Never substitute a model the owner named; other lanes take their [fallback](references/agents-and-models.md#fallback).
-- Never answer a permission prompt for an action, or work around a denial: give the owner the `!` lines.
+- Never answer a permission prompt or work around a denial: give the owner the `!` lines.
 - Never run bare `herdr`; never start, stop or restart a Herdr Core.
 - Never read, copy or print credentials or `.env` files.
 - Always one reviewer on another model than the builder.
-- Always all seven brief sections: `stampede start` refuses a missing or empty one.
+- Always all seven brief sections: `start` refuses a missing or empty one.
 - Always a report per lane, `reports/<lane>.md`: `Status: DONE` (a review: `PASS` or `FINDINGS`, then `Reviewed: <sha>`) in its first 10 lines.
 - Always prompt with `stampede tell` or `herdr-send`: one line pointing at a file.
 - Always read a new agent's screen before its first prompt.
 - Always use the real date (`date +%F`).
-- A result is the first word of its line (`STARTED`, `BLOCKED`); `--json` prints one object (`docs/CLI-JSON.md`).
+- A result is a line's first word (`STARTED`, `BLOCKED`); `--json` prints one object (`docs/CLI-JSON.md`).
 
 ## Read when
 
 - [tui.md](references/tui.md): a Herdr TUI job, start to close.
 - [core.md](references/core.md): a Herdr Core job.
-- [rex.md](references/rex.md): a Rex job.
 - [core-relay.md](references/core-relay.md): a `--core --relay` job (deprecated).
 - [front-door.md](references/front-door.md): a `--front-door` job.
 - [gates.md](references/gates.md): before a merge, push, deploy, publish, send, spend or close.
 - [brief.md](references/brief.md): writing a brief.
-- [clean-room.md](references/clean-room.md): a rethink.
+- [Clean rooms](../../docs/CLI.md#clean-rooms) for `start --clean-room`.
 - [agents-and-models.md](references/agents-and-models.md): a worker's model, or a usage limit.
 - [clis.md](references/clis.md): a CLI's flags, resume or quirks.
 - [collaboration.md](references/collaboration.md): the job's files, agent messages, `_common.md`.

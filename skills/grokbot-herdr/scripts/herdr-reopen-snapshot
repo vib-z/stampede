@@ -174,7 +174,7 @@ def reopen_sh(ws, owner, tabs, when, job):
         '#   --prompt: also send each agent its brief pointer with herdr-send;',
         '#   --into: add the tabs to that open workspace (a fleet in the owner\'s project workspace), skipping tabs open there.',
         '# Refuses while a workspace with this label is open (without --into), or when a cwd is gone.',
-        '# Opening needs no ask; closing does (herdr-fleet, Wrap up).',
+        '# Opening needs no ask; closing does (see fleet, Hard rules).',
         'set -euo pipefail',
         'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"',
         'H=${HERDR:-herdr}; FRESH=0; PROMPT=0; WS=""',
@@ -261,7 +261,7 @@ def reopen_sh(ws, owner, tabs, when, job):
         '  fi',
         '  "$H" agent start "$n" --kind "$k" --pane "$p" --timeout 90000 -- ${r[@]+"${r[@]}"} "$@" >/dev/null \\',
         '    || echo "WARN $n: agent start did not confirm; read its pane" >&2',
-        '  "$H" agent read "$n" --source visible --lines 30 || true   # clear any startup dialog first (herdr-fleet failure-modes)',
+        '  "$H" agent read "$n" --source visible --lines 30 || true   # clear any startup dialog first (see fleet, failure-modes.md)',
         '  if [ "$again" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a stampede fleet. Read $b and do everything it says."; fi',
         '}',
     ]

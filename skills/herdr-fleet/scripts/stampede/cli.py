@@ -4,7 +4,7 @@ import json, os, shlex, subprocess, sys
 from pathlib import Path
 
 from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, leads as leads_, owner as owner_, hooks as hooks_, tui as tui_, native as native_, \
-    doctor as doctor_, check as check_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
+    doctor as doctor_, check as check_, dashboard as dashboard_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
     rex as rex_, room as room_, update as update_
 
 
@@ -209,7 +209,7 @@ def no_status(state):
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
-        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False, rex_server=''):
+        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False, rex_server='', dashboard=False):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
     kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), recommended, or any other agent: one
     Herdr starts on the Herdr TUI, one whose CLI is on PATH on Rex and Herdr Core (leads.ROWS holds what stampede knows of
@@ -259,7 +259,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     if rex:
         repo = job_.core_repo(cwd)
         settings, kind = resolve(repo)
-        return made(repo, new_rex(ask_file, name, review, fork, repo, front, kind, settings, rex_server))
+        return made(repo, new_rex(ask_file, name, review, fork, repo, front, kind, settings, rex_server, dashboard=dashboard))
     if core:
         repo = repo_of(cwd)
         settings, kind = resolve(repo)
@@ -268,8 +268,9 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         if front and relay:
             raise ValueError('--front-door on Herdr Core is for a native job: drop --relay (a --core --relay job has no front door)')
         if not relay:
-            return made(repo, native_.new(ask_file, name, review, fork, cwd, kind, space, max_helpers, front, settings))
-        return made(repo, relay_.new_core(ask_file, name, review, fork, cwd, kind, app or os.environ.get('STAMPEDE_APP_SPACE') == '1', settings))
+            return made(repo, native_.new(ask_file, name, review, fork, cwd, kind, space, max_helpers, front, settings, dashboard=dashboard))
+        return made(repo, relay_.new_core(ask_file, name, review, fork, cwd, kind, app or os.environ.get('STAMPEDE_APP_SPACE') == '1',
+                                          settings, dashboard=dashboard))
     if app:
         raise ValueError('--app-space is for new --core: it shows a Herdr Core job in the Herdr app; a Herdr TUI job has its panes')
     if fork is not None and not base_.SESSION.fullmatch(fork):
@@ -292,7 +293,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         raise ValueError(f'--front-door is for a chat outside Herdr, but workspace {ws_id} is owned by the bot {owner}: '
                          'a bot relays its own jobs (drop --front-door, or clear the tag with herdr-events-owner)')
     job, name = job_.new_folder(name or job_.slug(ask), owner)
-    lead = job_.make_job(repo, job, ask, owner, review, name, front)
+    lead = job_.make_job(repo, job, ask, owner, review, name, front, dashboard=dashboard)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     if info:
@@ -301,7 +302,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         pane = herdrapi_.herdr('tab', 'create', '--workspace', workspace, '--cwd', str(repo), '--label', 'lead', '--no-focus')['root_pane']['pane_id']
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind))
+    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, dashboard=dashboard))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     herdrapi_.herdr('pane', 'rename', pane, lead)
     blocked = tui_.launch(lead, kind, pane, (['--resume', fork, '--fork-session'] if fork else []) + args)
@@ -321,7 +322,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     made(repo)
 
 
-def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server):
+def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server, dashboard=False):
     """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its lead in the
     tab lead, running in the repo with its brief pointer as its first prompt where its CLI takes one (leads.command),
     else typed in once it is idle; nothing is typed into a shell. A lead other than Claude gets each new inbox line typed
@@ -338,7 +339,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server):
     rex_.here(server)  # a Rex that is not there, not running, or on another computer, is said before anything is made
     ask = Path(ask_file).expanduser().read_text()
     job, name = job_.new_folder(name or job_.slug(ask), owner)
-    lead = job_.make_job(repo, job, ask, owner, review, name, front)
+    lead = job_.make_job(repo, job, ask, owner, review, name, front, dashboard=dashboard)
     (job / 'backend').write_text('rex\n')
     job_.mark_job(rex_.key(job), job)  # open until finish: the push hook stops its agents' pushes to the default branch
     if owner:
@@ -348,7 +349,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server):
     label = 'stampede-' + name
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label))
+    brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label, dashboard=dashboard))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
     argv, typed = leads_.command(kind, [*(['--resume', fork, '--fork-session'] if fork else []), *args], pointer)
@@ -396,6 +397,7 @@ GROUPS = (  # the top-level help, in the order an agent meets the commands; hook
                         ('snapshot', 'a native job: save how to reopen it'),
                         ('reopen', 'a native job: start again what is not live'),
                         ('close', "a native job: end an agent's subtree, or the whole job"))),
+    ('watch your jobs', (('dashboard', 'your jobs on a live Faceplate board, or as text'),)),
     ('settings', (('setup', 'ask your default preferences for new jobs, and save them'),
                   ('config', 'config show: every setting, and the layer that set it; config set backend: your default'))),
     ('the machine', (('doctor', 'check this machine and this checkout, with the fix for each problem'),
@@ -416,6 +418,7 @@ USING.md in the stampede checkout has the whole flow.'''
 EXAMPLES = {
     'new': '''examples:
   stampede new --file ask.md
+  stampede new --file ask.md --dashboard     # ask for a Faceplate board tailored to this job
   stampede new --file ask.md --lead-model claude-fable-5-2 --lead-effort xhigh
   stampede new --core --file ask.md --cwd ~/code/app --lead codex
   stampede new --core --file ask.md --cwd ~/code/app --front-door     # a chat outside Herdr runs it, on Herdr Core
@@ -454,6 +457,11 @@ EXAMPLES = {
     'snapshot': 'example:\n  stampede snapshot <job>',
     'reopen': 'examples:\n  stampede reopen <job>\n  stampede reopen <job> --fresh',
     'close': 'examples:\n  stampede close <job> build-api\n  stampede close <job>     # the whole job',
+    'dashboard': '''examples:
+  stampede dashboard            # the live board in Faceplate; without it, the jobs as text
+  stampede dashboard --text     # the jobs as text, one line each
+  stampede dashboard --json     # the document the board reads
+  stampede dashboard <job>      # that job's own board: what it waits on, its agents, reports and lines''',
     'doctor': 'examples:\n  stampede doctor\n  stampede doctor --core --json',
     'check': 'examples:\n  stampede check\n  stampede check --full',
     'setup': '''examples:
@@ -529,6 +537,8 @@ def parse_and_run(argv):
                    'computer\'s own)')
     p.add_argument('--cwd', help='on Herdr Core or Rex: the repo the agents work in (default: the git root of the current folder)')
     p.add_argument('--name', help='the job\'s short name (default: made from the ask); the lead is lead-<name>')
+    p.add_argument('--dashboard', action='store_true', help='make a Faceplate board for this job and have the lead add relevant panels '
+                   '(default: no board). Open it with stampede dashboard <job>')
     p.add_argument('--review', action='store_true', help='the owner sees the plan first: no worker starts before stampede approve')
     p.add_argument('--pane', help="an existing empty pane for the lead (a fresh workspace's root pane); its tab becomes lead")
     p.add_argument('--fork', metavar='SESSION_ID', help='start the lead as a fork of this Claude session (the chat that planned the job)')
@@ -635,6 +645,16 @@ def parse_and_run(argv):
     p = command('finish', 'Tell the owner where the job ended, in one line: one done event, sent once. Questions still\n'
                           'waiting on the phone are cancelled.')
     p.add_argument('job', help=JOB); p.add_argument('summary', nargs='+', help='one line on where the job ended')
+    p = command('dashboard', 'Your stampede jobs on a live Faceplate board (dashboards/stampede.toml in this checkout): the jobs\n'
+                             'waiting on your yes, then each recent job with its state and newest line. With a job, that job\'s own\n'
+                             'board shows its gates, agents, reports and newest lines. Opening it creates <job>/dashboard.toml\n'
+                             'if missing. Use new --dashboard to have the lead add panels for the job from the start.\n'
+                             'Without faceplate on PATH or with dashboard.app = "text", the same details print as text.\n'
+                             'Text and JSON never create a board. Exit 0, 2 for an invalid job folder. Once Faceplate opens,\n'
+                             'its own exit code.')
+    p.add_argument('job', nargs='?', help='a job folder: its own board (default: every job)')
+    p.add_argument('--text', action='store_true', help='print as text and never open the board')
+    json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}, or with a job one job: the document the board reads (docs/DASHBOARD.md)')
     p = command('doctor', 'Check this machine and this checkout: one line per check, ok, warn or PROBLEM with its fix.\n'
                           'Exit 1 when any line is a PROBLEM.')
     p.add_argument('--core', action='store_true', help='check Herdr Core only (passed to herdr-doctor)')
@@ -807,6 +827,8 @@ def run(a):
         return doctor_.main(a.core, a.tui, a.json, a.rex)
     if a.cmd == 'check':
         return check_.main(a.full, a.json)
+    if a.cmd == 'dashboard':
+        return dashboard_.main(a.text, a.json, a.job)
     for pair in getattr(a, 'set', None) or []:
         settings_.parse_set(pair)  # a bad pair is refused before anything runs
     settings_.SETS[:] = getattr(a, 'set', None) or []
@@ -837,7 +859,8 @@ def run(a):
             server = a.rex_server or os.environ.get('REX_SERVER', '')
             print(f'on Rex ({why}), repo {repo}' + (f', server {server}' if server else ''), flush=True)
             return new(a.file, None, a.name, a.review, None, a.fork, cwd=a.cwd, front=a.front_door, kind=a.lead,
-                       lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True, rex_server=server)
+                       lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True, rex_server=server,
+                       dashboard=a.dashboard)
         core, why = backend_for(a)
         out_.fact(backend=('core' if a.relay else 'native') if core else 'tui')  # as <job>/backend names it
         if not (core or a.workspace or a.pane or os.environ.get('HERDR_WORKSPACE_ID')):  # no retry: Core only when asked
@@ -855,7 +878,7 @@ def run(a):
             try:
                 return new(a.file, a.workspace, a.name, a.review, a.pane, a.fork, core=True, cwd=a.cwd, front=a.front_door, kind=a.lead,
                            app=a.app_space, relay=a.relay, space=a.space, max_helpers=a.max_helpers, lead_model=a.lead_model,
-                           lead_effort=a.lead_effort, no_gate=a.no_gate)
+                           lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard)
             except ValueError as error:
                 if why and any(text in str(error) for text in ('did not answer', 'not installed', 'needs --cwd')):
                     raise base_.Retry(f'{base_.line(error)}; {why}, so start Herdr Core (hc server start) or pass --cwd <repo>, '
@@ -865,7 +888,7 @@ def run(a):
                 raise
         return new(a.file, a.workspace or os.environ.get('HERDR_WORKSPACE_ID'), a.name, a.review, a.pane, a.fork, front=a.front_door,
                    kind=a.lead, app=a.app_space, space=a.space, max_helpers=a.max_helpers, lead_model=a.lead_model,
-                   lead_effort=a.lead_effort, no_gate=a.no_gate)
+                   lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard)
     if a.cmd == 'start' and not a.program:
         a.kind, a.model, a.effort = role_defaults(a.job, a.agent, a.kind, a.model, a.effort)
     if a.cmd == 'start':

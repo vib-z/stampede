@@ -1,7 +1,6 @@
 # Using stampede
 
-A lead agent runs the job.
-The lead plans in `plan.md`, starts helpers when it pays, and brings the owner only questions and gates.
+The lead writes `plan.md`, starts helpers and brings questions and gates to the owner.
 A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) or [Rex](docs/REX.md) (a preview).
 
 ## Before you start
@@ -11,7 +10,7 @@ A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) o
 - `stampede <command> --help`: flags and an example. `--json` on any: one object ([CLI-JSON](docs/CLI-JSON.md)).
 - `herdr-trust <repo>` once per repo (under `FLEET_TRUST_ROOT`, default `~/code`), so agents skip the trust dialog.
 - `stampede config show`: every setting, the layer that set it, and your config file, shaped as [config.example](config.example).
-- Keep the ask or [screen brief](docs/GUIDE.md#start-with-a-screen-recording) outside the repo.
+- Keep the plan, ask or [screen brief](docs/GUIDE.md#start-with-a-screen-recording) outside the repo.
 
 ## Start a job
 
@@ -20,10 +19,11 @@ stampede new --file ask.md          # the Herdr TUI (default)
 stampede new --core --file ask.md   # Herdr Core, only when asked; --rex: Rex
 ```
 
+- Add `--dashboard` only for a requested [Faceplate board](docs/DASHBOARD.md).
 - Outside Herdr the TUI needs `--pane` or `--workspace`. Core and Rex take the git root (or `--cwd <repo>`); `stampede config set backend core` or `rex` sets your default.
 - It prints `<lead> <job dir>` (on Core after `STARTED <lead> (<address>)`), exit 0. A refusal exits 2, making nothing.
 - `BLOCKED` or `NOT READY`: the lead waits. Do what the line says; never start a second lead.
-- An agent chat that relays the owner's answers also passes `--front-door` ([skills/stampede](skills/stampede/SKILL.md)).
+- A chat relaying answers passes `--front-door` ([skills/stampede](skills/stampede/SKILL.md)).
 
 ## Then
 
@@ -48,12 +48,12 @@ On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `--
 Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
 
 - A job a bot started: the bot runs the `approve-gate` line it is handed.
-- A chat outside Herdr: it starts the job with `--front-door` and does the same.
+- A chat outside Herdr uses `--front-door` and does the same.
 - A job started locally: the owner answers through `ask.command` (the phone by default), so it must work before the first gate.
 
 ## Go deeper
 
-- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [skills/herdr-fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
+- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
 - A bot over SSH: [skills/grokbot-herdr](skills/grokbot-herdr/SKILL.md). Showing the plan first: [skills/share-plan](skills/share-plan/SKILL.md)
 - Every command, its output and exit codes: [docs/CLI.md](docs/CLI.md). Changing stampede: [AGENTS.md](AGENTS.md). The rest: [README.md](README.md)
 - `.ignore` keeps `film/`, `site/`, `assets/` and eval runs out of ripgrep.

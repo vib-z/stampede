@@ -71,7 +71,8 @@ def kind_args(job, agent, kind, model, effort, reports, lead, yolo_in):
             for event in ('Stop', 'StopFailure'):
                 hooks[event] = [{'hooks': [{'type': 'command', 'command': hook_command(job, agent, 'claude-stop')}]}]
             hooks['SessionEnd'] = [{'hooks': [{'type': 'command', 'command': hook_command(job, agent, 'session-end')}]}]
-        settings.write_text(json.dumps({'hooks': hooks}, indent=2) + '\n')
+        quiet = {} if settings_.current(job).get('claude.idle_compaction') is not False else {'idleCompaction': False}
+        settings.write_text(json.dumps({'hooks': hooks, **quiet}, indent=2) + '\n')
         args = mode + room_.add_dir(job, agent) + ['-n', agent, '--settings', str(settings)]
         args += ['--model', model] if model else []
         return args + (['--effort', effort] if effort else [])
@@ -255,7 +256,7 @@ def lead_brief_for(job, lead, kind, brief):
         key = job_.core_key(job) if job_.backend(job) == 'core' else None
         rex = rex_.load(job).get('label') if job_.backend(job) == 'rex' else None
         path.write_text(lead_brief(job, lead, job_.job_owner(job), (job / 'review').is_file(), None, key, front=job_.front_door(job), kind=kind,
-                                   rex=rex))
+                                   rex=rex, dashboard=BOARD_REQUEST in previous))
         return previous
 
 
@@ -282,6 +283,11 @@ def pointer(agent, brief):
     return f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'
 
 
+BOARD_REQUEST = 'The owner asked for a Faceplate board with --dashboard. '
+BOARD_STEP = (BOARD_REQUEST + 'After the plan and any required approval, fit the board to this job using '
+              f'{base_.SCRIPTS.parent / "references/dashboard.md"}. If the board or Faceplate is missing, carry on. ')
+
+
 def review_step(job):
     """The review step the owner chose for the job (review.step), with its reviewer (roles.review): guidance, one line."""
     s = settings_.current(job)
@@ -293,10 +299,10 @@ def review_step(job):
             'none': 'Review: the owner switched the review step off for this job (review.step none): start no reviewer.'}[s.get('review.step')]
 
 
-PLAYBOOK = base_.SCRIPTS.parent / 'SKILL.md'  # the herdr-fleet skill, named in the brief of a lead that may not have it installed
+PLAYBOOK = base_.SCRIPTS.parent / 'SKILL.md'
 
 
-def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude', rex=None):
+def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude', rex=None, dashboard=False):
     """The lead's first brief. key: a Herdr Core job's key, where only the recorded yes counts and workers take --cwd.
     front: a chat outside Herdr is the owner's only contact, reached through <job>/outbox. kind: the lead's CLI; a typed
     lead (any but Claude) has no question card and gets its inbox typed into its pane, so there too only the recorded yes
@@ -388,12 +394,12 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
                'your last message, and the owner answers in your pane. ')
     return (f'Every fleet-job below means {base_.SCRIPTS / "fleet-job"}: the one that started this job, so run it by that path '
             f'(a fleet-job on PATH may be older and lack its commands). '
-            f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and run it with the herdr-fleet skill'
-            + ('. ' if leads_.get(kind).skill else f', whose playbook is {PLAYBOOK}: read it first. ')
+            f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and follow fleet (skill ID herdr-fleet)'
+            + ('. ' if leads_.get(kind).skill else f'. Read {PLAYBOOK} first. ')
             + pstack_.brief_text(job, kind) +
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
-            + reach + ask +
+            + (BOARD_STEP if dashboard else '') + reach + ask +
             f'Answer a worker with: fleet-job tell {job} <agent> "<text>". {workers}'
-            f'A merge or another gate (the herdr-fleet list): {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
+            f'For a merge or any other gate in fleet, {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'
             f'When the job is done or stopped for good, run fleet-job finish {job} "<one line on where it ended>" once.\n')

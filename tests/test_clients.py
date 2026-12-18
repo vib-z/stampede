@@ -109,6 +109,26 @@ class ClientsInSync(unittest.TestCase):
                 self.assertIn(kind, REFUSED.get(backend, {}), f'{backend} does not take {kind}: REFUSED needs the reason start gives')
 
 
+class InstallPreflight(unittest.TestCase):
+    def test_each_client_keeps_an_existing_command_and_names_the_preview(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            check_process_tree(root)
+            for name, row in CLIENTS.items():
+                with self.subTest(client=name):
+                    job = Job(name, row, 'tui', root, WORKERS, HANDED)
+                    command, ran = job.bin / 'stampede', job.home / 'command-was-run'
+                    original = '#!/bin/bash\ntouch "' + str(ran) + '"\n'
+                    command.write_text(original)
+                    command.chmod(0o755)
+                    code, out, err = job.install()
+                    self.assertEqual(code, 0, out + err)
+                    self.assertIn(f'install.sh: {command} kept its existing path', out)
+                    self.assertIn('--dry-run --replace', out)
+                    self.assertEqual(command.read_text(), original)
+                    self.assertFalse(ran.exists())
+
+
 class Outcomes(unittest.TestCase):
     """Every client, on every backend it claims, passes the command contract of O1 to O9 (O9 for bots) against the fakes.
     No agent runs: the agents' own work (plan.md, the worker's file, the commit) is for the live runs (docs/CLIENTS.md)."""
@@ -217,8 +237,11 @@ class Outcomes(unittest.TestCase):
                 self.assertTrue((job.job / 'screen/frame-01.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
             else:
                 self.assertFalse((job.job / 'screen').exists())
-            self.assertIn('plan.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
-            self.assertNotIn('poteto-mode', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text(), 'no pstack on this machine')
+            brief = job.lead_brief()
+            self.assertFalse((job.job / 'dashboard.toml').exists(), 'neither new nor the JSON reads create a board')
+            self.assertNotIn('references/dashboard.md', brief)
+            self.assertIn('plan.md', brief)
+            self.assertNotIn('poteto-mode', brief, 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
                                                              'without it. To use it for coding jobs: claude plugin marketplace add '), 1)
             self.assertEqual(job.marked, str(job.job), 'the job is marked open until finish')
@@ -263,12 +286,16 @@ class Outcomes(unittest.TestCase):
                 out = self.ok(job, 'new')
                 self.assertEqual(out.strip().splitlines()[-1], f'{Job.LEAD} {job.job}')
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
-                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                brief = job.lead_brief()
+                if job.backend != 'native':
+                    self.assertIn('fleet (skill ID herdr-fleet)', brief)
+                self.assertIn(f'"dashboard", {json.dumps(str(job.job))}, "--json"]', (job.job / 'dashboard.toml').read_text())
+                self.assertIn('references/dashboard.md', brief)
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
                 if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
                     if job.on_rex:
                         self.assertIn(f'{Job.LEAD}\thermes\t', (job.job / 'agents.tsv').read_text())
-                        self.assertIn('whose playbook is', brief)
+                        self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
                     else:
                         (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                         self.assertEqual(job.labels(lead)['stampede.kind'], 'hermes')
@@ -280,7 +307,7 @@ class Outcomes(unittest.TestCase):
                     self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                     self.assertEqual(job.inbox(), '', 'never left in its inbox')
                     self.assertIn('fleet-job types each new line of', brief)
-                    self.assertIn('whose playbook is', brief)
+                    self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
                     self.assertNotIn('poteto-mode', brief, 'pstack is for Claude and Codex')
                     continue
                 command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
@@ -295,7 +322,6 @@ class Outcomes(unittest.TestCase):
                     self.assertIn('-m gpt-6.3-astra -c model_reasoning_effort="xhigh"', lead, 'a Claude FLEET_LEAD_MODEL stays with Claude')
                     self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                     self.assertIn('codex-notify', lead)
-                    brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                     self.assertIn('fleet-job types each new line of', brief)
                     self.assertNotIn('typed in your pane', brief)
                     continue
@@ -314,7 +340,6 @@ class Outcomes(unittest.TestCase):
                     self.assertIn('FLEET_LEAD_ALLOW=test-lead-model,gpt-6.3-astra', lead)
                     self.assertIn('-c sandbox_workspace_write.network_access=true', lead)
                     self.assertNotIn('--session-id', lead, 'Codex names its own session')
-                    brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                     self.assertIn('prints APPROVED', brief)
                     self.assertNotIn('typed in your pane', brief)
                     if job.backend == 'native':  # no hooks and no inbox: Core types the news into its terminal
@@ -335,7 +360,7 @@ class Outcomes(unittest.TestCase):
                 self.assertIn('codex-notify', lead)
                 self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                 self.assertEqual(job.inbox(), '', 'never left in its inbox')
-                self.assertIn('fleet-job types each new line of', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
+                self.assertIn('fleet-job types each new line of', brief)
 
     def test_o3_workers(self):
         def check(job):
@@ -475,14 +500,14 @@ class Outcomes(unittest.TestCase):
             if job.on_rex and not job.bot:  # finding F19: no phone, so a merge gate is refused before it is made, and stays the owner's
                 self.refused(job, 'gate', NO_PHONE, 'a merge or a push to the default branch takes a recorded yes')
                 self.assertEqual(list((job.job / 'gates').glob('*.json')), [], 'no gate made')
-                brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                brief = job.lead_brief()
                 self.assertIn('a merge or a push to the default branch takes only a recorded yes', brief)
                 return
             said = self.ok(job, 'gate', 'GATE ' + job.ident)
             self.assertNotIn('typed in your pane', said, 'a merge gate opens only on the recorded yes, for every client')
             self.assertEqual(json.loads((job.job / 'gates' / (job.ident + '.json')).read_text())['kind'], 'merge')
             notice = 'A typed yes does not count on Core; answer in the chat or on the phone that started this job.'
-            brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+            brief = job.lead_brief()
             self.assertIn('A merge and a push to the default branch open only with a gate asked with --kind merge', brief)
             typed = ['typed ' + text for text in ('yes', 'approve', 'go ahead')] if job.on_core else []
             if job.on_core:
@@ -549,6 +574,12 @@ class Outcomes(unittest.TestCase):
             else:
                 self.ok(job, 'tell worker', 'SUBMITTED ' + job.worker)
                 self.assertTrue(any(c.startswith(f'agent prompt {job.worker} Check the path') for c in job.herdr_calls()))
+                code, out, err = self.step(job, 'focused inbox')
+                self.assertEqual(code, 1, out + err)
+                self.assertIn('cannot read the focused prompt', out)
+                self.assertIn('agent read', job.focused_calls)
+                self.assertNotIn('agent prompt', job.focused_calls)
+                self.assertNotIn('send-keys', job.focused_calls)
         self.outcome('O6', check)
 
     def test_o7_finish(self):
@@ -557,6 +588,14 @@ class Outcomes(unittest.TestCase):
             self.ok(job, 'finish again', f'FINISHED {job.job}')
             self.assertFalse(job.marker.exists(), 'finish cleared the marker')
             self.assertEqual((job.job / 'finished').read_text().strip(), SUMMARY)
+            code, out, _ = self.step(job, 'dashboard')
+            row = next(r for r in json.loads(out)['jobs'] if r['folder'] == str(job.job)) if code == 0 else None
+            self.assertEqual(row and (row['state'], row['summary'], row['backend'], row['owner']),
+                             ('done', SUMMARY, job.backend, job.bot or 'local'), 'stampede dashboard reads the finished job')
+            code, out, _ = self.step(job, 'dashboard job')
+            doc = json.loads(out) if code == 0 else {}
+            self.assertEqual((doc.get('state'), doc.get('needs'), {a['state'] for a in doc.get('agents', [])}),
+                             ('done', [], {'done'}), 'the job\'s own board reads it done: every agent, and nothing waits')
             done = self.events(job, 'done')
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')

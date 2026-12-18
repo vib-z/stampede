@@ -53,18 +53,19 @@ stampede config set backend core     # optional: Herdr Core by default (the defa
 Then run the [health check](#health-check), set [your preferences](#your-preferences) with `stampede setup`, and do the [one-time settings](#unattended-agents). Read on here when the installer skips something, or to see what it changes.
 
 **What the installer does.** It makes links (pointers to files), so the files stay in this checkout (your copy of the stampede repo).
-- It links the four skills into `~/.claude/skills/` and `~/.codex/skills/`, each only when `~/.claude` or `~/.codex` exists. A skill is a set of instructions an agent reads. The four are `skills/stampede` (the front door, the part you talk to), `skills/herdr-fleet`, `skills/grokbot-herdr` and `skills/share-plan`.
+- It links the four skills into `~/.claude/skills/` and `~/.codex/skills/`, each only when `~/.claude` or `~/.codex` exists. A skill is a set of instructions an agent reads. The four are `skills/stampede` (the front door, the part you talk to), [fleet](../skills/herdr-fleet/SKILL.md) (the lead's playbook, installed as `herdr-fleet`), `skills/grokbot-herdr` and `skills/share-plan`.
 - It links `scripts/stampede` (also as `fleet-job`, its first name) and every `skills/grokbot-herdr/scripts/herdr-*` helper into `~/.local/bin`.
 - Your PATH (the list of folders your terminal looks in for commands) must hold `~/.local/bin`. If a bot will run stampede over SSH, set it for non-interactive SSH shells too.
 - On Linux, when the machine supports it, it sets up the event relay's schedule for its watchdog and flusher: two systemd timers, or one loop; and, for Rex jobs, the Rex watcher's systemd user service ([LINUX](LINUX.md#the-rex-watcher)). When `--replace` first saves an older unit file of stampede's, it prints `replaced <unit> (stampede's own unit; the old one is in <backup>)`. The rest: [LINUX, the event timers](LINUX.md#the-event-timers). On macOS you load them by hand ([watchdogs](../remote/watchdogs.md)).
 - When it finds the [Rex](REX.md) CLI and your settings file does not set `REX`, it adds one line, `REX='<path>'`, to `~/.config/stampede/config`, so any shell finds Rex ([The Rex CLI](REX.md#the-rex-cli)). It prints `saved REX=<path> in <file> (from <where>)`, or `skip saving REX: <why>` when it cannot (the file cannot be written, or would grow past what the scripts read); with `--dry-run`, `would save ...` takes the place of `saved ...`.
 - It never installs Herdr or an agent CLI. Start each agent CLI once by hand to sign in.
-- Its last two lines are `New jobs run on the Herdr TUI. For Herdr Core or Rex by default: stampede config set backend core (or rex); for one job: stampede new --core (or --rex)` and `Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)`. A `--replace` run that recorded changes in its journal prints its rollback line after them.
+- It prints `New jobs run on the Herdr TUI. For Herdr Core or Rex by default: stampede config set backend core (or rex); for one job: stampede new --core (or --rex)` and `Your preferences, once: stampede setup   (it asks about pstack for coding jobs, the lead, effort, where jobs run and the review step)`. If it kept an existing command, a hint follows. A `--replace` run that recorded changes in its journal prints its rollback line after them.
 
 **Running it again** is safe.
 - A link already in place prints `ok`.
 - When you run it without `--replace` from a checkout Herdr manages (`<plugins>/github-installations/stampede-<id>/<N>-<M>/checkout`), a link to the same file in another `<N>-<M>/checkout` of that same install moves to this checkout, and prints `relinked`. With `--replace`, it backs that link up and replaces it instead. A clone relinks nothing.
 - Anything else at that path prints `skip ... left as is (--replace backs it up and links)`. Your own copy of a skill or helper is never replaced.
+- If `~/.local/bin/stampede` still points elsewhere or is your own file, the final hint names that path and asks you to check `stampede --version`. It prints a command to preview a backup and replacement. The installer checks the path without running the kept command.
 
 **Take over an older install with `--replace`.**
 - Each thing in the way moves into one backup folder for the run: a copy of a command, a link into another checkout, or a real skill folder. The folder is `${XDG_STATE_HOME:-~/.local/state}/stampede/backup-<date>-<time>/`, with a `-2` style suffix when that name is taken. Each thing keeps its path under your home there.
@@ -180,6 +181,7 @@ Run `stampede doctor` after you install, while the Herdr server is running.
 `stampede doctor` checks Python, this checkout (its `VERSION`, and that every module imports), and that `stampede`, `fleet-job` and the `herdr-*` helpers on your PATH point into this checkout.
 It checks your settings files too. While you have none of your own, one `ok` line says so and names `stampede setup` ([Your preferences](#your-preferences)).
 It also says whether [pstack](#pstack) is installed for the agent program that leads your jobs: `ok` when it is found or switched off, a `warn` with the install line when it is missing, never a `PROBLEM`.
+And it names the [Faceplate](DASHBOARD.md) that `stampede dashboard` opens: `ok` with its version, or a `warn` with the install line, never a `PROBLEM`.
 Then it passes on the lines of `herdr-doctor`. You can run `herdr-doctor` alone too; `stampede doctor` passes `--core`, `--tui` and `--rex` on to it.
 
 `herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), Herdr Core when `hc` is on PATH, and [Rex](#rex) when its CLI is found ([how](REX.md#the-rex-cli)).
