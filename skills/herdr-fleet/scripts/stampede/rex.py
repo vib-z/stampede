@@ -244,10 +244,10 @@ def open_pane(job, agent, tab, cwd, argv):
     return session, block
 
 
-def wait_started(session, block, kind, timeout=None):
+def wait_started(session, block, kind, worker=False, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). An agent that reports no status is 'quiet' sooner: once its
+    none at its trust dialog, and a slow start none yet). A lead (not a worker) that reports no status is 'quiet' sooner: once its
     program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
     reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
     A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
@@ -267,7 +267,7 @@ def wait_started(session, block, kind, timeout=None):
             return 'started'
         if (state == 'blocked' and not pressed) or time.monotonic() > deadline:
             return state
-        if not state:
+        if not state and not worker:  # a worker keeps the whole wait: its first record may come late
             shown, empty = quiet_screen(session, block), leads_.get(kind).empty
             if shown != still:
                 still, since = shown, time.monotonic()
@@ -358,7 +358,7 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
       shows on its screen; it counts once the status moves. A draft left in its prompt goes with the line;
     - a lead with no status: only while its program runs and its screen stood still for STILL seconds (and its prompt
       reads empty where it has a reader), the same paste, Enter once it shows; it counts once the screen moves after the
-      Enter. A worker with no status is no live agent.
+      Enter and, where it has a reader, its prompt reads empty again. A worker with no status is no live agent.
     A paste goes only into a program that turned on bracketed paste. After a paste that did not show, or a line that
     did not count, nothing more is typed into the pane until its screen changed (held)."""
     def failed(why):
@@ -366,7 +366,10 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
     try:
         before = status(session, block)
         if held and held.is_file():
-            if screen(session, block) == held.read_text():
+            now, kept = screen(session, block), held.read_text()
+            if not kept:  # held while its screen could not be read: the screen seen now is the one to change
+                held.write_text(now)
+            if not kept or now == kept:
                 return failed('a line stampede pasted may still sit in its prompt: nothing more is typed there until its screen changes')
             held.unlink()
     except RexError as error:
@@ -406,7 +409,19 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
 
 
 def paste(name, session, block, line, empty, before, held):
-    """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none."""
+    """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none. From
+    the moment the paste is sent until the line counts, the pane is held: an empty hold file first, which a failure
+    fills with the screen it saw, and which stays empty when Rex stopped answering (send_locked fills it at its next
+    look), so no way out of here lets a second paste follow."""
+    if held:
+        held.unlink(missing_ok=True)
+    sent = paste_held(name, session, block, line, empty, before, held)
+    if sent[0] and held:
+        held.unlink(missing_ok=True)
+    return sent
+
+
+def paste_held(name, session, block, line, empty, before, held):
     def failed(why, hold=None):
         if hold is not None and held:
             held.write_text(hold)
@@ -424,6 +439,8 @@ def paste(name, session, block, line, empty, before, held):
         return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     if not pastes(session, block):
         return failed('its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing')
+    if held:
+        held.write_text('')
     call(session, block, 'input', {'parts': [{'paste': line}]})
     deadline, now = time.monotonic() + SHOWN_WAIT, shown
     while not shows(shown, now, line):
@@ -439,11 +456,14 @@ def paste(name, session, block, line, empty, before, held):
             return True, 'SUBMITTED ' + name
         return failed(f'status before: {before.get("state")}, now: {after.get("state") or "none"}; the line may sit in its '
                       'prompt: nothing more is typed there until its screen changes', screen(session, block))
+    # With a reader the line counts once its prompt reads empty again; with none, once the screen moved at all, which
+    # cannot tell a line sent from one still in a prompt while something else on the screen moved (docs/REX.md).
     deadline, after = time.monotonic() + SEND_WAIT, now
-    while after == now:
+    while after == now or (empty and not empty(after)):
         if time.monotonic() > deadline:
-            return failed('its screen did not move after the Enter; the line may sit in its prompt: nothing more is typed '
-                          'there until its screen changes', after)
+            return failed(('its prompt still holds text after the Enter' if empty and after != now else
+                           'its screen did not move after the Enter') + '; the line may sit in its prompt: nothing more is '
+                          'typed there until its screen changes', after)
         time.sleep(0.25)
         after = screen(session, block)
     return True, 'SUBMITTED ' + name

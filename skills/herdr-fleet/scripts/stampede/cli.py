@@ -166,9 +166,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     job_.record(job, agent, kind, brief, args)
     read = rex_.registered(job, block)
     retry = f'stampede tell {job} {agent} "Read {brief}"'
-    started = rex_.wait_started(session, block, kind)
-    if started == 'quiet' and not lead:
-        started = ''  # a worker with no status is no live agent: today's NO_STATUS
+    started = rex_.wait_started(session, block, kind, worker=not lead)
     if not read:
         rex_.registered(job, block, rex_.LOOKS)
     if started == 'blocked':

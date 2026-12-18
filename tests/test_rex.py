@@ -1709,6 +1709,29 @@ class AnyLead(JobCase):
         self.assertEqual(self.send(job), (True, 'SUBMITTED lead-demo'))
         self.assertEqual(self.pane()['keys'], ['enter', 'enter'])
 
+    def test_review_r3_a_screen_rex_does_not_give_after_the_paste_still_holds_the_pane(self):
+        code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}, {'records': [{'state': 'working'}]}])
+        self.block(self.lead_block, records=[{'state': 'idle', 'updated_at': 't2'}], screen='> ')
+        real, pasted = rex_.screen, []
+
+        def screen(*args, **kwargs):
+            if pasted:
+                raise rex_.RexError('rex capture did not answer')
+            return real(*args, **kwargs)
+        calls = rex_.call
+        with mock.patch.object(rex_, 'screen', side_effect=screen), \
+                mock.patch.object(rex_, 'call', side_effect=lambda s, b, m, a=None: (pasted.append(m) if m == 'input' else None)
+                                  or calls(s, b, m, a)):
+            ok, line = self.send(job)
+        self.assertEqual((ok, line), (False, 'FAILED lead-demo (rex capture did not answer)'))
+        self.assertEqual(len(self.pane()['sent']), 2, 'its pointer, then this one paste')
+        for _ in range(2):
+            self.assertEqual(self.send(job), (False, 'FAILED lead-demo (a line stampede pasted may still sit in its prompt: nothing '
+                                                     'more is typed there until its screen changes)'))
+        self.assertEqual(len(self.pane()['sent']), 2, 'no second paste while its screen is the one first seen after it')
+        self.block(self.lead_block, screen='> \n(the owner sent or cleared it)')
+        self.assertEqual(self.send(job)[0], True)
+
     def test_with_no_status_it_is_pasted_only_while_its_program_runs_and_its_screen_stands_still(self):
         code, out, job = self.acme(records=[])
         self.assertEqual(code, 0, out)
@@ -1811,6 +1834,16 @@ class StartWait(RexCase):
         self.block(worker, exit={'exit_code': 1})
         self.assertEqual(rex_.wait_started(session, worker, 'acme'), '', 'a program that ended is not quiet')
 
+    def test_review_r6_a_worker_is_never_quiet_and_waits_for_its_first_record(self):
+        mock.patch.object(rex_, 'START_WAIT', 3).start()
+        job, session, worker = self.paned_job('codex', CODEX_EMPTY, ())
+        later = threading.Timer(1, lambda: self.block(worker, records=[{'state': 'idle'}]))
+        later.start()
+        self.addCleanup(later.cancel)
+        self.assertEqual(rex_.wait_started(session, worker, 'codex', worker=True), 'started', 'its first record came after QUIET')
+        job, session, worker = self.paned_job('codex', CODEX_EMPTY, ())
+        self.assertEqual(rex_.wait_started(session, worker, 'codex'), 'quiet', 'a lead at the same screen is quiet')
+
     def test_a_kind_with_a_reader_and_no_status_is_quiet_only_at_a_prompt_that_reads_empty(self):
         mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', empty=lambda shown: shown.endswith('> '))}).start()
         mock.patch.object(rex_, 'START_WAIT', 5).start()
@@ -1829,7 +1862,22 @@ class ReaderNoStatusLead(JobCase):
         super().setUp()
         (self.bin / 'gem').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'gem').chmod(0o755)
-        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', (), first=(), empty=lambda shown: shown.endswith('> '))}).start()
+        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', (), first=(), empty=lambda shown: shown.rstrip('\n').endswith('> '))}).start()
+
+    def test_review_r2_with_a_reader_a_line_counts_only_once_its_prompt_reads_empty_again(self):
+        self.rex_shape(on_start={'': []})
+        with mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):
+            self.assertEqual(self.new('--lead', 'gem')[0], 0)
+        job = self.job_of()
+        block = self.agent_block(job, 'lead-demo')
+        self.block(block, screen='gem ready\n> ')
+        self.rex_shape(on_enter={block: [{'screen': 'gem ready\n> \n> TURN build-x\nclock 10:01'}]})  # moved, line still in it
+        ok, line = rex_.send(job, 'lead-demo', 'TURN build-x', 'gem', lead=True)
+        self.assertEqual((ok, line), (False, 'FAILED lead-demo (its prompt still holds text after the Enter; the line may sit in '
+                                             'its prompt: nothing more is typed there until its screen changes)'))
+        self.block(block, screen='gem ready\n> ')  # the owner sent or cleared it
+        self.assertEqual(rex_.send(job, 'lead-demo', 'TURN build-x', 'gem', lead=True), (True, 'SUBMITTED lead-demo'),
+                         'the fake takes the line on Enter: its prompt reads empty again')
 
     def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
         self.rex_shape(on_start={'': []})
