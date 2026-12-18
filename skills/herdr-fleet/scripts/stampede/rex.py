@@ -244,12 +244,13 @@ def open_pane(job, agent, tab, cwd, argv):
     return session, block
 
 
-def wait_started(session, block, kind='claude', timeout=None):
+def wait_started(session, block, kind, timeout=None):
     """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
     timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). A kind with no prompt reader (leads.get) that reports no status
-    is 'quiet' sooner: once its program runs and its screen stood still for QUIET seconds, it is as started as stampede
-    can tell, and is typed into by the rules for a lead with no status (send). A Claude agent's screen is read too until
+    none at its trust dialog, and a slow start none yet). An agent that reports no status is 'quiet' sooner: once its
+    program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
+    reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
+    A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
     its pane works: on Claude's MCP prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc
     once, never twice; after that key blocked is the answer only at the timeout, since a blocked record may still be the
     prompt's own. No other kind ever gets that key, whatever its screen reads."""
@@ -266,11 +267,11 @@ def wait_started(session, block, kind='claude', timeout=None):
             return 'started'
         if (state == 'blocked' and not pressed) or time.monotonic() > deadline:
             return state
-        if not state and not leads_.get(kind).empty:
-            shown = quiet_screen(session, block)
+        if not state:
+            shown, empty = quiet_screen(session, block), leads_.get(kind).empty
             if shown != still:
                 still, since = shown, time.monotonic()
-            elif shown is not None and time.monotonic() - since >= QUIET:
+            elif shown is not None and time.monotonic() - since >= QUIET and (not empty or empty(shown)):
                 return 'quiet'
         time.sleep(0.5)
 
@@ -278,6 +279,10 @@ def wait_started(session, block, kind='claude', timeout=None):
 def unseen(agent, kind, started):
     """The one line new and start print for a lead stampede cannot fully see (wait_started said started or quiet), '' for
     one that reports its status and has a prompt reader."""
+    if started == 'quiet' and leads_.get(kind).empty:
+        return (f'{agent} reports no status to Rex, so stampede cannot see whether it works or waits at a dialog: it pastes a '
+                f'line only while its program runs, its screen stands still and its prompt reads empty, and presses Enter only '
+                f'once the paste shows')
     if started == 'quiet':
         return (f'{agent} reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a draft: '
                 f'it pastes a line only while its program runs and its screen stands still, presses Enter only once the paste '

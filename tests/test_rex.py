@@ -10,7 +10,7 @@ from test_core import CoreCase, ROOT, SHA, git  # noqa: E402
 from quiet import setUpModule, tearDownModule  # noqa: E402,F401
 from test_core_relay import Shell  # noqa: E402
 from stampede import agents as agents_, cli as cli_, gates as gates_, herdrapi as herdrapi_, hooks as hooks_, job as job_, owner as owner_, rex as rex_, \
-    settings as settings_, tui as tui_  # noqa: E402
+    settings as settings_, tui as tui_, leads as leads_  # noqa: E402
 
 FAKE_REX = ROOT / 'tests/fake_rex.py'
 CODEX_EMPTY = '› Ask Codex to do anything\n\n  ? for shortcuts'
@@ -1708,6 +1708,40 @@ class StartWait(RexCase):
         job, session, worker = self.paned_job('acme', '', ())
         self.block(worker, exit={'exit_code': 1})
         self.assertEqual(rex_.wait_started(session, worker, 'acme'), '', 'a program that ended is not quiet')
+
+    def test_a_kind_with_a_reader_and_no_status_is_quiet_only_at_a_prompt_that_reads_empty(self):
+        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', empty=lambda shown: shown.endswith('> '))}).start()
+        mock.patch.object(rex_, 'START_WAIT', 5).start()
+        started, took, keys, _ = self.wait('gem', 'gem ready\n> ')
+        self.assertEqual((started, keys), ('quiet', []))
+        self.assertLess(took, 2)
+        mock.patch.object(rex_, 'START_WAIT', 1).start()
+        for screen in ('Do you trust the files in this folder?', '> my draft'):
+            self.assertEqual(self.wait('gem', screen)[0], '', screen)
+
+
+class ReaderNoStatusLead(JobCase):
+    """A lead whose prompt stampede reads and that reports no status (Gemini with no hooks): STARTED, told the truth."""
+
+    def setUp(self):
+        super().setUp()
+        (self.bin / 'gem').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'gem').chmod(0o755)
+        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', (), first=(), empty=lambda shown: shown.endswith('> '))}).start()
+
+    def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
+        self.rex_shape(on_start={'': []})
+        with mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):
+            code, out, err = self.new('--lead', 'gem')
+        self.assertEqual(code, 0, out + err)
+        line = ('lead-demo reports no status to Rex, so stampede cannot see whether it works or waits at a dialog: it pastes a '
+                'line only while its program runs, its screen stands still and its prompt reads empty, and presses Enter only '
+                'once the paste shows')
+        self.assertEqual(out.strip().splitlines()[-2:], [line, f'lead-demo {self.job_of()}'])
+        self.assertNotIn('draft', line)
+        with mock.patch.object(rex_, 'screen', return_value='Do you trust the files in this folder?'):
+            code, out, err = self.new('--lead', 'gem', name='demo2')
+        self.assertIn('NO_STATUS lead-demo2: no status yet after', out)
 
 
 class Watch(JobCase):

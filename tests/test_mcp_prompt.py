@@ -106,7 +106,7 @@ class Rex(RexCase):
             self.rex_shape(on_enter={worker: on_enter})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            started = rex_.wait_started(session, worker)
+            started = rex_.wait_started(session, worker, 'claude')
         return started, out.getvalue(), self.rex_state()['blocks'][worker]['keys']
 
     def test_the_prompt_gets_one_esc_whatever_status_rex_shows_then_the_brief_runs(self):

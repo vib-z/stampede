@@ -40,7 +40,7 @@ rex --autostart=false capture -s <session> -b <block> --trim
 ## Wait and talk
 
 - Never sleep or poll. With nothing else to do, end your turn: your hooks wake you when a line lands in your inbox. When they miss one, the Rex watcher adds an `UNREAD` line to that file, so they fire again and hand you every line you missed.
-- A lead other than Claude has no hooks: once you are idle, fleet-job types each new line of your inbox into your pane as one prompt, marked `[fleet-job inbox for <you>, not typed by the owner]`. End your turn to get them. If your CLI reports no status to Rex, fleet-job types only while your screen stands still: end your turn and print nothing more.
+- A lead other than Claude has no hooks: once you are idle, fleet-job types each new line of your inbox into your pane as one prompt, marked `[fleet-job inbox for <you>, not typed by the owner]`. End your turn to get them. If your CLI reports no status to Rex, fleet-job types only while your screen stands still (and your prompt reads empty, where it can read it): end your turn.
 - A `TURN` or `GONE` line ending `(heard from Rex: ...)` was written by the Rex watcher, because the worker's own hook wrote none in time. It means the same, and each turn or end gets one line.
 - You to a worker: `stampede tell <job> <agent> "<one line pointing at a file>"`. A Claude worker gets it in its inbox. A Codex worker gets it typed in, and only at an empty prompt while idle or done, never while it works, and never in the pane the owner looks at: `FAILED <name> (<why>)` means nothing was typed. Tell it again after its turn.
 - A worker to you: `stampede tell <job> lead "<name>: <one line> <result file>"`.
