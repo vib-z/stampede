@@ -1678,6 +1678,15 @@ class LeadChoice(unittest.TestCase):
         self.assertEqual(out, 'BLOCKED lead-fix-login-bug: its brief pointer did not go in (not ready in 0.2 s: busy, at a dialog or with a '
                               f'draft in its prompt); fix that, then stampede tell {job} lead "Read {job / "briefs/lead-fix-login-bug.md"}"\n')
 
+    def test_a_lead_found_ready_only_after_the_wait_gets_no_pointer_either(self):
+        """The review's R4, at the recheck: a look that ends after the wait does not count, even when it finds the lead ready."""
+        from unittest import mock
+        with mock.patch.object(tui_, 'POINTER_WAIT', 0.2), mock.patch.object(tui_, 'ready', side_effect=lambda *_: time.sleep(0.3) or True):
+            out, job, _ = self.new(kind='grok')
+        self.assertEqual(self.code, 1)
+        self.assertFalse(self.sent.exists())
+        self.assertTrue(out.startswith('BLOCKED lead-fix-login-bug: its brief pointer did not go in (not ready in 0.2 s'), out)
+
     def test_a_herdr_that_does_not_answer_blocks_the_pointer(self):
         from unittest import mock
         with mock.patch.object(tui_, 'ready', side_effect=ValueError('herdr agent get timed out')):

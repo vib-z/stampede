@@ -48,13 +48,16 @@ def check_kind(kind):
 def type_pointer(job, agent, who, brief, pointer, kind):
     """A typed lead's brief pointer, typed now rather than left in its inbox for the deliverer, so a failure shows here.
     It waits up to POINTER_WAIT seconds for the lead to be ready (see ready: idle or done, and its prompt empty where
-    its row has a reader, else a still screen), then types: herdr-send's SUBMITTED line. Not ready by then, Herdr not
+    its row has a reader, else a still screen), then types: herdr-send's SUBMITTED line. Not seen ready by then, Herdr not
     answering, or a send that fails: 1 and a BLOCKED line with the tell that hands the brief over, nothing typed."""
     deadline = time.monotonic() + POINTER_WAIT
     try:
-        while not ready(agent, kind):
-            if time.monotonic() >= deadline:
+        while True:
+            found = ready(agent, kind)
+            if time.monotonic() >= deadline:  # a look that ends after the wait does not count, ready or not
                 raise ValueError(f'not ready in {POINTER_WAIT} s: busy, at a dialog or with a draft in its prompt')
+            if found:
+                break
             time.sleep(1)
         submitted, said = herdr_send(job, agent, pointer)
     except ValueError as error:
