@@ -15,7 +15,7 @@ def refusal(job, folder, brief_text):
     """Why folder cannot be a clean room for this brief, as one line; None when it can.
     Refused: inside a git work tree; inside the job folder or the job's repo; one of INSTRUCTIONS in it or in any folder
     above it; not empty, unless its BRIEF.md is this brief (the same room, started again); a brief that names a path
-    inside the job's repo or the job folder, absolute or from ~."""
+    inside the job's repo or the job folder, absolute or from ~, by its spelling or, for a path that exists, its identity."""
     folder = Path(folder).expanduser().resolve()
     project = {what: (root.absolute(), root.resolve()) for what, root in  # as the job records it, and resolved
                (('the job folder', Path(job).expanduser()), ("the job's repo", job_.workdir(job).expanduser()))}
@@ -36,7 +36,7 @@ def refusal(job, folder, brief_text):
     if folder.is_dir() and not (brief.is_file() and brief.read_text() == brief_text) and any(not own(p) for p in folder.iterdir()):
         return f'{folder} is not empty: a clean room starts empty (or holds this same brief as {BRIEF}); give a new or empty folder'
     for what, roots in project.items():
-        root = next((r for r in roots if named(brief_text, r)), None)
+        root = next((r for r in roots if named(brief_text, r)), None) or (roots[1] if points(brief_text, roots[1]) else None)
         if root:
             return (f'the brief names a path inside {what} ({root}): a clean room gets the facts, never a path into the project; '
                     'take the path out of the brief')
@@ -63,6 +63,12 @@ def named(text, root):
     home = Path.home().resolve()
     forms |= {'~/' + str(Path(f).relative_to(home)) for f in forms if Path(f) != home and home in Path(f).parents}
     return any(re.search(re.escape(f) + r'(?![\w-]|\.\w)', text) for f in forms)
+
+
+def points(text, root):
+    """True when an absolute or ~/ path in text exists and is root or inside it by file identity (another spelling)."""
+    paths = (Path(p.rstrip('.,;:')).expanduser() for p in re.findall(r'(?<![\w.~/-])~?/[^\s`\'"()<>\[\]]+', text))
+    return any(p.exists() and inside(p, root) for p in paths)
 
 
 def prepare(job, agent, folder, brief, kind=None):

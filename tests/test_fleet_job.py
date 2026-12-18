@@ -470,10 +470,10 @@ class Fixes(unittest.TestCase):
 
 class CleanRoomTui(unittest.TestCase):
     """start --clean-room on the Herdr TUI: the pane's shell already sits in the room."""
-    def start(self, job, room, foreground, kind='claude', brief=None, opened=None):
+    def start(self, job, room, foreground, kind='claude', brief=None, opened=None, start_error=None):
         import contextlib, io
         from unittest import mock
-        herdr, log = fake_herdr(opened or room, foreground=foreground)
+        herdr, log = fake_herdr(opened or room, foreground=foreground, start_error=start_error)
         brief = brief or valid_brief(job, 'design-a')
         with mock.patch.dict(os.environ, {'HERDR': herdr}), contextlib.redirect_stdout(io.StringIO()):
             cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
@@ -511,6 +511,29 @@ class CleanRoomTui(unittest.TestCase):
             self.start(job, room, room, opened=room.parent)
         self.assertIn(f'was opened in {room.parent}', str(refused.exception))
         self.assertEqual(list(room.iterdir()), [], 'its reopen record would bring it back outside the room')
+
+
+    def test_r2_7_a_refused_second_start_leaves_the_live_worker_s_room_and_hooks(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        a, b = (Path(tempfile.mkdtemp()).resolve() / name for name in ('a', 'b'))
+        for room in (a, b):
+            room.mkdir()
+        self.start(job, a, a)
+        rooms, hooks = (job / 'rooms.json').read_text(), (job / 'hooks/design-a.json').read_text()
+        for code in ('pane_not_at_prompt', 'agent_name_taken'):
+            with self.subTest(code=code), self.assertRaises(herdrapi_.HerdrError):
+                self.start(job, b, b, start_error=code)
+            self.assertEqual((job / 'rooms.json').read_text(), rooms)
+            self.assertEqual((job / 'hooks/design-a.json').read_text(), hooks)
+
+    def test_r2_new_a_pane_in_the_room_by_another_spelling_is_the_room(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve() / 'a'
+        room.mkdir()
+        if not (room.parent / 'A').exists():
+            self.skipTest('this volume is case-sensitive')
+        self.start(job, room.parent / 'A', room, opened=room)
+        self.assertEqual(json.loads((job / 'rooms.json').read_text()), {'design-a': str(room.parent / 'A')})
 
 
 class ReviewRound1(unittest.TestCase):

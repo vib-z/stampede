@@ -32,11 +32,11 @@ Write it once in `<job>/briefs/rethink.md`. Each room gets its own copy as `BRIE
 
 ## The rooms
 
-- **Two or three.** One gives no choice; four is too many to read.
+- **Two or three.** One gives no choice; four is too many.
 - **Different models.** Say one Claude, one Codex, a third on another model of either.
 - **Named by letter:** `rethink-a`, `rethink-b`, `rethink-c`, so the side-by-side hides which model made which; keep the models in `plan.md`.
 - **One folder each,** empty, outside every repo and the job folder, under no `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`. stampede refuses one that fails, before it makes anything.
-- **Under a trusted folder.** Put the rooms under the folder both CLIs already trust, the setting `trust_root` (default `~/code`), for example `~/code/rooms/<topic>/a`. On Rex and Herdr Core nobody can clear a trust dialog, so a room outside it may never start.
+- **Under a trusted folder.** Put the rooms under the folder both CLIs trust, the setting `trust_root` (default `~/code`), for example `~/code/rooms/<topic>/a`. On Rex and Herdr Core nobody can clear a trust dialog, so a room outside it may never start.
 
 `rethink` is no built-in role, so a room takes `roles.default` unless you name its kind and model on the start line: name them.
 
@@ -67,7 +67,7 @@ What each start does:
 - records the room in `<job>/rooms.json`;
 - for a Claude room, turns off every project MCP server of the folders above the room, in `<room>/.claude/settings.local.json` (`disabledMcpjsonServers`), so Claude never stops at its prompt about one. To turn one on, delete its name from that file.
 
-The same room started again with the same brief is allowed. You may also pass the room's own `BRIEF.md` as `--brief`. Started without `--clean-room`, that name is an ordinary worker again.
+The same room started again with the same brief is allowed. You may pass the room's own `BRIEF.md` as `--brief`. Started without `--clean-room`, that name is an ordinary worker again.
 
 ## What each room writes
 
@@ -81,7 +81,7 @@ On the TUI and Rex, a Claude room that stops without a done report is sent back 
 
 ## While they work
 
-- **Wait. Do not steer.** A hint from you carries the project's context into the room. Answer only its questions, with facts, not with how the project does it today.
+- **Wait. Do not steer.** A hint carries the project's context into the room. Answer only its questions, with facts, not with how the project does it today.
 - `stampede tell <job> rethink-a "..."` reaches a room as it reaches any agent.
 - Never copy project files into a room or point one at the repo.
 
@@ -89,9 +89,9 @@ On the TUI and Rex, a Claude room that stops without a done report is sent back 
 
 When every room has reported:
 
-1. Read each `REPORT.md` and open each prototype or spec.
+1. Read each `REPORT.md`; open each prototype or spec.
 2. Write one page for the owner, `<job>/rethink-options.md`: for each room, by letter only, the direction in three to five lines, what it would change for the people it is for, what it would cost, and a link to its folder.
-3. Add one line on what the rooms agree on: usually the strongest signal.
+3. Add one line on what the rooms agree on: the strongest signal.
 4. Post it to the owner: `stampede post <job> "Three directions for <topic>: pick one" --file <job>/rethink-options.md`.
 
 Do not say which model made which until the owner has picked.
@@ -110,15 +110,15 @@ The rooms never saw the project. The project's lead does:
 2. The project's lead maps it onto the real code, the real constraints and the team's decisions, and says what fits, what does not, and what it would cost.
 3. From there it is ordinary work, in the project, with the usual gates.
 
-Keep the room folders until the job is finished: they record where the direction came from.
+Keep the room folders until the job is finished: they show where the direction came from.
 
 ## The limits
 
 A room is a clean start, not a sandbox.
 
-- The agent can still open any path it learns of. Nothing stops it reading the repo if it guesses the path.
+- The agent can still open any path it learns of, the repo too if it guesses its path.
 - It carries what its CLI loads for every session of yours: your user-level instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`), your skills and plugins, your MCP servers. An `.mcp.json` in a folder above the room is turned off for a Claude room, as above, not for a Codex room.
-- Its hooks still name the job folder: that is how the lead hears of its turns and its report. Nothing stampede says to the agent names the job folder or the repo.
+- Its hooks still name the job folder, in the agent's settings and, on Rex, in the pane's environment: that is how the lead hears of its turns and its report. Nothing stampede says to the agent names the job folder or the repo.
 
 **Check a room afterwards** from its own session log:
 

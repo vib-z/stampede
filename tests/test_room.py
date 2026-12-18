@@ -131,6 +131,17 @@ class Rules(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn("the brief names a path inside the job's repo", self.refusal(self.root / 'rooms/a', BRIEF + text))
 
+    def test_r2_3_a_brief_naming_a_repo_file_by_another_spelling(self):
+        project = self.root / 'Project'
+        project.mkdir()
+        (project / 'README.md').write_text('x\n')
+        (self.job / 'workdir').write_text(str(project) + '\n')
+        if not (self.root / 'PROJECT').exists():
+            self.skipTest('this volume is case-sensitive')
+        refused = self.refusal(self.root / 'rooms/a', BRIEF + f'See {self.root}/PROJECT/README.md.')
+        self.assertIn("the brief names a path inside the job's repo", refused)
+        self.assertIsNone(self.refusal(self.root / 'rooms/a', BRIEF + f'See {self.root}/PROJECTS/none.md.'))
+
     def test_f5_a_room_s_report_sits_in_the_room(self):
         folder = self.root / 'rooms/a'
         _, _, reports = room_.enter(self.job, 'design-a', 'claude', folder, self.brief(), ['notes/r.md'])

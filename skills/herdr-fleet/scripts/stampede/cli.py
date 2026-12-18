@@ -63,6 +63,8 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         raise ValueError(f'{kind} runs only as a handed agent of a Herdr Core job (start --pane in a job made with new --core), '
                          'whose follower tells its turns; on a Herdr TUI job start it by hand')
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
+    hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal
+    before = (room_.of(job, agent), hooks.read_text() if hooks.is_file() else None)
     if room is not None:
         tui_.pane_room(pane, room)
         _, brief, reports = room_.enter(job, agent, kind, room, brief, reports)
@@ -73,9 +75,15 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=yolo_in)
         herdrapi_.herdr('pane', 'rename', pane, agent)
         blocked = tui_.launch(agent, kind, pane, args)
-    except BaseException:
+    except BaseException as error:
         if previous is not None:  # the switch never happened: the brief goes back to the CLI agents.tsv and reopen.sh name
             Path(brief).write_text(previous)
+        if getattr(error, 'code', None) in tui_.STARTED_NOTHING:  # a live worker of this name keeps its room and hooks
+            room_.record(job, agent, before[0])
+            if before[1] is None:
+                hooks.unlink(missing_ok=True)
+            else:
+                hooks.write_text(before[1])
         raise
     snapshot = str(base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-reopen-snapshot')
     subprocess.run([snapshot, 'record', str(job), agent, kind, str(brief), '--', *args], check=True)

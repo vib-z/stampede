@@ -367,6 +367,9 @@ def mcp_skipped(agent):
     return True
 
 
+STARTED_NOTHING = ('pane_not_at_prompt', 'agent_name_taken', 'pane_not_found')  # Herdr's answers to an agent start that started no agent
+
+
 def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
     when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call
@@ -409,7 +412,8 @@ def pane_room(pane, room):
     one the reopen record keeps, so a pane cd'd into the room would come back in the repo."""
     got, room = herdrapi_.herdr('pane', 'get', pane)['pane'], Path(room).expanduser().resolve()
     opened, live = (Path(got[k]).resolve() if got.get(k) else None for k in ('cwd', 'foreground_cwd'))
-    if opened != room or live != room:
+    same = lambda f: f == room or (f is not None and f.exists() and room.exists() and os.path.samefile(f, room))
+    if not (same(opened) and same(live)):
         unknown = 'an unknown folder'
         raise ValueError(f'pane {pane} was opened in {opened or unknown} and its shell is in {live or unknown}, not {room}: '
                          'open a pane in the room (herdr pane split --cwd <room>), then start again')
