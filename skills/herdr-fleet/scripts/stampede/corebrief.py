@@ -5,9 +5,10 @@ from pathlib import Path
 from . import base as base_, agents as agents_, gates as gates_, pstack as pstack_
 
 
-def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False):
+def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False, seen=True):
     """The lead's first brief on a native job. front: the chat that started it is the owner's only contact, through
-    <job>/outbox; with no hooks on Core, nothing turns a question card or a file-send tool into a post."""
+    <job>/outbox; with no hooks on Core, nothing turns a question card or a file-send tool into a post. seen: False for
+    a lead whose CLI may report no status to Core, which then types no child's note into it: its brief says how to wait."""
     s, job = 'stampede', Path(job)
     gate = (f'Write the plan, then end your turn: the owner reviews it and {s} approve wakes you.' if review
             else 'Write the plan, then go: do not stop for approval.')
@@ -44,7 +45,11 @@ def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False):
             'child\'s news and each message), and that wakes you. hc wait --children any --timeout <seconds> is only for blocking inside a command; '
             f'an answer whose reason is timeout is a check-in, not news. On each child\'s note, run {s} next {job} to start what '
             'waits.\n'
-            f'{agents_.review_step(job)}\n'
+            + ('' if seen else 'If hc get $HC_TERMINAL_ID shows no status for you, your CLI reports none to Herdr Core, so Core types '
+               'no child\'s note into this terminal: to wait, run hc wait --children any --timeout 600 and read its answer (reason '
+               'children or message is news, timeout a check-in), then run it again while children work. A message to you is still '
+               'typed in.\n')
+            + f'{agents_.review_step(job)}\n'
             f'Each helper writes its result in a file under {job / "reports"} and sends you one line with the path: read the file.\n'
             f'Talk to a child with hc send <address> "<text>" or {s} tell {job} <name> "<text>". See the tree with {s} tree {job}.\n'
             'Run a CI wait or a build as a plain child: hc run --bg -- <command>. Its end comes to you as a note.\n'

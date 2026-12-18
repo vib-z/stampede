@@ -30,6 +30,7 @@ A job runs on the Herdr TUI (Herdr's window, with tabs and panes) by default. It
 - **You, the owner,** ask, answer questions and give every gate's yes.
 - **The front door** is the chat or bot you talk to. It writes the ask, runs `stampede new --core`, passes your words to the lead with `stampede tell <job> lead "..."` and records a gate's yes with `approve-gate`. It reads the lead or a helper with `hc read <address>`, and never types into one. A chat outside Herdr adds `--front-door`, as on the TUI ([Front door](CORE-NATIVE.md#front-door)).
 - **The lead** is the root of the tree: one Core terminal with no parent, one per job. The space has no terminal of its own: its name is the lead's `stampede.space` label.
+  The lead may be any agent CLI on `PATH` (`--lead <cli>`); Claude and Codex are recommended. A lead that reports no status to Core still runs the job, with what that costs said in [A lead of any CLI](CORE-NATIVE.md#a-lead-of-any-cli).
 - **Helpers** are the lead's real Core children, started with `stampede start`: Claude, Codex or any program. A helper may start its own helpers, at any depth.
 - Core ends a branch of the tree when its parent ends, unless a helper was started with `--outlive-parent`.
   Core sets a parent only once, so such a helper still names its old parent after a lead is reopened. `stampede tree` shows it at depth 1 as `outlived <its old parent>`. The cap counts it, and closing the whole job ends it with the rest.
