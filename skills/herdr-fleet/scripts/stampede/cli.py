@@ -646,7 +646,7 @@ def parse_and_run(argv):
                              'board (<job>/dashboard.toml, which new writes and the lead fits to the job): its gates waiting for\n'
                              'your yes, its agents, their reports and its newest lines. Without faceplate on PATH, or with the\n'
                              'setting dashboard.app = "text", the same print as text. It only reads the job folders (and the\n'
-                             'briefs a job lists), and writes a job\'s board when it has none. Exit 0, 2 for a path that is not a\n'
+                             'briefs and reports a job lists), and writes a job\'s board when it has none. Exit 0, 2 for a path that is not a\n'
                              'job folder; once Faceplate opens, its own exit code.')
     p.add_argument('job', nargs='?', help='a job folder: its own board (default: every job)')
     p.add_argument('--text', action='store_true', help='print as text and never open the board')

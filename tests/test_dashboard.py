@@ -124,12 +124,12 @@ class Dashboard(unittest.TestCase):
              ('build-cli', 'claude')))
         folder = self.job('2026-01-01-local-api', now - 3600, {
             'agents.tsv': tsv, 'gates/aaaaaaaaaaaa.json': json.dumps(gate),
-            'reports/build-api.md': '# build-api\nStatus: DONE\n', 'reports/cli-pass-2.md': 'Status: DONE\n',
-            'hooks/build-cli.json': json.dumps({'kind': 'claude', 'reports': ['reports/cli-pass-2.md']}),
+            'reports/build-api.md': '# build-api\nStatus: DONE\n', 'reports/cli-full.md': '# draft\n', 'reports/cli-pass-2.md': 'Status: DONE\n',
+            'hooks/build-cli.json': json.dumps({'kind': 'claude', 'reports': ['reports/cli-full.md', 'reports/cli-pass-2.md']}),
             'questions/review-api.md': '# Questions from review-api\n\nWhich branch do I review?\n',
             'outbox.log': '001 post PLAN READY\n002 question Which model?\n',
             'inbox.log': 'TURN lead-api\nREPORT reports/build-api.md\nTURN build-api DONE\nQUESTION review-api: Which branch do I review?\n'
-                         'TURN build-docs\n' + ''.join(f'line {n}\n' for n in range(20))}, changed=now - 60)
+                         'TURN build-docs\nREPORT reports/cli-pass-2.md\n' + ''.join(f'line {n}\n' for n in range(20))}, changed=now - 60)
         result = self.run_stampede(str(folder), '--json')
         self.assertEqual(result.returncode, 0, result.stderr)
         doc = json.loads(result.stdout)
@@ -142,8 +142,9 @@ class Dashboard(unittest.TestCase):
                           'build-cli': 'done'})
         self.assertEqual((agents['build-api']['status'], agents['build-api']['report'], agents['build-api']['last']),
                          ('DONE', str(folder / 'reports/build-api.md'), 'TURN build-api DONE'))
-        self.assertEqual((agents['build-cli']['status'], agents['build-cli']['report']), ('DONE', str(folder / 'reports/cli-pass-2.md')),
-                         'the report its start recorded')
+        self.assertEqual((agents['build-cli']['status'], agents['build-cli']['report'], agents['build-cli']['last']),
+                         ('DONE', str(folder / 'reports/cli-pass-2.md'), 'REPORT reports/cli-pass-2.md'),
+                         'of the reports its start recorded, the one with a Status, and its REPORT line')
         self.assertEqual((agents['review-api']['kind'], agents['review-api']['report'], agents['review-api']['last']),
                          ('codex', '', 'QUESTION review-api: Which branch do I review?'))
         self.assertEqual(agents['lead-api']['last'], '001 post PLAN READY', "the lead's newest post, not its question")
@@ -157,16 +158,17 @@ class Dashboard(unittest.TestCase):
         tsv = ''.join(f'{name}\tclaude\t\t\t\n' for name in ('lead-web', 'build-web', 'build-css', 'review-web'))
         folder = self.job('2026-01-01-local-web', time.time() - 600, {
             'agents.tsv': tsv, 'reports/build-web.md': 'Status: DONE\n', 'reports/review-web.md': '# r\nStatus: FINDINGS\n',
-            'inbox.log': 'GONE build-css prompt_input_exit (heard from Rex: ended)\n',
+            'inbox.log': 'TURN review-web\n',
             'rex.json': json.dumps({'agents': {'lead-web': {'block': 'block:1'}, 'build-web': {'block': 'block:2'},
                                                'build-css': {'block': 'block:3'}}}),
             'rex-events.json': json.dumps({'block:1': {'state': 'blocked'}, 'block:2': {'state': 'working'},
-                                           'block:3': {'state': 'working', 'ended': True}}),
+                                           'block:3': {'state': 'working', 'ended': True, 'seq': 2}}),
             'gates/aaaaaaaaaaaa.json': json.dumps({'gate': 'aaaaaaaaaaaa', 'action': 'deploy', 'pr': None, 'sha': 'a' * 40, 'route': 'local'})})
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
         self.assertEqual({a['name']: a['state'] for a in doc['agents']},
                          {'lead-web': 'blocked', 'build-web': 'working', 'build-css': 'idle', 'review-web': 'done'},
-                         'the pane says working after a DONE report: a builder fixing review findings; an ended pane is not working')
+                         'the pane says working after a DONE report: a builder fixing review findings; an ended pane is not working, '
+                         'with no GONE line as for the lead')
         self.assertEqual([n['label'] for n in doc['needs']], ['you'])
         (folder / 'finished').write_text('shipped\n')
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
@@ -176,14 +178,16 @@ class Dashboard(unittest.TestCase):
         nodes = {name: {'name': name, 'role': role, 'kind': kind, 'brief': '', 'state': state, **extra}
                  for name, role, kind, state, extra in (('lead-core', 'lead', 'codex', 'live', {}),
                                                         ('build-core', 'helper', 'claude', 'live', {'report': 'reports/core-a.md'}),
-                                                        ('watch-ci', 'helper', 'program', 'exited', {}),
+                                                        ('watch-ci', 'helper', 'program', 'exited', {'exit_code': 0}),
+                                                        ('watch-site', 'helper', 'program', 'exited', {'exit_code': 1}),
                                                         ('build-gone', 'helper', 'claude', 'failed', {}))}
         folder = self.job('2026-01-01-local-core', time.time() - 60, {'backend': 'native', 'tree.json': json.dumps({'nodes': nodes}),
                                                                      'reports/core-a.md': 'Status: DONE\n'})
         doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
         self.assertEqual([(a['name'], a['kind'], a['state'], a['age']) for a in doc['agents']],
                          [('lead-core', 'codex', 'working', '1m'), ('build-core', 'claude', 'done', '1m'),
-                          ('watch-ci', 'program', 'idle', '1m'), ('build-gone', 'claude', 'error', '1m')],
+                          ('watch-ci', 'program', 'idle', '1m'), ('watch-site', 'program', 'error', '1m'),
+                          ('build-gone', 'claude', 'error', '1m')],
                          'an ended terminal is not working, and a node with no file of its own takes the job\'s time')
 
     def test_new_writes_the_job_its_board_and_never_replaces_the_one_the_lead_fitted(self):

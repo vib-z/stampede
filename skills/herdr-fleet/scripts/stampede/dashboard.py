@@ -126,8 +126,8 @@ def report_status(path):
 
 def members(folder):
     """name -> {kind, brief, reports, ended}: agents.tsv (the Herdr TUI, Rex and Core relay), then the nodes of a native
-    job's tree.json, whose state says when an agent's terminal ended ('' while it lives). reports: the report paths its
-    start recorded (hooks/<name>.json, a node's report), then reports/<name>.md."""
+    job's tree.json, whose state says when an agent's terminal ended ('' while it lives, failed for a non-zero exit).
+    reports: the report paths its start recorded (hooks/<name>.json, a node's report), as recorded, then reports/<name>.md."""
     found = {name: {'kind': row['kind'], 'brief': row['brief'], 'reports': [], 'ended': ''}
              for name, row in job_.agent_rows(folder).items()}
     nodes = read_json(folder / 'tree.json').get('nodes')
@@ -136,31 +136,36 @@ def members(folder):
             entry = found.setdefault(name, {'kind': str(node.get('kind') or ''), 'brief': str(node.get('brief') or ''),
                                             'reports': [], 'ended': ''})
             entry['reports'] += [str(node['report'])] if node.get('report') else []
-            entry['ended'] = '' if node.get('state') in (None, '', 'live', 'starting') else str(node['state'])
+            failed = node.get('state') == 'failed' or node.get('exit_code') not in (None, 0)
+            entry['ended'] = '' if node.get('state') in (None, '', 'live', 'starting') else 'failed' if failed else str(node['state'])
     for name, entry in found.items():
         recorded = read_json(folder / 'hooks' / (name + '.json')).get('reports')
-        entry['reports'] = [folder / str(r) for r in (recorded if isinstance(recorded, list) else []) + entry['reports']]
-        entry['reports'].append(folder / 'reports' / (name + '.md'))
+        entry['reports'] = [str(r) for r in (recorded if isinstance(recorded, list) else [])] + entry['reports'] + [f'reports/{name}.md']
     return found
 
 
 def agents(folder, done):
     """Each agent of the job (members), the lead first, as the board reads it: {name, kind, state, since, age, last, status,
     report}. state in Faceplate's words, the first that holds: done (the job finished), the Rex pane's own state while it
-    lives, error (a native terminal that failed), done (its report has a Status), idle (its terminal ended, or its newest
-    line is a TURN or GONE), else working. last: its newest line; the lead's, its newest post."""
+    lives, error (a native terminal that failed), done (a report has a Status), idle (its pane or terminal ended, or its
+    newest line is a TURN or GONE), else working. report: the first with a Status, else the first there. last: its newest
+    line (one that names it, or a REPORT of one of its reports); the lead's, its newest post."""
     lines = inbox_lines(folder, keep=None)
     posts = [row for row in inbox_lines(folder, 'outbox.log', keep=None) if row.split()[1:2] == ['post']]
     panes, live = read_json(folder / 'rex.json').get('agents', {}), read_json(folder / 'rex-events.json')
     lead, now, found = job_.roster(folder)[1], time.time(), []
     for name, cells in members(folder).items():
-        report = next((path for path in cells['reports'] if path.is_file()), cells['reports'][-1])
+        paths = [folder / r for r in cells['reports']]
+        report = next((path for path in paths if report_status(path)), None) or next((path for path in paths if path.is_file()), paths[-1])
         status = report_status(report)
-        said = [row for row in lines if row.split()[1:2] in ([name], [name + ':']) or f'reports/{name}.md' in row]
+        said = [row for row in lines if row.split()[1:2] in ([name], [name + ':'])
+                or row.startswith('REPORT ') and row[len('REPORT '):] in cells['reports']]
         pane = live.get((panes.get(name) or {}).get('block', ''))
-        rex = pane.get('state') if isinstance(pane, dict) and not pane.get('ended') else None
+        pane = pane if isinstance(pane, dict) else {}
+        ended = cells['ended'] or pane.get('ended')  # Rex writes no GONE line when the lead's pane ends
+        rex = None if ended else pane.get('state')
         state = ('done' if done else rex if rex in STATES else 'error' if cells['ended'] == 'failed' else 'done' if status
-                 else 'idle' if cells['ended'] or (said and said[-1].startswith(('TURN ', 'GONE '))) else 'working')
+                 else 'idle' if ended or (said and said[-1].startswith(('TURN ', 'GONE '))) else 'working')
         files = [report, folder / 'inbox' / (name + '.md')] + ([Path(cells['brief'])] if cells['brief'] else [])
         since = max(mtime(path) for path in files) or mtime(folder / 'agents.tsv') or mtime(folder / 'tree.json') or mtime(folder)
         found.append({'name': name, 'kind': cells['kind'], 'state': state, 'since': int(since), 'age': age(now - since),

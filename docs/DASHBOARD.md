@@ -83,7 +83,7 @@ The base board has four panels:
 
 | panel | shows |
 |---|---|
-| Waiting on you | a card for each gate of the job waiting for your yes, with the gate as it was asked. A worker's question to the lead shows in the agent's newest line instead: no file says when the lead answered it |
+| Waiting on you | a card for each gate of the job waiting for your yes, with the gate as it was asked. A worker's question to the lead is not a card, since no file says when the lead answered it: when its question card logged a `QUESTION` line, that line shows as the agent's newest |
 | Agents | each agent of the job, its state, how long since it changed and its newest line |
 | Reports | a table: the agent, its state, its report's `Status` word, when it changed and the report's path |
 | Newest lines | the last 20 lines of `inbox.log` |
@@ -94,12 +94,12 @@ Each agent has one state: the first row that holds, from the top.
 |---|---|
 | `done` | the job finished |
 | the pane's state | on Rex, while the agent's pane lives, the state Rex recorded for it (`rex.json`, `rex-events.json`): `working`, `idle`, `done` or `blocked` (at a dialog or a question card) |
-| `error` | on Herdr Core, its terminal failed (`tree.json`) |
-| `done` | its report has a `Status:` line in its first 10 lines: the report its start recorded (`--report`), else `reports/<agent>.md` |
-| `idle` | its terminal ended (on Herdr Core), or its newest `inbox.log` line is a `TURN` or `GONE` |
+| `error` | on Herdr Core, its terminal failed or exited with a code other than 0 (`tree.json`) |
+| `done` | a report of its has a `Status:` line in its first 10 lines: the reports its start recorded (`--report`), and `reports/<agent>.md` |
+| `idle` | its pane ended (on Rex) or its terminal ended (on Herdr Core), or its newest `inbox.log` line is a `TURN` or `GONE` |
 | `working` | any other agent |
 
-So on Rex a builder that wrote its report and then took review fixes reads `working` again while its pane works.
+So on Rex a builder that wrote its report and then took review fixes reads `working` again while its pane works. On Herdr Core, `tree.json` is a record, not a live view: a terminal that ended after `stampede snapshot <job>` last ran reads as it was until the next snapshot (`finish` takes one too).
 
 A scratch job with a gate waiting, one finished agent, one that asked the lead a question, one between turns and the lead (read on 18 Dec 2026, with no Faceplate on PATH, so the job prints as text and the last line says how to get the board):
 
@@ -122,11 +122,11 @@ The first line is the job's row on the jobs board; the rest is one line per agen
 | field | meaning |
 |---|---|
 | `ok` | `true` |
-| `agents` | each of the job's agents, the lead first (from `agents.tsv` on the Herdr TUI, Rex and a Core relay job, from the nodes of `tree.json` on a Herdr Core job): `name`, `kind` (its CLI as the job recorded it, such as `claude` or `codex`), `state` (the table above), `since` and `age` (when its report, inbox file or brief last changed, else when the job recorded its agents), `last` (the newest `inbox.log` line that names it, such as a `TURN`, `GONE`, `REPORT` or `QUESTION` line; the lead's is its newest post in `outbox.log`), `status` (the report's `Status` word, or empty) and `report` (the report's full path, or empty) |
+| `agents` | each of the job's agents, the lead first (from `agents.tsv` on the Herdr TUI, Rex and a Core relay job, from the nodes of `tree.json` on a Herdr Core job): `name`, `kind` (its CLI as the job recorded it, such as `claude` or `codex`), `state` (the table above), `since` and `age` (when its report, inbox file or brief last changed, else when the job recorded its agents), `last` (the newest `inbox.log` line that names it or one of its reports, such as a `TURN`, `GONE`, `REPORT` or `QUESTION` line; the lead's is its newest post in `outbox.log`), `status` (the report's `Status` word, or empty) and `report` (the full path of its first report with a `Status`, else of its first report there, or empty) |
 | `needs` | each gate waiting for your yes, oldest asked first: `label` (`you`), `state` (`blocked`), `since`, `question` (the gate as it was asked) and `where` (its file). A finished job has none |
 | `lines` | the newest 20 lines of `inbox.log`, the newest last |
 
-It reads the job folder, and the brief files its agents list, and writes nothing. It exits 0, or 2 when the path is not a job folder.
+It reads the job folder, and the briefs and reports its agents list, even outside it, and writes nothing. It exits 0, or 2 when the path is not a job folder.
 
 ## Without Faceplate
 
