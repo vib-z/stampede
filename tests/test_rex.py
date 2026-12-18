@@ -29,7 +29,7 @@ class RexCase(CoreCase):
         patch = mock.patch.dict(os.environ, {'REX': str(self.bin / 'rex'), 'FAKE_REX': str(self.rexdir)})
         patch.start()
         self.addCleanup(patch.stop)
-        for name, value in (('START_WAIT', 1), ('SEND_WAIT', 1)):
+        for name, value in (('START_WAIT', 1), ('SEND_WAIT', 1), ('STILL', 0.05), ('QUIET', 0.3), ('SHOWN_WAIT', 0.5)):
             patch = mock.patch.object(rex_, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -1446,6 +1446,7 @@ class CodexLead(JobCase):
         pointer goes in once it is idle. The job's lane shapes the fake's screen and status as its typing rule needs."""
         (self.bin / 'pi').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'pi').chmod(0o755)
+        self.rex_shape(on_start={'': []})  # it reports no status: the fallback's rule, a paste once its screen stood still
         job = self.made('--lead', 'pi')
         self.assertEqual(job_.roster(job), ({'lead-demo': 'pi'}, 'lead-demo'))
         block = self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]
@@ -1524,6 +1525,189 @@ class CodexLead(JobCase):
             self.assertNotIn(never, text, kind)
             self.assertIn('This job runs on Rex, in the session stampede-demo', text, kind)
             self.assertEqual(job_.roster(job)[0]['lead-demo'], kind)
+
+
+class AnyLead(JobCase):
+    """A lead of any kind on Rex (docs/REX.md, A lead of any kind): typed into under the strictest rule its pane allows,
+    chosen by what it reports now. acme is a CLI stampede has no row for; it has no prompt reader."""
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (('DELIVER_EVERY', 0.05), ('DELIVER_FOR', 0.5)):
+            mock.patch.object(tui_, name, value).start()
+        self.gave_up = mock.patch.object(tui_, 'gave_up').start()
+        (self.bin / 'acme').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'acme').chmod(0o755)
+
+    def acme(self, *flags, records=None, on_enter=None):
+        """new --rex --lead acme: (exit, output, job, the lead's block)."""
+        if records is not None:
+            self.rex_shape(on_start={'': records})
+        if on_enter is not None:
+            self.rex_shape(on_enter={'lead-demo': on_enter})
+        code, out, err = self.new('--lead', 'acme', *flags)
+        job = self.job_of()
+        self.lead_block = self.agent_block(job, 'lead-demo')
+        return code, out + err, job
+
+    def pane(self):
+        return self.rex_state()['blocks'][self.lead_block]
+
+    def send(self, job, text='TURN build-x'):
+        return rex_.send(job, 'lead-demo', text, 'acme', lead=True)
+
+    def test_with_a_status_and_no_reader_its_pointer_is_pasted_entered_once_it_shows_and_counts_once_the_status_moves(self):
+        code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}])
+        self.assertEqual(code, 0, out)
+        pointer = f'You are lead-demo. Read {job / "briefs/lead-demo.md"} and do everything it says.'
+        self.assertEqual((self.pane()['sent'], self.pane()['keys']), ([pointer], ['enter']))
+        self.assertEqual(self.rex_calls('send'), [], 'a paste, never keys')
+        self.assertIn(['block', 'call', '-s', rex_.load(job)['session'], '-b', self.lead_block, 'input',
+                       json.dumps({'parts': [{'paste': pointer}]})], self.rex_calls('block'))
+        lines = out.strip().splitlines()
+        self.assertEqual(lines[-2], "stampede cannot read lead-demo's prompt: it pastes a line only while Rex shows lead-demo idle "
+                                    'or done, presses Enter only once the paste shows, and a draft left in its prompt goes with that line')
+        self.assertEqual(lines[-1], f'lead-demo {job}')
+        code, out, err = self.cli('new', '--rex', '--json', '--lead', 'acme', '--file', self.root / 'ask.md', '--cwd', self.repo,
+                                  '--name', 'demo2')
+        self.assertEqual(code, 1, out + err)  # the status never moved for this one: its pointer did not count
+        self.assertIn('status before: idle, now: idle; the line may sit in its prompt', out)
+
+    def test_json_carries_what_stampede_cannot_see(self):
+        self.rex_shape(on_start={'': []})
+        (self.root / 'ask.md').write_text('Fix the login bug\n')
+        code, out, err = self.cli('new', '--rex', '--json', '--lead', 'acme', '--file', self.root / 'ask.md', '--cwd', self.repo)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('lead-', out)
+        self.assertIn('"unseen": "lead-', out)
+        self.assertIn('reports no status to Rex', out)
+
+    def test_nothing_is_pasted_while_it_works_is_blocked_or_has_no_bracketed_paste(self):
+        code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}])
+        sent = self.pane()['sent'][:]
+        for fields, why in (({'records': [{'state': 'working'}]}, 'working: tell it after its turn'),
+                            ({'records': [{'state': 'blocked'}]}, 'blocked at a dialog: the owner answers it in Rex'),
+                            ({'paste': False}, 'its program has not turned on bracketed paste, so a paste would arrive as keys: '
+                                               'stampede types nothing')):
+            self.block(self.lead_block, **{'records': [{'state': 'idle'}], 'paste': True, **fields})
+            self.assertEqual(self.send(job), (False, f'FAILED lead-demo ({why})'), why)
+            self.assertEqual((self.pane()['sent'], self.pane()['keys']), (sent, ['enter']), 'nothing pasted, no key')
+
+    def test_a_paste_that_does_not_show_gets_no_enter_and_nothing_more_is_typed_until_the_screen_changes(self):
+        code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}, {'records': [{'state': 'working'}]}])
+        self.block(self.lead_block, records=[{'state': 'idle', 'updated_at': 't2'}], echo=False, screen='> ')
+        ok, line = self.send(job)
+        self.assertEqual((ok, line), (False, 'FAILED lead-demo (the paste did not show on its screen, so no Enter was pressed; it may '
+                                             'sit in its prompt: nothing more is typed there until its screen changes)'))
+        self.assertEqual((len(self.pane()['sent']), self.pane()['keys']), (2, ['enter']), 'pasted once, no Enter')
+        self.assertEqual(self.send(job), (False, 'FAILED lead-demo (a line stampede pasted may still sit in its prompt: nothing more '
+                                                 'is typed there until its screen changes)'))
+        self.assertEqual(len(self.pane()['sent']), 2, 'no second paste over it')
+        self.block(self.lead_block, echo=True, screen='> \n(the owner cleared it)')
+        self.assertEqual(self.send(job), (True, 'SUBMITTED lead-demo'))
+        self.assertEqual(self.pane()['keys'], ['enter', 'enter'])
+
+    def test_with_no_status_it_is_pasted_only_while_its_program_runs_and_its_screen_stands_still(self):
+        code, out, job = self.acme(records=[])
+        self.assertEqual(code, 0, out)
+        self.assertIn('lead-demo reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a '
+                      'draft: it pastes a line only while its program runs and its screen stands still, presses Enter only once the '
+                      'paste shows, and a draft left in its prompt goes with that line', out)
+        self.assertNotIn('NO_STATUS', out)
+        self.assertEqual(len(self.pane()['sent']), 1, 'its pointer')
+        frames = iter(range(1000))
+        with mock.patch.object(rex_, 'screen', side_effect=lambda *a, **k: f'frame {next(frames)}'):
+            self.assertEqual(self.send(job), (False, 'FAILED lead-demo (it reports no status and its screen is moving: tell it once it '
+                                                     'stands still)'))
+        self.block(self.lead_block, exit={'exit_code': 0})
+        self.assertEqual(self.send(job), (False, 'FAILED lead-demo (its program is not running)'))
+        self.assertEqual(len(self.pane()['sent']), 1, 'nothing pasted')
+        self.block(self.lead_block, exit=None)
+        self.assertEqual(self.send(job), (True, 'SUBMITTED lead-demo'), 'pasted, shown, entered, and its screen moved')
+        self.assertEqual((len(self.pane()['sent']), self.pane()['keys']), (2, ['enter', 'enter']))
+
+    def test_with_no_status_a_line_its_screen_did_not_take_is_held(self):
+        code, out, job = self.acme(records=[])
+        self.rex_shape(on_enter={self.lead_block: [{}]})  # the Enter changed nothing on its screen
+        self.assertEqual(self.send(job), (False, 'FAILED lead-demo (its screen did not move after the Enter; the line may sit in its '
+                                                 'prompt: nothing more is typed there until its screen changes)'))
+        self.assertIn('a line stampede pasted may still sit in its prompt', self.send(job)[1])
+        self.assertEqual(len(self.pane()['sent']), 2, 'its pointer and one line, no second paste')
+
+    def test_a_lead_with_a_reader_and_no_status_is_typed_only_into_a_prompt_that_reads_empty(self):
+        self.rex_shape(on_start={'': []})
+        job = self.made('--lead', 'codex')
+        block = self.agent_block(job, 'lead-demo')
+        self.block(block, screen=CODEX_DRAFT, records=[])
+        self.assertEqual(rex_.send(job, 'lead-demo', 'go', 'codex', lead=True),
+                         (False, 'FAILED lead-demo (a draft is in its prompt, or a prompt stampede does not know: stampede never clears one)'))
+        self.assertEqual(rex_.send(job, 'lead-demo', 'go', 'codex'),
+                         (False, 'FAILED lead-demo (not a live agent: nothing in its pane reports a status)'), 'only the lead')
+        self.assertEqual(self.rex_state()['blocks'][block]['sent'], [])
+
+    def test_its_inbox_is_delivered_by_its_rule_and_the_offsets_move_only_once_it_counts(self):
+        code, out, job = self.acme(records=[])
+        rex_.job_.base_.append(job / 'inbox.log', 'TURN build-x')
+        self.rex_shape(on_enter={self.lead_block: [{}]})
+        self.assertEqual(tui_.deliver(job), 3)
+        self.assertEqual(len(tui_.unread(job, 'lead-demo')), 1, 'its screen did not move: still unread')
+        self.block(self.lead_block, screen='(its screen changed)')
+        self.assertEqual(tui_.deliver(job), 0)
+        self.assertEqual(tui_.unread(job, 'lead-demo'), [])
+        self.assertEqual(self.pane()['sent'][-1], '[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: TURN build-x')
+
+    def test_a_restarted_lead_of_any_kind_starts_and_says_what_stampede_cannot_see(self):
+        code, out, job = self.acme(records=[])
+        state = self.rex_state()
+        del state['blocks'][self.lead_block]  # the owner closed the old lead's pane
+        self.rex_shape(**{**state, 'on_start': {'lead-demo': []}})
+        code, out, err = self.cli('start', job, 'lead-demo', '--kind', 'acme', '--brief', job / 'briefs/lead-demo.md')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('lead-demo reports no status to Rex', out)
+        self.assertIn('STARTED lead-demo (Rex pane', out)
+
+    def test_a_lead_with_no_status_is_waited_for_and_gone_only_once_its_program_ended(self):
+        code, out, job = self.acme('--front-door', records=[])
+        self.assertTrue(rex_.lead_alive(job))
+        code, out, err = self.cli('wait', job, '--timeout', '1')
+        self.assertIn('TIMEOUT', out)
+        self.assertNotIn('LEAD_GONE', out)
+        with contextlib.redirect_stdout(io.StringIO()):
+            rex_.heard({'event': 'exited', 'session': rex_.load(job)['session'], 'block': self.lead_block, 'exit_code': 0,
+                        'at': time.time()})
+        self.assertFalse(rex_.lead_alive(job))
+        self.assertEqual(rex_.pane_record(job, self.lead_block).get('pending'), None, 'an exit 0 is no dead alert')
+
+
+class StartWait(RexCase):
+    """rex.wait_started for a lead of any kind: Claude's MCP Esc is Claude's alone, and a quiet lead counts as started."""
+
+    def wait(self, kind, screen='', records=()):
+        job, session, worker = self.paned_job(kind, screen, records)
+        out = io.StringIO()
+        began = time.monotonic()
+        with contextlib.redirect_stdout(out):
+            started = rex_.wait_started(session, worker, kind)
+        return started, time.monotonic() - began, self.rex_state()['blocks'][worker]['keys'], worker
+
+    def test_only_a_claude_agent_gets_the_esc_whatever_another_agents_screen_reads(self):
+        mcp = (ROOT / 'tests/fixtures/claude-2.1.352/mcp-one-w120.txt').read_text()
+        for kind, records, then in (('codex', [{'state': 'idle'}], 'started'), ('acme', [{'state': 'blocked'}], 'blocked'),
+                                    ('codex', [], '')):
+            started, _, keys, _ = self.wait(kind, mcp, records)
+            self.assertEqual((started, keys), (then, []), kind)
+        self.assertEqual(self.wait('claude', mcp, [{'state': 'idle'}])[2], ['esc'])
+
+    def test_a_kind_with_no_reader_and_no_status_is_quiet_once_its_screen_stood_still_and_only_while_it_runs(self):
+        mock.patch.object(rex_, 'START_WAIT', 5).start()
+        started, took, keys, _ = self.wait('acme', 'acme 1.0 ready')
+        self.assertEqual((started, keys), ('quiet', []))
+        self.assertLess(took, 2, 'well before START_WAIT')
+        mock.patch.object(rex_, 'START_WAIT', 1).start()
+        self.assertEqual(self.wait('codex')[0], '', 'a kind with a reader reports a status, or is not started yet')
+        job, session, worker = self.paned_job('acme', '', ())
+        self.block(worker, exit={'exit_code': 1})
+        self.assertEqual(rex_.wait_started(session, worker, 'acme'), '', 'a program that ended is not quiet')
 
 
 class Watch(JobCase):
