@@ -901,8 +901,15 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
                     out_.emit('QUEUED', f'QUEUED {request["name"]} ({count} running, cap {limit})',
                               agent=request['name'], running=count, cap=limit)
     for name, address, text in told:
-        if name == lead and (nodes.get(lead) or {}).get('kind') not in KINDS:  # another CLI: once it stopped starting
-            hcapi_.ready(job, address)
+        node = nodes.get(name) or {}
+        if name == lead and node.get('kind') not in KINDS:  # another CLI: once it stopped starting
+            typed = bool(node.get('typed')) and not finished
+            if not hcapi_.ready(job, address, working=not typed) and typed:  # its pointer, and the line after it, wait
+                failed = True
+                out_.emit('NOT READY', f'NOT READY {name}: its brief pointer was not typed (it was not ready in 30 s); read it with hc read '
+                          f'{address}; then stampede tell {job} lead "Read {node.get("brief")}"', agent=name, lead=name, address=address,
+                          reason='not ready', job=str(job))
+                continue
         try:
             hcapi_.hc('send', '--', address, text, limit=hcapi_.send_limit(timeout=hcapi_.hc_call(job)), job=job)
         except hcapi_.HcError as error:

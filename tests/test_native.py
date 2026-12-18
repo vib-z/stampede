@@ -1800,6 +1800,18 @@ class AnyLead(NativeCase):
         (said,) = self.state()['terminals']['t2']['sent']
         self.assertTrue(said.startswith(f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says. [stampede] You were reopened'), said)
 
+    def test_reopen_types_nothing_into_a_typed_lead_that_is_not_ready(self):
+        self.assertEqual(self.silent()[0], 0)
+        self.terminal('t1', state='finished', reason='killed', status=None)
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n'}})
+        with mock.patch.object(hcapi_, 'ready', return_value=False):  # its screen never stood still in 30 s
+            code, out = self.quiet(native_.reopen, self.job, False, False, False)
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'STARTED {LEAD} (t2)', out)
+        self.assertIn(f'NOT READY {LEAD}: its brief pointer was not typed', out)
+        self.assertIn(f'stampede tell {self.job} lead "Read {self.job / "briefs" / LEAD}.md"', out)
+        self.assertEqual(self.state()['terminals']['t2']['sent'], [], 'neither the pointer nor the reopen line')
+
     def test_close_asks_it_to_leave_with_its_row_s_keys_only_when_core_shows_it_idle(self):
         self.shape(on_run={LEAD: {'screen': 'kimi> \n', 'leaves': True}})
         self.assertEqual(self.new(kind='kimi')[0], 0)
