@@ -229,24 +229,25 @@ For every lead but the first kind, `new` and `start` print one line that says wh
 - **`wait` and the watcher** do not take a lead with no status for gone or blocked: `LEAD_GONE` comes only once its pane is gone or Rex heard its program exit.
 - **A restarted lead.** Once its old pane is closed, `stampede start <job> <lead> --kind <kind> --brief <job>/briefs/<lead>.md` starts it on any CLI, and rewrites its brief for that CLI.
 
-A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6 typed by the rule for a lead with no reader, a Claude Code 2.1.352 worker; Hermes has a reader today, so it is typed by the first rule and that line is not printed), with `--front-door`, paths shortened:
+A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6, a Claude Code 2.1.352 worker), with `--front-door`, paths shortened. Hermes reports its status and has a prompt reader, so it is typed by the first rule and `new` prints no line on what it cannot see:
 
 ```text
-$ stampede new --rex --lead hermes --front-door --name hello-hermes --file ask1.md --cwd repo1
-in the Rex session stampede-hello-hermes (session:...): open it in the Rex app to watch
-stampede cannot read lead-hello-hermes's prompt: it pastes a line only while Rex shows lead-hello-hermes idle or done, presses Enter only once the paste shows, and a draft left in its prompt goes with that line
-lead-hello-hermes $J
-$ stampede tell $J lead "A note from build-rex: ... Reply only with the word noted."     # while it works
-DELIVERED lead-hello-hermes (inbox file; typed into its pane once it is idle)
+$ stampede new --rex --lead hermes --front-door --name merged-hermes --file ask.md --cwd repo3
+in the Rex session stampede-merged-hermes (session:...): open it in the Rex app to watch
+lead-merged-hermes $J
+$ stampede tell $J lead "A note from build-rex: ... Reply only with the word noted."
+DELIVERED lead-merged-hermes (inbox file; typed into its pane once it is idle)
 $ tail $J/hooks/deliver.log
-2026-12-18 09:09 FAILED lead-hello-hermes (working: tell it after its turn)
-2026-12-18 09:09 SUBMITTED lead-hello-hermes
-2026-12-18 09:11 SUBMITTED lead-hello-hermes      # its worker's REPORT line
-$ stampede gate-ok $J 6e5679a30ce9 --sha f9d453bc...
-stampede gate-ok: gate 6e5679a30ce9 has no recorded yes: wait for it
+2026-12-18 09:52 SUBMITTED lead-merged-hermes      # idle, its prompt empty
+2026-12-18 09:53 FAILED lead-merged-hermes (a draft is in its prompt, or a prompt stampede does not know: stampede never clears one)
+2026-12-18 09:54 SUBMITTED lead-merged-hermes      # once the draft was cleared by hand
+2026-12-18 09:55 FAILED lead-merged-hermes (working: tell it after its turn)
+2026-12-18 09:55 SUBMITTED lead-merged-hermes
+$ stampede gate-ok $J b1d44ec5de0d --sha 108f50cb...
+stampede gate-ok: gate b1d44ec5de0d has no recorded yes: wait for it
 ```
 
-Hermes pasted, then entered, its brief pointer, started one Claude worker, got its report line typed in, and asked a merge gate. A yes typed into its pane opened nothing (`gate-ok` as above, and Hermes said so); the `tell ... 'GATE 6e5679a30ce9 NO: ...'` line from the gate's outbox item declined it, and the lead finished. A stand-in CLI that reports no status started with its line, took a `tell` once its screen stood still, and held one sent while its screen moved (`FAILED ... (it reports no status and its screen is moving: tell it once it stands still)`, three times, then `SUBMITTED`). `cat`, which never turns on bracketed paste, got nothing typed: `BLOCKED lead-x: its brief pointer did not go in (... its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing)`. A paste that does not show and a draft were tested against the fake Rex only.
+Hermes took its brief pointer in its command (`hermes chat -q "<pointer>"`), so nothing was typed at start. It started one Claude worker, got its report line typed in, and asked a merge gate. A line sent while a half-typed draft sat in its prompt was held, the draft untouched, and went in once the draft was cleared. A yes typed into its pane opened nothing (`gate-ok` as above, and Hermes said so); the `tell ... 'GATE b1d44ec5de0d NO: ...'` line from the gate's outbox item declined it, and the lead finished. A stand-in CLI that reports no status started with its line, took a `tell` once its screen stood still, and held one sent while its screen moved (`FAILED ... (it reports no status and its screen is moving: tell it once it stands still)`, three times, then `SUBMITTED`). `cat`, which never turns on bracketed paste, got nothing typed: `BLOCKED lead-x: its brief pointer did not go in (... its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing)`. Signed out, Grok and Kimi stopped at their first screen and `new` printed `BLOCKED`; Gemini stopped at its folder-trust dialog, which reports no status, and `new` printed `NO_STATUS`. A paste that does not show, and a draft that goes out with the line where stampede has no reader, were tested against the fake Rex only.
 
 ### A Codex lead
 
