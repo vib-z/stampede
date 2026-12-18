@@ -2,7 +2,8 @@
 import json, os, re, shlex, subprocess
 from pathlib import Path
 
-from . import base as base_, job as job_, settings as settings_, gates as gates_, pstack as pstack_, rex as rex_, leads as leads_
+from . import base as base_, job as job_, settings as settings_, gates as gates_, pstack as pstack_, rex as rex_, leads as leads_, \
+    room as room_
 
 
 def missing_sections(text, job=None):
@@ -71,11 +72,11 @@ def kind_args(job, agent, kind, model, effort, reports, lead, yolo_in):
                 hooks[event] = [{'hooks': [{'type': 'command', 'command': hook_command(job, agent, 'claude-stop')}]}]
             hooks['SessionEnd'] = [{'hooks': [{'type': 'command', 'command': hook_command(job, agent, 'session-end')}]}]
         settings.write_text(json.dumps({'hooks': hooks}, indent=2) + '\n')
-        args = mode + ['--add-dir', str(job), '-n', agent, '--settings', str(settings)]
+        args = mode + room_.add_dir(job, agent) + ['-n', agent, '--settings', str(settings)]
         args += ['--model', model] if model else []
         return args + (['--effort', effort] if effort else [])
     if kind == 'codex':
-        args = mode + ['--add-dir', str(job), '-c', 'notify=' + json.dumps(shlex.split(hook_command(job, agent, 'codex-notify')))]
+        args = mode + room_.add_dir(job, agent) + ['-c', 'notify=' + json.dumps(shlex.split(hook_command(job, agent, 'codex-notify')))]
         if lead:  # Herdr's socket, git push and gh need the network; commits need .git; worktrees live in the jobs root
             args += ['-c', 'sandbox_workspace_write.network_access=true']
             for folder in lead_folders(job):

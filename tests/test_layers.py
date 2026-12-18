@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/herdr-fleet/scripts'
 PACKAGE = SCRIPTS / 'stampede'
 LOWER = {'settings': set(), 'base': set(), 'out': set(), 'job': {'base', 'settings'}, 'hcapi': {'base', 'job', 'settings', 'out'},
-         'herdrapi': {'base'}}  # all they may import at load: settings, base and out (--json) import nothing of the package
+         'herdrapi': {'base'}, 'room': {'base', 'job'}}  # all they may import at load: settings, base and out (--json) import nothing of the package
 NEVER = {'native': {'tui', 'relay', 'handed', 'hooks'}, 'tui': {'relay', 'handed', 'native'}}
 DELETED = {'relay', 'handed'}  # deleted in v0.3.0: only these reach them, each inside the function, besides each other
 LAZY = {

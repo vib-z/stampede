@@ -96,6 +96,7 @@ def check_process_tree(under):
 
 class Job:
     """One client driving one job on one backend. CoreCase's fake-core helpers read self.core, so they work here too."""
+    ROOM = 'design-room'  # the clean-room worker every backend that takes one starts (start --clean-room)
     WS, NAME, LEAD = 'w9', 'xc', 'lead-xc'  # the fake Herdr's workspace; new --name xc makes the job xc and its lead (on every backend: <jobs root>/jobs/<date>-<bot or local>-xc)
 
     state, terminal, calls, labels, program, option = (CoreCase.state, CoreCase.terminal, CoreCase.calls, CoreCase.labels,
@@ -117,6 +118,8 @@ class Job:
         self.home, self.events, self.queue = self.root / 'home', self.root / 'events', self.root / 'queue'
         self.bin = self.home / '.local/bin'
         self.jobs_root = self.root / 'herdr-jobs'
+        self.room = self.root / 'code/rooms/a'  # under the trust root (FLEET_TRUST_ROOT), outside the repo
+        self.room_pane = f'{self.WS}:p{len(self.kinds) + 2}'
         self.job = self.jobs_root / 'jobs' / f'{datetime.now():%Y-%m-%d}-{self.bot or "local"}-{self.NAME}'
         self.steps, self.error = {}, ''
         for folder in (self.repo, self.core, self.herdr, self.bin, self.events, self.root / 'routes'):
@@ -156,6 +159,7 @@ class Job:
             'agent wait': {'agent': {'agent_status': 'idle'}}, 'agent get': {'agent': {'agent_status': 'idle'}},
             'agent read': '› Ask Codex to do anything', 'agent prompt': {'type': 'agent_prompted'},
             'agent list': {'agents': [{'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent']} for p in panes]},
+            'pane get ' + self.room_pane: {'pane': {**pane(self.room_pane, f'{ws}:t2', '', str(self.room)), 'foreground_cwd': str(self.room)}},
             **{'agent get ' + p['pane_id']: {'agent': {'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent'],
                                                        'agent_status': 'idle', 'focused': False, 'completion_seq': None}}
                for p in panes if p['agent'] in self.handed},
@@ -439,6 +443,14 @@ class Job:
         return keys
 
     def start_workers(self):
+        self.start_kinds()
+        if self.backend == 'tui':  # on the TUI the room's pane already sits in it
+            self.room.mkdir(parents=True)
+        where = ('--pane', self.room_pane) if self.backend == 'tui' else ()
+        self.lead('start room', 'start', self.job, self.ROOM, '--kind', 'claude', '--brief', valid_brief(self.job, self.ROOM),
+                  '--clean-room', self.room, *where)
+
+    def start_kinds(self):
         if self.backend == 'native':
             for n, kind in enumerate(self.kinds, 2):
                 brief = valid_brief(self.job, 'build-' + kind)

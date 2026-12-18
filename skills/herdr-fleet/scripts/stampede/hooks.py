@@ -2,7 +2,7 @@
 import fcntl, glob, hashlib, json, os, re, shlex, subprocess
 from pathlib import Path
 
-from . import base as base_, job as job_, owner as owner_, rex as rex_, tui as tui_
+from . import base as base_, job as job_, owner as owner_, rex as rex_, room as room_, tui as tui_
 
 
 def report_done(path):
@@ -76,9 +76,15 @@ def claude_stop(job, agent, payload):
     if payload.get('hook_event_name') == 'Stop' and not payload.get('stop_hook_active'):
         return json.dumps({'decision': 'block', 'reason': 'Finish your lane and write ' + ' or '.join(reports)
                            + ' with Status: DONE (a review: PASS or FINDINGS) in its first 10 lines. If you need an answer, write it to '
-                           + str(job / 'questions' / (agent + '.md')) + ' and end your turn.'})
+                           + str(questions(job, agent)) + ' and end your turn.'})
     ends(job, agent, 'TURN', lambda: owner_.notify_lead(job, 'TURN ' + agent + ' ended without a report'))
     return ''
+
+
+def questions(job, agent):
+    """Where a worker sent back writes its question: its room's QUESTIONS.md, so a room agent is never told the job folder."""
+    room = room_.of(job, agent)
+    return room / room_.QUESTIONS if room else Path(job) / 'questions' / (agent + '.md')
 
 
 def deny(reason):

@@ -214,6 +214,86 @@ class Start(NativeCase):
         self.assertIn('--outlive-parent', run)
 
 
+class Room(NativeCase):
+    def setUp(self):
+        super().setUp()
+        self.started()
+        self.room = self.root / 'rethink/a'
+
+    def test_a_clean_room_helper_starts_in_its_room_with_its_copy_and_its_report(self):
+        for kind, name in (('claude', 'design-a'), ('codex', 'design-b')):
+            room = self.root / 'rethink' / name
+            code, out = self.start(name, kind=kind, room=str(room))
+            self.assertEqual(code, 0, out)
+            run = self.runs()[-1]
+            self.assertEqual(self.option(run, '--cwd'), str(room.resolve()))
+            self.assertNotIn('--add-dir', self.program(run))
+            prompt = self.program(run)[-1]
+            self.assertIn(str(room.resolve() / 'BRIEF.md'), prompt)
+            self.assertIn(str(room.resolve() / 'REPORT.md'), prompt)
+            self.assertNotIn(str(self.job), prompt, 'nothing it is told names the job folder')
+            node = json.loads((self.job / 'tree.json').read_text())['nodes'][name]
+            self.assertEqual((node['cwd'], node['brief'], node['report']),
+                             (str(room.resolve()), str(room.resolve() / 'BRIEF.md'), str(room.resolve() / 'REPORT.md')))
+        self.start('build-api')
+        self.assertIn('--add-dir', self.program(self.runs()[-1]), 'an agent outside a room still gets the job folder')
+
+    def test_reopen_brings_a_room_helper_back_in_its_room(self):
+        self.start('design-a', room=str(self.room))
+        self.quiet(native_.snapshot, self.job)
+        hcapi_.hc('kill', 't1')
+        before = len(self.runs())
+        code, out = self.quiet(native_.reopen, self.job, False, False, False)
+        self.assertEqual(code, 0, out)
+        run = next(r for r in self.runs()[before:] if self.labels(r).get('stampede.agent') == 'design-a')
+        self.assertEqual(self.option(run, '--cwd'), str(self.room.resolve()))
+        self.assertNotIn('--add-dir', self.program(run))
+        self.assertIn(str(self.room.resolve() / 'BRIEF.md'), self.program(run)[-1])
+
+    def test_refused_before_the_room_is_made(self):
+        bad = self.job / 'briefs/bad.md'
+        bad.write_text('## Goal\nx\n')
+        brief = str(self.brief(self.job, 'design-a'))
+        for args, kw, said in ((('design-a', 'claude', 'w1:p1', brief), {}, '--pane is for the Herdr TUI'),
+                               (('design-a', 'claude', None, str(bad)), {}, 'is missing'),
+                               (('lead', 'claude', None, brief), {}, 'lead names the job'),
+                               (('design-a', None, None, None), {'program': ('sleep', '1')}, 'not a program'),
+                               (('design-a', 'claude', None, brief), {'cwd': str(self.root)}, 'drop --cwd')):
+            with self.subTest(said=said), self.assertRaises(ValueError) as refused:
+                self.quiet(cli_.start, self.job, *args, room=str(self.room), **kw)
+            self.assertIn(said, str(refused.exception))
+        self.assertFalse(self.room.exists())
+        self.assertEqual(len(self.runs()), 1, 'only the lead runs')
+
+
+class RoomUnderTheLock(NativeCase):
+    """F6: the room is entered, or an ordinary start leaves one, only once native.start's own checks pass."""
+    def setUp(self):
+        super().setUp()
+        self.started(max_helpers=1)
+        self.room = self.root / 'rethink/a'
+
+    def start_in(self, name, **kw):
+        return self.quiet(cli_.start, self.job, name, 'claude', None, str(self.brief(self.job, name)), room=str(self.room), **kw)
+
+    def test_a_start_refused_by_native_makes_no_room(self):
+        for name, kw, said in ((LEAD, {}, 'is taken'), ('design-a', {'tab': 'Bad Tab'}, '--tab takes'),
+                               ('design-a', {'parent': 'nobody'}, 'no agent nobody')):
+            with self.subTest(said=said), self.assertRaises(ValueError) as refused:
+                self.start_in(name, **kw)
+            self.assertIn(said, str(refused.exception))
+            self.assertFalse(self.room.exists())
+            self.assertFalse((self.job / 'rooms.json').exists())
+
+    def test_a_refused_ordinary_start_keeps_a_queued_room(self):
+        self.start('build-api')
+        code, out = self.start_in('design-a')
+        self.assertIn('QUEUED design-a', out)
+        with self.assertRaises(ValueError):
+            self.start('design-a')
+        self.assertEqual(json.loads((self.job / 'rooms.json').read_text()), {'design-a': str(self.room.resolve())})
+
+
 class Cap(NativeCase):
     def setUp(self):
         super().setUp()
