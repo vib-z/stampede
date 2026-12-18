@@ -198,6 +198,10 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 - **Switch it off** for every job with `stampede setup --pstack no`, for one project with `pstack = false` under `[dev]` in its `.stampede.toml`, or for one job with `stampede new --file ask.md --set dev.pstack=false`. The setting is [`dev.pstack`](CONFIGURE.md#every-key-with-its-default).
 - **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/herdr-fleet/references/pstack.md).
 
+**Faceplate.** `stampede dashboard` shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), made by the same author as stampede. Jobs waiting for your yes come first. Boards can never answer a gate.
+
+To get a board for one job, say "Make a Faceplate board for this job and show the pull request checks" or run `stampede new --file ask.md --dashboard`. Only then does the lead fit the board to the job. You can also open a basic board later with `stampede dashboard <job>`. Without Faceplate, that command prints the job as text. See [Dashboard](DASHBOARD.md).
+
 ## See it
 
 ![The build tab of a fleet in Herdr: four panes side by side. build-steps-plan and build-steps-run are Claude Code agents that have just finished; build-scripts and build-app are Codex agents still working.](images/fleet-build-tab.png)
@@ -257,6 +261,7 @@ settings.json the settings stampede new resolved (not the user-only ones), and t
 workdir       the repo the agents work in
 lead          the lead's name
 plan.md       the lead's plan
+dashboard.toml optional Faceplate board, created by new --dashboard or on first opening with stampede dashboard <job>
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
 screen/       selected pictures for a screen brief, named frame-01.png and so on

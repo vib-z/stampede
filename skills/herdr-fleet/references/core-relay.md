@@ -16,7 +16,7 @@ A job started with `stampede new --core --relay` runs on Herdr Core (`hc` 0.1.13
 ## Start the job
 
 ```bash
-stampede new --core --relay --file ask.md --cwd ~/code/my-app [--name <slug>] [--review] [--lead claude|codex] [--fork "$CLAUDE_CODE_SESSION_ID"] [--app-space]
+stampede new --core --relay --file ask.md --cwd ~/code/my-app [--name <slug>] [--review] [--dashboard] [--lead claude|codex] [--fork "$CLAUDE_CODE_SESSION_ID"] [--app-space]
 ```
 
 - `--cwd` is the repo, under `FLEET_TRUST_ROOT`; the default is the git root of the current folder. `--pane` and `--workspace` are refused, and so is a job path where an earlier job's terminals still run (the key is the path's hash): kill them or use another `--name`.

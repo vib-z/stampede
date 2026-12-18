@@ -180,6 +180,7 @@ Run `stampede doctor` after you install, while the Herdr server is running.
 `stampede doctor` checks Python, this checkout (its `VERSION`, and that every module imports), and that `stampede`, `fleet-job` and the `herdr-*` helpers on your PATH point into this checkout.
 It checks your settings files too. While you have none of your own, one `ok` line says so and names `stampede setup` ([Your preferences](#your-preferences)).
 It also says whether [pstack](#pstack) is installed for the agent program that leads your jobs: `ok` when it is found or switched off, a `warn` with the install line when it is missing, never a `PROBLEM`.
+And it names the [Faceplate](DASHBOARD.md) that `stampede dashboard` opens: `ok` with its version, or a `warn` with the install line, never a `PROBLEM`.
 Then it passes on the lines of `herdr-doctor`. You can run `herdr-doctor` alone too; `stampede doctor` passes `--core`, `--tui` and `--rex` on to it.
 
 `herdr-doctor` checks each backend that is installed. A backend is where a job runs: the Herdr TUI (Herdr's window, with tabs and panes), Herdr Core when `hc` is on PATH, and [Rex](#rex) when its CLI is found ([how](REX.md#the-rex-cli)).

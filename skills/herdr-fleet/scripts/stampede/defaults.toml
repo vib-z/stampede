@@ -103,6 +103,10 @@ close = true                # closing a helper's terminals: the lead asks (a who
 [merge]
 method = "squash"  # how stampede merge merges: squash, merge or rebase
 
+[dashboard]  # what stampede dashboard opens: a live board of your jobs (docs/DASHBOARD.md) (user only)
+app = "faceplate"  # faceplate: the board in Faceplate (github.com/vib-z/faceplate) when it is on PATH, else the jobs as text with the install line; text: always the jobs as text
+board = ""         # the Faceplate board it opens: a file, or a name in Faceplate's library (~/.config/faceplate/dashboards/NAME.toml); empty: dashboards/stampede.toml in this checkout
+
 [finish]  # what stampede finish does after its done event (user only)
 auto_close = false  # true: close the job's own Herdr TUI workspace by itself once every agent is idle, every git folder is clean, no gate waits on you and the reopen record is written
 close_after = 600   # seconds the workspace stays open after every agent went idle, so the bot or you can read the last screen

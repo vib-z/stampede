@@ -217,6 +217,8 @@ class Outcomes(unittest.TestCase):
                 self.assertTrue((job.job / 'screen/frame-01.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
             else:
                 self.assertFalse((job.job / 'screen').exists())
+            self.assertFalse((job.job / 'dashboard.toml').exists(), 'neither new nor the JSON reads create a board')
+            self.assertNotIn('references/dashboard.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
             self.assertIn('plan.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
             self.assertNotIn('poteto-mode', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text(), 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
@@ -264,6 +266,8 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual(out.strip().splitlines()[-1], f'{Job.LEAD} {job.job}')
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
                 brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
+                self.assertIn(f'"dashboard", {json.dumps(str(job.job))}, "--json"]', (job.job / 'dashboard.toml').read_text())
+                self.assertIn('references/dashboard.md', brief)
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
                 if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
                     if job.on_rex:
@@ -557,6 +561,14 @@ class Outcomes(unittest.TestCase):
             self.ok(job, 'finish again', f'FINISHED {job.job}')
             self.assertFalse(job.marker.exists(), 'finish cleared the marker')
             self.assertEqual((job.job / 'finished').read_text().strip(), SUMMARY)
+            code, out, _ = self.step(job, 'dashboard')
+            row = next(r for r in json.loads(out)['jobs'] if r['folder'] == str(job.job)) if code == 0 else None
+            self.assertEqual(row and (row['state'], row['summary'], row['backend'], row['owner']),
+                             ('done', SUMMARY, job.backend, job.bot or 'local'), 'stampede dashboard reads the finished job')
+            code, out, _ = self.step(job, 'dashboard job')
+            doc = json.loads(out) if code == 0 else {}
+            self.assertEqual((doc.get('state'), doc.get('needs'), {a['state'] for a in doc.get('agents', [])}),
+                             ('done', [], {'done'}), 'the job\'s own board reads it done: every agent, and nothing waits')
             done = self.events(job, 'done')
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')

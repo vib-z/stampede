@@ -321,7 +321,7 @@ class Job:
                 {'version': 2, 'plugins': {'pstack@pstack-claude': [{'scope': 'user', 'version': '0.9.159'}]}}))
 
     def opening(self):
-        """Only O2's start, for a job with its own --lead, on a machine that has pstack for that lead's CLI."""
+        """Only O2's start, with --lead and --dashboard, on a machine that has pstack for that lead's CLI."""
         if self.lead_kind in ('claude', 'codex'):  # another kind leads on its CLI's own default model, which no list names
             self.base['FLEET_LEAD_ALLOW'] = f'{LEAD_MODEL},{CODEX_LEAD_MODEL}'
         self.plant_pstack()
@@ -332,12 +332,12 @@ class Job:
                 (self.root / 'custom config/stampede').mkdir(parents=True)
                 (self.root / 'custom config/stampede/config').write_text(saved.read_text())
         try:
-            self.start()
+            self.start(dashboard=True)
         except Exception:
             self.error = traceback.format_exc()
         return self
 
-    def start(self):
+    def start(self, dashboard=False):
         """O2: the front door writes the ask and runs stampede new as its guide says."""
         request = f'Write hello-{self.client}-{self.backend}.txt with one worker.'
         if self.client == 'codex':
@@ -349,6 +349,7 @@ class Job:
             ask.write_text(request + '\n')
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
+        lead += ('--dashboard',) if dashboard else ()
         if self.on_rex:  # every client asks for Rex with --rex, and names the repo
             self.front('new', 'new', '--rex', '--file', ask, '--cwd', self.repo, '--name', self.NAME, *lead)
             return
@@ -638,8 +639,10 @@ class Job:
         self.run('blocked', (post, f'source={source}', 'state=blocked', f'pane={where}'), self.base)
 
     def finish(self):
-        """O7: the lead finishes the job twice; one done event, and the marker is gone."""
+        """O7: the lead finishes the job twice; one done event, the marker is gone, and both dashboards read it done."""
         self.marker = self.events / 'jobs' / self.key
         self.marked = self.marker.read_text().strip() if self.marker.is_file() else None  # the job path, while open
         self.lead('finish', 'finish', self.job, SUMMARY)
         self.lead('finish again', 'finish', self.job, SUMMARY)
+        self.run('dashboard', (STAMPEDE, 'dashboard', '--json'), self.base)  # the owner's view of every job, on this machine
+        self.run('dashboard job', (STAMPEDE, 'dashboard', self.job, '--json'), self.base)  # and of this job alone

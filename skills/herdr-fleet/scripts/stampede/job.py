@@ -1,5 +1,5 @@
 """The job folder and its record: roster, backend, keys, markers, owner and core.json."""
-import contextlib, fcntl, hashlib, json, os, re, subprocess
+import contextlib, fcntl, functools, hashlib, json, os, re, subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -212,8 +212,8 @@ def workdir(job):
     return Path(path.read_text().strip()) if path.is_file() else Path(job).absolute().parent
 
 
-def make_job(repo, job, ask, owner, review, name, front=False):
-    """The job folder, its ask, workdir (the repo), owner, review and front-door files, and the lead's name."""
+def make_job(repo, job, ask, owner, review, name, front=False, *, dashboard=False):
+    """Create the job folder and return the lead's name. Only --dashboard requests a board."""
     brief = screen_.decode(ask)
     job.mkdir(parents=True, exist_ok=False)
     if brief.pictures:
@@ -232,7 +232,35 @@ def make_job(repo, job, ask, owner, review, name, front=False):
         (job / 'front-door').write_text('The chat that started this job is the owner\'s only contact: it relays <job>/outbox.\n')
     lead = 'lead-' + name
     (job / 'lead').write_text(lead + '\n')
+    if dashboard:
+        with contextlib.suppress(OSError, ValueError):
+            write_board(job)
     return lead
+
+
+JOB_BOARD = base_.SCRIPTS.parents[2] / 'dashboards/job.toml'
+LAUNCHER = base_.SCRIPTS.parents[2] / 'scripts/stampede'
+
+
+def write_board(folder):
+    """<job>/dashboard.toml from dashboards/job.toml, with the job's name as its title and full paths in its source. Never
+    replaces a board that is there: the lead may have added panels. Returns its path."""
+    folder = Path(folder).expanduser().absolute()
+    path = folder / 'dashboard.toml'
+    if path.exists():
+        return path
+    board = JOB_BOARD.read_text(encoding='utf-8')
+    toml = functools.partial(json.dumps, ensure_ascii=False)  # a TOML basic string: JSON's escapes, any other character as it is
+    for old, new in (('title = "stampede job"', f'title = {toml(folder.name)}'),
+                     ('exec = ["stampede", "dashboard", ".", "--json"]',
+                      f'exec = [{toml(str(LAUNCHER))}, "dashboard", {toml(str(folder))}, "--json"]')):
+        if old not in board:
+            raise ValueError(f'{JOB_BOARD} has no line {old}')
+        board = board.replace(old, new, 1)
+    data = board.encode()  # before the file exists: a name that is not UTF-8 leaves no empty board behind
+    with path.open('xb') as out:  # never over one written in the meantime
+        out.write(data)
+    return path
 
 
 def core_repo(cwd):

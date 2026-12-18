@@ -19,6 +19,9 @@ A front door is anything that can run a command on the machine where Herdr runs:
   - Read the lead or a helper with `hc read <address>` (`stampede tree <job dir>` lists them); never type into one ([core.md](../skills/herdr-fleet/references/core.md)).
 
 ## Run
+
+If the owner asks for a [Faceplate board](../docs/DASHBOARD.md#the-board-for-each-job) for this job, add `--dashboard` to the start command. Otherwise leave it out.
+
 ```bash
 stampede doctor                                       # first: a PROBLEM line stops the job
 stampede new --file <ask.md>                          # inside a Herdr pane only; add --review when the owner asks to see the plan first

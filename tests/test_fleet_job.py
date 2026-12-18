@@ -1796,6 +1796,17 @@ class LeadChoice(unittest.TestCase):
                 self.assertEqual(agents_.lead_model('claude'), claude)
                 self.assertEqual(agents_.lead_model('codex', 'gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'low'))
 
+    def test_switching_lead_keeps_only_an_explicit_board_request(self):
+        job = job_with([('lead-demo', 'claude')])
+        brief = job / 'briefs/lead-demo.md'
+        brief.parent.mkdir()
+        (job / 'dashboard.toml').write_text('title = "Existing board"\n')
+        for requested in (False, True):
+            with self.subTest(requested=requested):
+                brief.write_text(agents_.lead_brief(job, 'lead-demo', '', False, None, dashboard=requested))
+                agents_.lead_brief_for(job, 'lead-demo', 'codex', brief)
+                self.assertEqual('references/dashboard.md' in brief.read_text(), requested)
+
     def test_a_restarted_lead_keeps_the_lead_model_of_its_cli_and_gets_a_brief_for_it(self):
         import contextlib, io
         from unittest import mock

@@ -21,7 +21,7 @@ Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An ev
    - Make your own: `herdr workspace create --cwd <repo> --label bot-<task> --no-focus`, and keep its literal ids.
    - Tag it before any agent starts: `herdr-events-owner <workspace id> <bot slug>`. Untagged, your bot hears none of its events.
    - Ids, the first tab, a project workspace: [workspace.md](references/workspace.md).
-5. **Start the lead.** Write the owner's words to `ask.md` and copy it over: `ssh -o BatchMode=yes <host> 'cat > /tmp/ask-<task>.md' < ask.md`. Then on the machine:
+5. **Start the lead.** Copy the owner's words in `ask.md`: `ssh -o BatchMode=yes <host> 'cat > /tmp/ask-<task>.md' < ask.md`. Then on the machine:
 
 ```bash
 herdr-trust <repo>   # a repo under the trust root
@@ -29,8 +29,9 @@ stampede new --file /tmp/ask-<task>.md --pane <root pane id>   # or --workspace 
 HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cwd <repo>   # Herdr Core; Rex: --rex for --core
 ```
 
+   - Use `--dashboard` only on request.
    - `--lead <kind>` when the owner asks for one; `--review` to show the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
-   - The ask names every parallel step as a pane (`research-web`), or the lead runs it as a hidden subagent.
+   - Name each parallel step as a pane. No hidden subagents.
    - It prints `<lead> <job dir>`: tell the owner its name and any [update note](../../remote/README.md#update-note). Read the screen once: `herdr agent read <lead> --source visible --lines 30` (Core, Rex: [relay.md](references/relay.md)); a dialog: [workspace.md](references/workspace.md).
 6. **End your turn.** Only an event wakes you; hooks wake the lead.
 7. **On an event,** read once, act, end your turn. A TUI job: first read the new lines of `<job dir>/inbox.log` once.

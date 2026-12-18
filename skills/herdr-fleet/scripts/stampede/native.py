@@ -268,7 +268,7 @@ def run(job, name, tags, cwd, program, parent=None, outlive=False):
                 raise
 
 
-def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, front=False, settings=None):
+def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, front=False, settings=None, dashboard=False):
     """The job folder, its record and marker, then the lead as a root Core terminal with the space's name.
     front: a chat outside Herdr and Core stays the owner's only contact (<job>/front-door), never in a bot's job."""
     if fork is not None and not base_.SESSION.fullmatch(fork):
@@ -297,7 +297,7 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
     if any(t.get('state') == 'live' and labels(t).get('stampede.space') == space and labels(t).get('stampede.job') != key
            for t in terminals):
         space += '-' + key[3:7]
-    lead = job_.make_job(repo, job, ask, owner, review, slug, front)
+    lead = job_.make_job(repo, job, ask, owner, review, slug, front, dashboard=dashboard)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     (job / 'backend').write_text('native\n')
@@ -313,7 +313,7 @@ def new(ask_file, name, review, fork, cwd, kind, space=None, max_helpers=None, f
         job_.tag_owner(job, key, owner)
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
-    brief.write_text(corebrief_.lead_brief(job, lead, owner, review, fork, key, space, cap(job), front, kind in KINDS))
+    brief.write_text(corebrief_.lead_brief(job, lead, owner, review, fork, key, space, cap(job), front, kind in KINDS, dashboard=dashboard))
     model, effort = agents_.lead_model(kind, job=job)
     session = str(uuid.uuid4()) if kind == 'claude' else ''
     again, typed = leads_.command(kind, agent_args(job, lead, kind, model, effort, lead=True)

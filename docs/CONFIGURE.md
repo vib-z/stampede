@@ -31,7 +31,7 @@ stampede new --file ask.md --set helpers.max=6 --set lead.kind=codex
 **What a job remembers.** `stampede new` saves the settings it worked out, with the layer of each value, in `<job>/settings.json`. Every later command of that job reads them there.
 Anything not saved then follows your current config. A later command's own `--set` still wins for that command, and `<job>/max-helpers` for its job.
 
-**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `gates.` key and every `finish.` key are yours alone to set.
+**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `gates.` key, every `dashboard.` key and every `finish.` key are yours alone to set.
 stampede reads these only from your file, the environment or a flag. It skips each one in a repo's `.stampede.toml`, with a problem line. It never saves them in `settings.json`, because the job's agents can write that file.
 
 **Model lists.** The lists match exact model names. stampede refuses a model in `lead.forbid` even when it is also in `lead.allow`. Use these lists for your own choices, for example to let only Claude Opus 5.5, Claude Fable 5.2, GPT-6.2 Sol and GPT-6.2 Astra lead.
@@ -100,6 +100,8 @@ A role's effort goes only with its own CLI. With `--kind codex` on a Claude role
 | `gates.deploy`, `gates.publish`, `gates.send`, `gates.spend` | `true` | | the lead asks before a deploy, publishing, sending or any spend; `false` tells it that one needs no yes (user only) |
 | `gates.close` | `true` | | the lead asks before closing a helper's terminals; a whole job never closes from inside it, except by `finish.auto_close` (user only) |
 | `merge.method` | `squash` | | how `stampede merge` merges: `squash`, `merge` or `rebase` |
+| `dashboard.app` | `faceplate` | | what `stampede dashboard` opens: `faceplate`, a live board of your jobs in [Faceplate](https://github.com/vib-z/faceplate) when it is on PATH, else the jobs as text with one line on how to install it; `text`, always the jobs as text ([Dashboard](DASHBOARD.md)) (user only) |
+| `dashboard.board` | `""` | | the Faceplate board `stampede dashboard` opens: a file, or a name in Faceplate's library (`~/.config/faceplate/dashboards/NAME.toml`). Empty: `dashboards/stampede.toml` in this checkout (user only) |
 | `finish.auto_close` | `false` | | `true`: after `stampede finish`, a Herdr TUI job's own workspace closes by itself once every agent is idle and `finish.close_after` has passed. It stays open, with the reason in `<job>/close.log` and a `kept` event, when any pane is not one of the job's agents, an agent is working or blocked, a git folder its panes use has uncommitted or untracked files, a gate waits on you, another job is open there, or the reopen record fails. Otherwise it writes the reopen record, clears the owner tag, closes the workspace and sends a `closed` event. Herdr Core jobs are left alone (user only) |
 | `finish.close_after` | `600` | | seconds the workspace stays open after every agent went idle, so a bot or you can read the lead's last screen (user only) |
 
