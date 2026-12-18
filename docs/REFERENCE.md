@@ -44,7 +44,7 @@ skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; cor
                         prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
                         room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check),
-                        dashboard (stampede dashboard: the job folders as rows, Faceplate or text), gates (stampede merge, the
+                        dashboard (stampede dashboard: the job folders as rows, or one job's document and its board, in Faceplate or as text), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml
                         (every key and its default), setup (stampede setup), pstack (pstack for coding jobs:
@@ -59,6 +59,7 @@ scripts/stampede        the command (also linked as fleet-job); answers --versio
 scripts/stampede_update.py   the daily release check and stampede update
 scripts/herdr-plugin-event   the Herdr plugin's event hook
 dashboards/stampede.toml     the Faceplate board stampede dashboard opens (docs/DASHBOARD.md)
+dashboards/job.toml          the base of each job's board; stampede new copies it to <job>/dashboard.toml
 remote/                 front-door guides
 docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TROUBLESHOOT.md, REFERENCE.md,
                         STATUS.md, LINUX.md, RUNS.md, CLIENTS.md, CLI.md (every command), CLI-JSON.md (--json),
@@ -85,7 +86,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/SETUP.md](SETUP.md) | the full setup: installer, unattended agents, the event relay, uninstall |
 | [docs/CORE.md](CORE.md) | running a job on Herdr Core: the tree and the roles, one Core job start to finish, reopen and close |
 | [docs/REX.md](REX.md) | running a job on Rex, a preview: when, its parts, one Rex job start to finish, tell, questions and gates, what is not built yet |
-| [docs/DASHBOARD.md](DASHBOARD.md) | `stampede dashboard`: your jobs on a live Faceplate board, how stampede and Faceplate work together, the text it prints without Faceplate, its settings and its JSON |
+| [docs/DASHBOARD.md](DASHBOARD.md) | `stampede dashboard`: your jobs, and each job, on a live Faceplate board, how stampede and Faceplate work together, the text it prints without Faceplate, its settings and its JSON |
 | [docs/SAFETY.md](SAFETY.md) | every gate that needs your yes, who records it, and what code holds |
 | [docs/CONFIGURE.md](CONFIGURE.md) | the layers, every key with its default, and the environment-only variables |
 | [docs/TROUBLESHOOT.md](TROUBLESHOOT.md) | each message you may see with its fix, and the FAQ |

@@ -13,7 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 STAMPEDE = ROOT / 'scripts/stampede'
 sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
-from stampede import doctor as doctor_  # noqa: E402
+from stampede import dashboard as dashboard_, doctor as doctor_, job as job_  # noqa: E402
 
 try:
     import tomllib
@@ -148,6 +148,66 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(doc['lines'][-1], 'line 19', 'the newest line last, as a log follows it')
         self.assertLessEqual(len(doc['lines']), 20)
 
+    def test_on_rex_an_agent_reads_as_its_pane_and_a_finished_job_waits_on_nobody(self):
+        tsv = ''.join(f'{name}\tclaude\t\t\t\n' for name in ('lead-web', 'build-web', 'build-css', 'review-web'))
+        folder = self.job('2026-01-01-local-web', time.time() - 600, {
+            'agents.tsv': tsv, 'reports/build-web.md': 'Status: DONE\n', 'reports/review-web.md': '# r\nStatus: FINDINGS\n',
+            'questions/build-css.md': '# Questions from build-css\n\nWhich colour?\n',
+            'rex.json': json.dumps({'agents': {'lead-web': {'block': 'block:1'}, 'build-web': {'block': 'block:2'},
+                                               'build-css': {'block': 'block:3'}}}),
+            'rex-events.json': json.dumps({'block:1': {'state': 'idle'}, 'block:2': {'state': 'working'}, 'block:3': {'state': 'working'}}),
+            'gates/aaaaaaaaaaaa.json': json.dumps({'gate': 'aaaaaaaaaaaa', 'action': 'deploy', 'pr': None, 'sha': 'a' * 40, 'route': 'local'})})
+        doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
+        self.assertEqual({a['name']: a['state'] for a in doc['agents']},
+                         {'lead-web': 'idle', 'build-web': 'working', 'build-css': 'blocked', 'review-web': 'done'},
+                         'the pane says working after a DONE report: a builder fixing review findings; a question still waits')
+        self.assertEqual([n['label'] for n in doc['needs']], ['you', 'build-css asks the lead'])
+        (folder / 'finished').write_text('shipped\n')
+        doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
+        self.assertEqual((doc['state'], doc['needs'], {a['state'] for a in doc['agents']}), ('done', [], {'done'}))
+
+    def test_a_native_job_reads_its_agents_from_its_tree(self):
+        nodes = {name: {'name': name, 'role': role, 'kind': kind, 'brief': '', 'state': 'live'}
+                 for name, role, kind in (('lead-core', 'lead', 'codex'), ('build-core', 'helper', 'claude'))}
+        folder = self.job('2026-01-01-local-core', time.time() - 60, {'backend': 'native', 'tree.json': json.dumps({'nodes': nodes}),
+                                                                     'reports/build-core.md': 'Status: DONE\n'})
+        doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
+        self.assertEqual([(a['name'], a['kind'], a['state']) for a in doc['agents']],
+                         [('lead-core', 'codex', 'working'), ('build-core', 'claude', 'done')])
+
+    def test_new_writes_the_job_its_board_and_never_replaces_the_one_the_lead_fitted(self):
+        folder = self.jobs / '2026-01-01-local-board'
+        self.assertEqual(job_.make_job(self.home, folder, 'the ask', None, False, 'board'), 'lead-board')
+        board = (folder / 'dashboard.toml').read_text()
+        self.assertIn('title = "2026-01-01-local-board"', board)
+        self.assertIn(f'exec = [{json.dumps(str(STAMPEDE))}, "dashboard", {json.dumps(str(folder))}, "--json"]', board,
+                      'full paths: the board works from any folder, and Faceplate\'s y/N shows exactly what runs')
+        if tomllib:
+            self.assertEqual(tomllib.loads(board)['source'][0]['exec'], [str(STAMPEDE), 'dashboard', str(folder), '--json'])
+        (folder / 'dashboard.toml').write_text(board + '\n# the lead\'s panels\n')
+        self.assertEqual(dashboard_.write_board(folder), folder / 'dashboard.toml')
+        self.assertTrue((folder / 'dashboard.toml').read_text().endswith('# the lead\'s panels\n'), 'the lead\'s board stays')
+        with mock.patch.object(dashboard_, 'JOB_BOARD', self.home / 'missing.toml'):
+            self.assertEqual(job_.make_job(self.home, self.jobs / 'x', 'ask', None, False, 'x'), 'lead-x', 'no board never stops new')
+        self.assertFalse((self.jobs / 'x/dashboard.toml').exists())
+
+    def test_a_job_opens_its_own_board_in_faceplate_and_prints_as_text_without_it(self):
+        folder = self.job('2026-01-01-local-old', time.time() - 600, {'agents.tsv': 'lead-old\tclaude\t\t\t\n',
+                                                                     'inbox.log': 'TURN lead-old\n', 'outbox.log': '001 post PLAN READY\n'})
+        result = self.run_stampede(str(folder))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r'^working +2026-01-01-local-old +10m +TURN lead-old\n  working +lead-old +\S+ +001 post PLAN READY\n$')
+        self.assertIn('faceplate is not on PATH, so this is the job as text', result.stderr)
+        self.assertFalse((folder / 'dashboard.toml').exists(), 'the text reads only')
+        called = self.faceplate()
+        self.env['REX_BLOCK'] = 'block:1'
+        result = self.run_stampede(str(folder))
+        self.assertEqual((result.returncode, result.stdout), (0, 'drawn\n'), result.stderr)
+        self.assertEqual(called.read_text().splitlines()[:3], ['dash', '--inline', str(folder / 'dashboard.toml')],
+                         'a job made before job boards gets its board when it is first opened')
+        self.assertEqual(self.run_stampede(str(folder), '--text').stdout.splitlines()[0][:8], 'working ', '--text never opens it')
+        self.assertEqual(self.run_stampede(str(self.home)).returncode, 2, 'not a job folder')
+
     def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):
         self.job('2026-01-01-local-one', time.time() - 600, {'finished': 'all done'})
         result = self.run_stampede()
@@ -207,6 +267,21 @@ class Dashboard(unittest.TestCase):
         for panel in board['panel']:
             paths = list(panel.get('fields', {}).values()) + [c['path'].split('[].', 1)[1] for c in panel.get('columns', [])]
             self.assertTrue(paths and set(paths) <= set(row), f'{panel["title"]}: {set(paths) - set(row)}')
+
+    @unittest.skipUnless(tomllib, 'tomllib needs Python 3.11')
+    def test_the_job_board_reads_only_its_job_document_and_names_fields_it_has(self):
+        board = tomllib.loads((ROOT / 'dashboards/job.toml').read_text())
+        self.assertEqual([s.get('exec') for s in board['source']], [['stampede', 'dashboard', '.', '--json']])
+        self.assertNotIn('action', board, 'the board only reads')
+        folder = self.job('2026-01-01-local-one', time.time(), {'agents.tsv': 'lead-one\tclaude\t\t\t\n',
+                                                               'questions/lead-one.md': '# Questions from lead-one\n\nWhy?\n',
+                                                               'inbox.log': 'TURN lead-one\n'})
+        doc = json.loads(self.run_stampede(str(folder), '--json').stdout)
+        for panel in board['panel']:
+            items = doc[panel['items']] if 'items' in panel else doc[panel['columns'][0]['path'].split('[]')[0]]
+            paths = list(panel.get('fields', {}).values()) + [c['path'].split('[].', 1)[1] for c in panel.get('columns', [])]
+            self.assertTrue(items, panel['title'])
+            self.assertTrue(set(paths) <= set(items[0]) if paths else isinstance(items[0], str), f'{panel["title"]}: {paths}')
 
 
 if __name__ == '__main__':

@@ -48,4 +48,4 @@ items = "lines"
 size = "full"
 
 # The panels this job needs go below: copy a source and its panels from a Faceplate recipe (a pull request's checks,
-# a deploy, a launch's numbers), then check the board with `faceplate dash check <job>/dashboard.toml`.
+# a deploy, a launch's numbers) and check the board: skills/herdr-fleet/references/dashboard.md says how.

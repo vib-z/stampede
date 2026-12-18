@@ -28,9 +28,9 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 
 Your brief from `stampede new` names the exact `stampede` to run. Each worker gets all it needs in its brief.
 
-1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Under 45 minutes, or strictly serial: do it alone. Re-plan only for a blocked builder.
+1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Under 45 minutes or strictly serial: alone. Re-plan only for a blocked builder. Then fit the job's board: [dashboard.md](references/dashboard.md).
 2. **Show the plan** only if asked: with `--review`, end your turn until `stampede approve` wakes you; on the owner's ask, the share-plan skill.
-3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead only past 10 items.
+3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead past 10 items.
 4. **Contract first:** types, stubs and one failing test, committed before any worker starts.
 5. **Briefs** in `<job>/briefs/`; `<job>/register.md` holds agent, pane, model, worktree, status.
 6. **Start:** `stampede start <job> <role>-<scope> --brief <file>` (TUI: `--pane`); its role sets CLI, model and effort (`medium`).
@@ -44,22 +44,22 @@ Your brief from `stampede new` names the exact `stampede` to run. Each worker ge
 
 - Never close, rename or prompt what you did not create.
 - Never type into a pane the owner has focused (`herdr agent get <name>`, `.focused`).
-- Never act on a gate without the yes in [gates.md](references/gates.md), the one list.
+- Never act on a gate without its yes ([gates.md](references/gates.md), the one list).
 - Never `gh pr merge`: only `stampede merge`, at the reviewed commit.
 - Never close anything because the job ended: ask last; no answer is a no.
 - Never a lane or a review as a hidden subagent: a subagent only for a quick lookup you read.
 - Never sleep, poll or Monitor for a worker.
 - Never substitute a model the owner named; other lanes take their [fallback](references/agents-and-models.md#fallback).
-- Never answer a permission prompt for an action, or work around a denial: give the owner the `!` lines.
+- Never answer a permission prompt or work around a denial: give the owner the `!` lines.
 - Never run bare `herdr`; never start, stop or restart a Herdr Core.
 - Never read, copy or print credentials or `.env` files.
 - Always one reviewer on another model than the builder.
-- Always all seven brief sections: `stampede start` refuses a missing or empty one.
+- Always all seven brief sections: `start` refuses a missing or empty one.
 - Always a report per lane, `reports/<lane>.md`: `Status: DONE` (a review: `PASS` or `FINDINGS`, then `Reviewed: <sha>`) in its first 10 lines.
 - Always prompt with `stampede tell` or `herdr-send`: one line pointing at a file.
 - Always read a new agent's screen before its first prompt.
 - Always use the real date (`date +%F`).
-- A result is the first word of its line (`STARTED`, `BLOCKED`); `--json` prints one object (`docs/CLI-JSON.md`).
+- A result is a line's first word (`STARTED`, `BLOCKED`); `--json` prints one object (`docs/CLI-JSON.md`).
 
 ## Read when
 

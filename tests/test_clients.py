@@ -217,6 +217,8 @@ class Outcomes(unittest.TestCase):
                 self.assertTrue((job.job / 'screen/frame-01.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
             else:
                 self.assertFalse((job.job / 'screen').exists())
+            self.assertIn(f'"dashboard", {json.dumps(str(job.job))}, "--json"]', (job.job / 'dashboard.toml').read_text(),
+                          'new writes the job its own board, on every backend')
             self.assertIn('plan.md', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text())
             self.assertNotIn('poteto-mode', (job.job / 'briefs' / (Job.LEAD + '.md')).read_text(), 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
@@ -561,6 +563,10 @@ class Outcomes(unittest.TestCase):
             row = next(r for r in json.loads(out)['jobs'] if r['folder'] == str(job.job)) if code == 0 else None
             self.assertEqual(row and (row['state'], row['summary'], row['backend'], row['owner']),
                              ('done', SUMMARY, job.backend, job.bot or 'local'), 'stampede dashboard reads the finished job')
+            code, out, _ = self.step(job, 'dashboard job')
+            doc = json.loads(out) if code == 0 else {}
+            self.assertEqual((doc.get('state'), doc.get('needs'), {a['state'] for a in doc.get('agents', [])}),
+                             ('done', [], {'done'}), 'the job\'s own board reads it done: every agent, and nothing waits')
             done = self.events(job, 'done')
             if job.bot:
                 self.assertEqual(len(done), 1, 'one done event')
