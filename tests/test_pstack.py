@@ -7,7 +7,7 @@ os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release f
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_choices import Choices, LEAD  # noqa: E402  a scratch HOME, repo and fake Herdr Core
-from stampede import pstack as pstack_, settings as settings_, agents as agents_, native as native_, doctor as doctor_  # noqa: E402
+from stampede import pstack as pstack_, settings as settings_, agents as agents_, corebrief as corebrief_, doctor as doctor_  # noqa: E402
 
 CLAUDE, CODEX = 'pstack@pstack-claude', 'pstack@pstack-claude'
 INSTALL = 'claude plugin marketplace add michael-denyer/pstack-claude && claude plugin install pstack@pstack-claude'
@@ -211,7 +211,7 @@ class Brief(Choices, Homes):
 
     def test_the_native_brief_carries_it_on_a_line_of_its_own(self):
         def native():
-            return native_.lead_brief(self.job_folder, 'lead-demo', '', False, None, 'hc-0123456789ab', 'demo', 12)
+            return corebrief_.lead_brief(self.job_folder, 'lead-demo', '', False, None, 'hc-0123456789ab', 'demo', 12)
         without = native()
         self.assertNotIn('poteto-mode', without)
         self.codex_plugin()
