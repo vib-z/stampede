@@ -1678,6 +1678,16 @@ class AnyLead(NativeCase):
         self.assertEqual(self.state()['terminals']['t1']['sent'], [], 'its pointer is in its command')
         self.assertEqual(self.program(self.runs()[0])[-2:], ['-i', f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says.'])
 
+    def test_a_lead_with_its_first_prompt_and_a_still_screen_is_started_with_a_word_on_a_dialog(self):
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'Trust this folder?\n'}})
+        with mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', first=('-i',))}):
+            code, out = self.new(kind='kimi')
+        self.assertEqual(code, 0, out)
+        said = out.strip().splitlines()[-2]
+        self.assertEqual(said, native_.blind('kimi', 't1'))
+        self.assertTrue(said.endswith('it may sit at a dialog, so read it with hc read t1'), said)
+        self.assertNotIn('dialog, so read', native_.blind('kimi'), 'a typed or moving lead keeps the plain line')
+
     def test_a_working_lead_with_its_first_prompt_is_started_at_once(self):
         with mock.patch.object(hcapi_, 'hc', return_value={'state': 'live', 'status': {'state': 'working'}}):
             self.assertTrue(hcapi_.ready(None, 't1', working=True))

@@ -82,7 +82,7 @@ Hermes, Grok and Kimi print their own status, so Core sees them as it sees Claud
 | what Core cannot see | what happens instead |
 |---|---|
 | whether it works or is idle | `hc send` types a message into it at once, held only while a person types a draft (up to `draft_wait`, as for any terminal); `hc wait` on it ends only at its timeout, because to Core a program that never reported works until it exits |
-| a dialog it waits at | the front door's `wait` never prints `BLOCKED` for it; read it with `hc read <address>` |
+| a dialog it waits at | the front door's `wait` never prints `BLOCKED` for it; read it with `hc read <address>`. A lead that had its brief in its command should be at work, so when its screen stood still at start, `new`'s line adds that it may sit at a dialog (a first job in a folder its CLI has not trusted) |
 | when to type a child's note | Core types none into it, so its brief has it wait with `hc wait --children any --timeout <seconds>`, which returns each child's news (reason `children`) |
 | whether it is idle at `close` | `close` ends its terminal; a lead Core shows `idle` or `done` is asked to leave first with its row's keys, when it has them |
 
