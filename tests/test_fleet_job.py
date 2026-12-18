@@ -32,11 +32,12 @@ def valid_brief(job, agent='build-x', omit=()):
 HERDR_KINDS = 'pi, claude, codex, gemini, cursor, opencode, kimi, grok, hermes'  # herdr 0.9.5 lists more
 
 
-def fake_herdr(cwd, status='idle', foreground='', start_error=None):
+def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=None):
     """foreground: the pane's live shell folder; '' means the same as cwd, None leaves it out.
-    start_error: an error code `agent start` answers with (exit 1), as Herdr does."""
+    start_error: an error code `agent start` answers with (exit 1), as Herdr does; wait_error the same for `agent wait`."""
     live = '' if foreground is None else ',"foreground_cwd":"' + str(cwd if foreground == '' else foreground) + '"'
-    refuse = ('  "agent start") echo \'{"error":{"code":"' + start_error + '","message":"refused"}}\'; exit 1;;\n') if start_error else ''
+    refuse = ''.join('  "agent ' + call + '") echo \'{"error":{"code":"' + code + '","message":"refused"}}\'; exit 1;;\n'
+                     for call, code in (('start', start_error), ('wait', wait_error)) if code)
     folder = Path(tempfile.mkdtemp())
     log = folder / 'herdr.log'
     script = folder / 'herdr'
@@ -470,10 +471,10 @@ class Fixes(unittest.TestCase):
 
 class CleanRoomTui(unittest.TestCase):
     """start --clean-room on the Herdr TUI: the pane's shell already sits in the room."""
-    def start(self, job, room, foreground, kind='claude', brief=None, opened=None, start_error=None):
+    def start(self, job, room, foreground, kind='claude', brief=None, opened=None, start_error=None, wait_error=None):
         import contextlib, io
         from unittest import mock
-        herdr, log = fake_herdr(opened or room, foreground=foreground, start_error=start_error)
+        herdr, log = fake_herdr(opened or room, foreground=foreground, start_error=start_error, wait_error=wait_error)
         brief = brief or valid_brief(job, 'design-a')
         with mock.patch.dict(os.environ, {'HERDR': herdr}), contextlib.redirect_stdout(io.StringIO()):
             cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
@@ -525,6 +526,17 @@ class CleanRoomTui(unittest.TestCase):
                 self.start(job, b, b, start_error=code)
             self.assertEqual((job / 'rooms.json').read_text(), rooms)
             self.assertEqual((job / 'hooks/design-a.json').read_text(), hooks)
+
+    def test_r3_2_an_error_after_herdr_took_the_start_keeps_the_new_room_and_hooks(self):
+        job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
+        a, b = (Path(tempfile.mkdtemp()).resolve() / name for name in ('a', 'b'))
+        for room in (a, b):
+            room.mkdir()
+        self.start(job, a, a)
+        with self.assertRaises(herdrapi_.HerdrError):
+            self.start(job, b, b, wait_error='pane_not_found')
+        self.assertEqual(json.loads((job / 'rooms.json').read_text()), {'design-a': str(b)})
+        self.assertEqual(json.loads((job / 'hooks/design-a.json').read_text())['reports'], [str(b / 'REPORT.md')])
 
     def test_r2_new_a_pane_in_the_room_by_another_spelling_is_the_room(self):
         job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])

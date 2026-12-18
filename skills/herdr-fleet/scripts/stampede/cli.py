@@ -78,7 +78,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     except BaseException as error:
         if previous is not None:  # the switch never happened: the brief goes back to the CLI agents.tsv and reopen.sh name
             Path(brief).write_text(previous)
-        if getattr(error, 'code', None) in tui_.STARTED_NOTHING:  # a live worker of this name keeps its room and hooks
+        if getattr(error, 'started_nothing', False):  # Herdr refused the agent start: a live worker keeps its room and hooks
             room_.record(job, agent, before[0])
             if before[1] is None:
                 hooks.unlink(missing_ok=True)

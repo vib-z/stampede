@@ -380,6 +380,7 @@ def launch(agent, kind, pane, args):
         held = False
     except herdrapi_.HerdrError as error:
         if error.code != 'agent_not_ready':
+            error.started_nothing = error.code in STARTED_NOTHING  # this start's own refusal; a later call's error is not
             raise
         held = True
     pressed = False

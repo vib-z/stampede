@@ -142,6 +142,21 @@ class Rules(unittest.TestCase):
         self.assertIn("the brief names a path inside the job's repo", refused)
         self.assertIsNone(self.refusal(self.root / 'rooms/a', BRIEF + f'See {self.root}/PROJECTS/none.md.'))
 
+    def test_r3_1_a_quoted_path_with_a_space_by_another_spelling(self):
+        project = self.root / 'Project Files'
+        project.mkdir()
+        (project / 'README.md').write_text('x\n')
+        (self.job / 'workdir').write_text(str(project) + '\n')
+        if not (self.root / 'PROJECT FILES').exists():
+            self.skipTest('this volume is case-sensitive')
+        named = f'{self.root}/PROJECT FILES/README.md'
+        for text in (f'See `{named}`.', f"See '{named}'.", f'See "{named}".', f'See [it]({named}).', f'See [it](<{named}>).'):
+            with self.subTest(text=text):
+                self.assertIn("the brief names a path inside the job's repo", self.refusal(self.root / 'rooms/a', BRIEF + text))
+
+    def test_r3_regression_a_path_too_long_to_stat_is_no_hit(self):
+        self.assertIsNone(self.refusal(self.root / 'rooms/a', BRIEF + f'See {self.root}/{"x" * 256}.md and `/tmp/{"y" * 256}`.'))
+
     def test_f5_a_room_s_report_sits_in_the_room(self):
         folder = self.root / 'rooms/a'
         _, _, reports = room_.enter(self.job, 'design-a', 'claude', folder, self.brief(), ['notes/r.md'])

@@ -65,10 +65,23 @@ def named(text, root):
     return any(re.search(re.escape(f) + r'(?![\w-]|\.\w)', text) for f in forms)
 
 
+QUOTED = r'(?<!\w)`(~?/[^`\n]+)`|(?<!\w)\'(~?/[^\'\n]+)\'|(?<!\w)"(~?/[^"\n]+)"|\]\(<(~?/[^>\n]+)>\)|\]\((~?/[^)\n]+)\)'
+
+
 def points(text, root):
-    """True when an absolute or ~/ path in text exists and is root or inside it by file identity (another spelling)."""
-    paths = (Path(p.rstrip('.,;:')).expanduser() for p in re.findall(r'(?<![\w.~/-])~?/[^\s`\'"()<>\[\]]+', text))
-    return any(p.exists() and inside(p, root) for p in paths)
+    """True when an absolute or ~/ path in text exists and is root or inside it by file identity (another spelling).
+    A path is a word, or taken whole with its spaces in backticks, quotes or a Markdown link's destination."""
+    quoted = [g for groups in re.findall(QUOTED, text) for g in groups if g]
+    words = [p.rstrip('.,;:') for p in re.findall(r'(?<![\w.~/-])~?/[^\s`\'"()<>\[\]]+', text)]
+    return any(hit(Path(p).expanduser(), root) for p in quoted + words)
+
+
+def hit(path, root):
+    """path exists and is inside root; a path the system cannot stat (too long, say) is no hit."""
+    try:
+        return path.exists() and inside(path, root)
+    except OSError:
+        return False
 
 
 def prepare(job, agent, folder, brief, kind=None):
