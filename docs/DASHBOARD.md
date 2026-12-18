@@ -5,7 +5,7 @@
 ## How the two work together
 
 - **stampede runs the jobs.** Each job keeps its state in its job folder: the lead, the gates it asked, the lines its agents' hooks wrote, and the summary `stampede finish` left.
-- **Faceplate draws the board.** stampede ships two boards: [dashboards/stampede.toml](../dashboards/stampede.toml) for all your jobs, whose only source is `stampede dashboard --json`, and [dashboards/job.toml](../dashboards/job.toml), the base of the board each job gets ([below](#the-board-for-each-job)). Both read the job folders and nothing else.
+- **Faceplate draws the board.** stampede ships two boards: [dashboards/stampede.toml](../dashboards/stampede.toml) for all your jobs, whose only source is `stampede dashboard --json`, and [dashboards/job.toml](../dashboards/job.toml), the template for an [optional job board](#the-board-for-each-job). Both read the job folders and nothing else.
 - **You and your agents see the same thing.** You watch the board. An agent reads it with `faceplate --json dash <board>` once you have said yes to its source, or reads `stampede dashboard --json` directly.
 - **Faceplate's other boards sit beside it.** `faceplate agents` shows your Claude Code and Codex sessions on this machine. Its `gallery/herdr.toml` shows your Herdr Core terminals.
 
@@ -71,13 +71,19 @@ The board shows the 20 jobs that started most recently, newest first. It has no 
 
 ## The board for each job
 
-Every job also has a board of its own: the gates waiting for your yes, each agent with its state, its reports and the job's newest lines.
+By default, `stampede new` creates no board. To ask for one, say "Make a Faceplate board for this job" in the chat that starts the job. You can name the panels you want, such as pull request checks. At a terminal, use the same flag the chat passes.
 
-- **What `stampede new` writes:** `<job>/dashboard.toml`, copied from [dashboards/job.toml](../dashboards/job.toml), on every backend. Its title is the job's name, and its one source is `stampede dashboard <job folder> --json` with full paths. It never replaces a board that is already there. If the write fails, `new` goes on: no job stops for its board.
-- **What the lead adds:** after the plan, the source and panels this job needs, such as a pull request's checks or a site's status, copied from a Faceplate recipe and checked with `faceplate dash check`. The lead's step, with a snippet for each kind of job, is [references/dashboard.md](../skills/herdr-fleet/references/dashboard.md). With no Faceplate, the lead leaves the base board and goes on.
-- **Open it:** `stampede dashboard <job>`, with the path of any job folder, such as the one `stampede new` printed (not a job folder: exit 2). It opens `<job>/dashboard.toml` in Faceplate, in your own pane inside Rex, and writes the board first for a job made before this change.
-- **The y/N:** Faceplate asks y or N once for each job board, its rule for each new source folder, and again when the lead adds a command. Press `y`. stampede does not change this.
-- **Without Faceplate,** with `--text` or with `dashboard.app = "text"`, it prints the job as text instead, and writes no board.
+```sh
+stampede new --file ask.md --dashboard
+```
+
+This request applies to one job on any backend. The command copies [dashboards/job.toml](../dashboards/job.toml) to `<job>/dashboard.toml` with the job's name and full paths for `stampede dashboard <job> --json`. A failed write never stops the job.
+
+After the plan and any required approval, the lead [adds panels](../skills/herdr-fleet/references/dashboard.md) for the work, such as a site's status or a research report. The lead checks the panels with `faceplate dash check`. Without Faceplate, the lead leaves the requested base board in place and continues.
+
+**Open a board now or ask for one later.** Run `stampede dashboard <job>` with the folder that `stampede new` printed. A live view opens the existing board or creates the base board if missing. It keeps any panels the lead added. Inside Rex it opens in your own pane. Faceplate asks you to confirm the commands for each board and asks again for a new command.
+
+Without Faceplate or with `dashboard.app = "text"`, that command prints the job as text. Text and JSON views never create a board. An invalid job path exits with code 2.
 
 The base board has four panels:
 

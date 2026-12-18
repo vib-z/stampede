@@ -59,7 +59,7 @@ scripts/stampede        the command (also linked as fleet-job); answers --versio
 scripts/stampede_update.py   the daily release check and stampede update
 scripts/herdr-plugin-event   the Herdr plugin's event hook
 dashboards/stampede.toml     the Faceplate board stampede dashboard opens (docs/DASHBOARD.md)
-dashboards/job.toml          the base of each job's board; stampede new copies it to <job>/dashboard.toml
+dashboards/job.toml          optional job board for stampede new --dashboard or stampede dashboard <job>
 remote/                 front-door guides
 docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TROUBLESHOOT.md, REFERENCE.md,
                         STATUS.md, LINUX.md, RUNS.md, CLIENTS.md, CLI.md (every command), CLI-JSON.md (--json),
@@ -114,7 +114,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 
 Built on [Herdr](https://herdr.dev) and its agent automation, with [Moshi](https://getmoshi.app/docs/herdr) for the phone. A stream of many small, independent coding tasks fits [herdr-projects](https://github.com/eliasstravik/herdr-projects) better. [tests/fixtures/hc-schema-0.1.20.json](../tests/fixtures/hc-schema-0.1.20.json) is the output of `hc schema` from Herdr Core 0.1.20, which names its licence as Apache-2.0; it is kept unchanged, for the tests only.
 
-The dashboard is drawn by [Faceplate](https://github.com/vib-z/faceplate) (MIT), stampede's companion project by the same maker, [vib-z](https://github.com/vib-z). stampede ships a board for it and runs it only when `stampede dashboard` finds it on PATH.
+The dashboard is drawn by [Faceplate](https://github.com/vib-z/faceplate) (MIT), stampede's companion project by the same maker, [vib-z](https://github.com/vib-z). stampede ships a jobs board and a template for a single job. Only `stampede new --dashboard` asks the lead to add panels.
 
 Product marks: [docs/images/logos/SOURCES.md](images/logos/SOURCES.md). The brand kit, in [site/brand](../site/brand/README.md) with its [visual guide](../site/brand/guide.html), holds the Open gate logo, the Star link, the painterly grounds and the brand guide.
 

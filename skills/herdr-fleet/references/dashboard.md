@@ -1,12 +1,12 @@
 # The job's board: fit it to the job
 
-`stampede new` wrote `<job>/dashboard.toml`: the base board (waiting on you, agents, reports, newest lines). It already shows the job. Your step is to add what this job's own outcome needs, once, right after the plan.
+Follow this step only when the lead brief says the owner requested `--dashboard`. A board on disk alone is no request to add panels. If `<job>/dashboard.toml` is missing, skip this step and continue the job.
 
 ## The step
 
-1. **When:** after `plan.md`, before the first `stampede start`; a report's panel, once that report exists (step 6). Skip it only for a job with nothing outside the job folder to watch (no pull request, CI, deploy, site, numbers or report).
-2. **No `faceplate` on PATH** (`command -v faceplate`): leave the base board and go on. Never stop a job, or ask the owner, for its board.
-3. **Add** the source and panels from the table below at the end of `<job>/dashboard.toml`, after the base panels. Fill the `<placeholders>`. Source ids must not repeat `job`.
+1. After the plan and any required approval, add the panels the job needs before the first `stampede start`. If the base board covers the job, leave it as it is. Add a report panel once the report exists.
+2. Check `command -v faceplate`. If Faceplate is missing, leave the base board and continue. The owner can read the job with `stampede dashboard <job>` as text. Never stop a job for its board.
+3. **Add** the source and panels from the table below at the end of `<job>/dashboard.toml`, after the base panels. Fill the `<placeholders>`. Keep existing panels and use a distinct id for each source, including `job`.
 4. **Check:** run each new source's command once, save its output in `<job>/scratch/`, then `faceplate dash check <job>/dashboard.toml --seed <id>=<file>`. The spec loads and every panel of that source says `ok`; the base panels say `no cached result` until the owner's first y. A `!!` or an error: fix it, or drop the snippet. Never open the board interactively and never answer its y/N.
 5. **Tell the owner** once, in the plan or the first update: `stampede dashboard <job>` opens it, and Faceplate asks y/N once for the job's commands, a new one asking again.
 6. Another need later (a report is written, a deploy appears): add its snippet the same way and check again.

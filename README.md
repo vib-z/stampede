@@ -91,7 +91,7 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 - [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md): how to run a job on Herdr Core, without Herdr's tabs and panes, or on Rex, a preview. Jobs use them only when you ask.
 - [Safety](docs/SAFETY.md): every step that needs your yes, and what the code holds.
 - [Configure](docs/CONFIGURE.md): every setting and its default, such as effort (how hard an agent thinks): extra high for the lead, medium for the others, and how to change both.
-- [Dashboard](docs/DASHBOARD.md): `stampede dashboard` opens your jobs on a live board in [Faceplate](https://github.com/vib-z/faceplate), stampede's companion project by the same maker.
+- [Dashboard](docs/DASHBOARD.md) shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), stampede's companion project. Request a job board with `stampede new --file ask.md --dashboard`.
 - [Troubleshoot](docs/TROUBLESHOOT.md): each message you may see, its fix, and the FAQ.
 - [Reference](docs/REFERENCE.md): every command and script with its exit codes, how the code is laid out, every doc, and the credits.
 - [Status and roadmap](docs/STATUS.md): what works, how it was tested, and what comes next. An agent reads [USING.md](USING.md) before it runs a job.

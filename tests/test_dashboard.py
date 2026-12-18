@@ -224,12 +224,16 @@ class Dashboard(unittest.TestCase):
         self.assertIn('faceplate is not on PATH, so this is the job as text', result.stderr)
         self.assertFalse((folder / 'dashboard.toml').exists(), 'the text reads only')
         called = self.faceplate()
+        self.assertEqual(json.loads(self.run_stampede(str(folder), '--json').stdout)['name'], folder.name)
+        self.assertIn('lead-old', self.run_stampede(str(folder), '--text').stdout)
+        self.assertFalse((folder / 'dashboard.toml').exists(), 'reading text or JSON never creates a board')
+        self.assertFalse(called.exists())
         self.env['REX_BLOCK'] = 'block:1'
         result = self.run_stampede(str(folder))
         self.assertEqual((result.returncode, result.stdout), (0, 'drawn\n'), result.stderr)
         self.assertEqual(called.read_text().splitlines()[:3], ['dash', '--inline', str(folder / 'dashboard.toml')],
-                         'a job made before job boards gets its board when it is first opened')
-        self.assertEqual(self.run_stampede(str(folder), '--text').stdout.splitlines()[0][:8], 'working ', '--text never opens it')
+                         'opening a board later is also a request')
+        self.assertIn('title = "2026-01-01-local-old"', (folder / 'dashboard.toml').read_text())
         self.assertEqual(self.run_stampede(str(self.home)).returncode, 2, 'not a job folder')
 
     def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):

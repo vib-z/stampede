@@ -213,8 +213,7 @@ def workdir(job):
 
 
 def make_job(repo, job, ask, owner, review, name, front=False, *, dashboard=False):
-    """The job folder, its ask, workdir (the repo), owner, review and front-door files, its board (dashboard.toml), and the
-    lead's name."""
+    """Create the job folder and return the lead's name. Only --dashboard requests a board."""
     brief = screen_.decode(ask)
     job.mkdir(parents=True, exist_ok=False)
     if brief.pictures:
@@ -233,8 +232,9 @@ def make_job(repo, job, ask, owner, review, name, front=False, *, dashboard=Fals
         (job / 'front-door').write_text('The chat that started this job is the owner\'s only contact: it relays <job>/outbox.\n')
     lead = 'lead-' + name
     (job / 'lead').write_text(lead + '\n')
-    with contextlib.suppress(OSError, ValueError):  # a board is never worth stopping a job: dashboard <job> writes it later
-        write_board(job)
+    if dashboard:
+        with contextlib.suppress(OSError, ValueError):
+            write_board(job)
     return lead
 
 

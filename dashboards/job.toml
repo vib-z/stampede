@@ -1,6 +1,6 @@
 # One stampede job as a live Faceplate board (github.com/vib-z/faceplate): the gates waiting for your yes, each agent
-# with its state, newest line and report, and the job's newest lines. stampede new copies it into the job folder as
-# dashboard.toml, with the job's name and full paths in its source; the lead then adds the panels that job needs
+# with its state, newest line and report, and the job's newest lines. stampede new --dashboard copies it into the job folder as
+# dashboard.toml, with the job's name and full paths in its source; with --dashboard the lead adds panels for the job
 # (skills/herdr-fleet/references/dashboard.md). stampede dashboard <job> opens it. Its source reads
 # `stampede dashboard <job> --json`, which only reads the job folder. It has no actions: a gate still takes your yes
 # where the job asked it.

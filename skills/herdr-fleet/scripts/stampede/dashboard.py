@@ -225,7 +225,6 @@ def main(as_text=False, as_json=False, job=None):
     what = 'this is the job' if folder else 'these are your jobs'
     if board_wanted and faceplate:
         try:
-            # a job made before job boards gets its board now; the jobs board is the setting's, else this checkout's
             board = str(job_.write_board(folder)) if folder else os.path.expanduser(settings.get('dashboard.board') or '') or str(BOARD)
             # Faceplate runs the source from the board's folder, and a new Rex pane gets only part of this environment
             inline = ['--inline'] if os.environ.get('REX_BLOCK') else []

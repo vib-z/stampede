@@ -198,7 +198,9 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 - **Switch it off** for every job with `stampede setup --pstack no`, for one project with `pstack = false` under `[dev]` in its `.stampede.toml`, or for one job with `stampede new --file ask.md --set dev.pstack=false`. The setting is [`dev.pstack`](CONFIGURE.md#every-key-with-its-default).
 - **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/herdr-fleet/references/pstack.md).
 
-**Faceplate.** [Faceplate](https://github.com/vib-z/faceplate) is the live board you and your agents both work from, made by the same author as stampede. `stampede dashboard` opens your jobs on it: the ones waiting for your yes first, then every recent job with its state and newest line. Each job also has a board of its own, `<job>/dashboard.toml`: its gates waiting for your yes, its agents with their states, its reports, and the panels the lead adds for that job, such as a pull request's checks. The boards only read and never answer a gate. Without Faceplate, the same lists print as text. More: [the dashboard](DASHBOARD.md).
+**Faceplate.** `stampede dashboard` shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), made by the same author as stampede. Jobs waiting for your yes come first. Boards can never answer a gate.
+
+To get a board for one job, say "Make a Faceplate board for this job and show the pull request checks" or run `stampede new --file ask.md --dashboard`. Only then does the lead fit the board to the job. You can also open a basic board later with `stampede dashboard <job>`. Without Faceplate, that command prints the job as text. See [Dashboard](DASHBOARD.md).
 
 ## See it
 
@@ -259,7 +261,7 @@ settings.json the settings stampede new resolved (not the user-only ones), and t
 workdir       the repo the agents work in
 lead          the lead's name
 plan.md       the lead's plan
-dashboard.toml the job's Faceplate board, which `new` writes and the lead fits to the job; `stampede dashboard <job>` opens it
+dashboard.toml optional Faceplate board, created by new --dashboard or on first opening with stampede dashboard <job>
 briefs/       the generated lead brief, then worker briefs on the hand-off template
 hooks/        each agent's hook settings and wake state; deliver.log for a Codex lead (not on Core)
 screen/       selected pictures for a screen brief, named frame-01.png and so on

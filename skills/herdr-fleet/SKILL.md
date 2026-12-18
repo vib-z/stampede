@@ -26,9 +26,9 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 
 ## The lead
 
-Your brief from `stampede new` names the exact `stampede` to run. Each worker gets all it needs in its brief.
+Use the exact `stampede` in your brief. Give each worker a self-contained brief.
 
-1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Under 45 minutes or strictly serial: alone. Re-plan only for a blocked builder. Then fit the job's board: [dashboard.md](references/dashboard.md).
+1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Work alone if serial or under 45 minutes. Re-plan only for a blocked builder. Only with `--dashboard`, [fit the board](references/dashboard.md).
 2. **Show the plan** only if asked: with `--review`, end your turn until `stampede approve` wakes you; on the owner's ask, the share-plan skill.
 3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead past 10 items.
 4. **Contract first:** types, stubs and one failing test, committed before any worker starts.

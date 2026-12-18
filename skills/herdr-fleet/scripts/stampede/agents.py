@@ -255,7 +255,7 @@ def lead_brief_for(job, lead, kind, brief):
         key = job_.core_key(job) if job_.backend(job) == 'core' else None
         rex = rex_.load(job).get('label') if job_.backend(job) == 'rex' else None
         path.write_text(lead_brief(job, lead, job_.job_owner(job), (job / 'review').is_file(), None, key, front=job_.front_door(job), kind=kind,
-                                   rex=rex))
+                                   rex=rex, dashboard=BOARD_REQUEST in previous))
         return previous
 
 
@@ -282,6 +282,11 @@ def pointer(agent, brief):
     return f'You are {agent} in a stampede fleet. Read {brief} and do everything it says.'
 
 
+BOARD_REQUEST = 'The owner asked for a Faceplate board with --dashboard. '
+BOARD_STEP = (BOARD_REQUEST + 'After the plan and any required approval, fit the board to this job using '
+              f'{base_.SCRIPTS.parent / "references/dashboard.md"}. If the board or Faceplate is missing, carry on. ')
+
+
 def review_step(job):
     """The review step the owner chose for the job (review.step), with its reviewer (roles.review): guidance, one line."""
     s = settings_.current(job)
@@ -296,7 +301,7 @@ def review_step(job):
 PLAYBOOK = base_.SCRIPTS.parent / 'SKILL.md'  # the herdr-fleet skill, named in the brief of a lead that may not have it installed
 
 
-def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude', rex=None):
+def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='claude', rex=None, dashboard=False):
     """The lead's first brief. key: a Herdr Core job's key, where only the recorded yes counts and workers take --cwd.
     front: a chat outside Herdr is the owner's only contact, reached through <job>/outbox. kind: the lead's CLI; a typed
     lead (any but Claude) has no question card and gets its inbox typed into its pane, so there too only the recorded yes
@@ -392,7 +397,7 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
             + ('. ' if leads_.get(kind).skill else f', whose playbook is {PLAYBOOK}: read it first. ')
             + pstack_.brief_text(job, kind) +
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
-            + reach + ask +
+            + (BOARD_STEP if dashboard else '') + reach + ask +
             f'Answer a worker with: fleet-job tell {job} <agent> "<text>". {workers}'
             f'A merge or another gate (the herdr-fleet list): {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'

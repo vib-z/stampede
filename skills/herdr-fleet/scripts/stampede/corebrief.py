@@ -5,7 +5,7 @@ from pathlib import Path
 from . import base as base_, agents as agents_, gates as gates_, pstack as pstack_
 
 
-def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False, seen=True):
+def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False, seen=True, dashboard=False):
     """The lead's first brief on a native job. front: the chat that started it is the owner's only contact, through
     <job>/outbox; with no hooks on Core, nothing turns a question card or a file-send tool into a post. seen: False for
     a lead whose CLI may report no status to Core, which then types no child's note into it: its brief says how to wait."""
@@ -32,7 +32,7 @@ def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False, s
     return (f'Below, stampede means {base_.SCRIPTS / "fleet-job"}, the one that started this job: run it by that path.\n'
             f'You are {lead}, the lead of the job in {job}, on Herdr Core. The space {space} is your name label. Read {job / "ask.md"} '
             f'and run it. Write the plan in {job / "plan.md"}: the helpers (name, CLI, model, tab), the task of each, and any '
-            f'questions with a default. {gate}\n{pstack_.brief_text(job, end=chr(10))}{reach}'
+            f'questions with a default. {gate}\n{agents_.BOARD_STEP if dashboard else ""}{pstack_.brief_text(job, end=chr(10))}{reach}'
             f'Start a helper as your own Core child: {s} start {job} <role>-<scope> --brief <file> [--kind claude|codex] '
             '[--model <m>] [--effort <e>] [--cwd <dir>] [--tab <label>]; the role (build, research, review, design, qa, copy, '
             'test) gives the kind, model and effort a flag does not. A brief has the sections Goal, Why, Inputs, Constraints, Done when, '
