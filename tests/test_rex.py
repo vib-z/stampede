@@ -118,8 +118,21 @@ class FakeRex(RexCase):
         self.assertEqual(str(raised.exception), 'the Rex server at ssh://elsewhere does not answer (connecting to Rex server '
                                                 'ssh://elsewhere: nothing answered); stampede never starts a server')
         with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
-            rex_.rex('ls')  # with no server named, this computer's own: a REX_SERVER in the environment is not read
-        self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
+            rex_.rex('ls', server='')  # this computer's own: a REX_SERVER in the environment is not read
+            self.assertEqual(self.rex_servers()[-1], ('', 'ls'))
+            with self.assertRaises(rex_.RexError, msg='no server recorded: Rex\'s own choice, as before') as raised:
+                rex_.rex('ls')
+            self.assertIn('connecting to Rex server ssh://elsewhere', str(raised.exception))
+
+    def test_a_job_recorded_before_its_server_was_keeps_rexs_own_choice(self):
+        job, session, worker = self.paned_job()  # a rex.json with no server key
+        self.rex_shape(servers={'unix:///run/rex/other.sock': 'host:here'})
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'unix:///run/rex/other.sock'}):
+            self.assertEqual(rex_.status(rex_.where(job, 'build-x')).get('state'), 'idle')
+        record = json.loads((job / 'rex.json').read_text())
+        (job / 'rex.json').write_text(json.dumps({**record, 'server': ''}))
+        with mock.patch.dict(os.environ, {'REX_SERVER': 'ssh://elsewhere'}):
+            self.assertEqual(rex_.status(rex_.where(job, 'build-x')).get('state'), 'idle', 'recorded: this computer\'s own')
 
     def test_a_missing_cli_names_rex(self):
         with mock.patch.dict(os.environ, {'REX': str(self.root / 'nowhere/rex')}), self.assertRaises(rex_.RexError) as raised:
@@ -888,7 +901,7 @@ class Owner(JobCase):
             session = rex_.load(job)['session']
             code, out, err = self.cli('finish', job, 'hello written')
             self.assertEqual(code, 0, err)
-            self.assertIn(f'the Rex session stampede-demo{owner} stays open for reading: rex kill {session} closes it', out)
+            self.assertIn(f'the Rex session stampede-demo{owner} stays open for reading: env -u REX_SERVER rex kill {session} closes it', out)
             self.assertIn(f'FINISHED {job}', out)
             self.assertEqual(self.rex_calls('kill'), [], 'finish closes nothing')
         (done,) = queued(self.root)  # the local job had no default route: logged only
@@ -1679,6 +1692,15 @@ class AnyLead(JobCase):
     def send(self, job, text='TURN build-x'):
         return rex_.send(job, 'lead-demo', text, 'acme', lead=True)
 
+    def test_a_lead_without_a_prompt_reader_pastes_on_the_saved_server(self):
+        server = 'unix:///run/rex/other.sock'
+        self.rex_shape(servers={server: 'host:here'})
+        code, out, job = self.acme('--rex-server', server, on_enter=[{'records': [{'state': 'working'}]}])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.pane()['keys'], ['enter'])
+        self.assertEqual([verb for target, verb in self.rex_servers() if target != server], ['whoami'])
+        self.assertTrue(any(call[1] == 'call' and 'input' in call for call in self.rex_calls('block')))
+
     def test_with_a_status_and_no_reader_its_pointer_is_pasted_entered_once_it_shows_and_counts_once_the_status_moves(self):
         code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}])
         self.assertEqual(code, 0, out)
@@ -1741,8 +1763,8 @@ class AnyLead(JobCase):
             return real(*args, **kwargs)
         calls = rex_.call
         with mock.patch.object(rex_, 'screen', side_effect=screen), \
-                mock.patch.object(rex_, 'call', side_effect=lambda s, b, m, a=None: (pasted.append(m) if m == 'input' else None)
-                                  or calls(s, b, m, a)):
+                mock.patch.object(rex_, 'call', side_effect=lambda pane, m, a=None: (pasted.append(m) if m == 'input' else None)
+                                  or calls(pane, m, a)):
             ok, line = self.send(job)
         self.assertEqual((ok, line), (False, 'FAILED lead-demo (rex capture did not answer)'))
         self.assertEqual(len(self.pane()['sent']), 2, 'its pointer, then this one paste')
@@ -1987,6 +2009,23 @@ class Watch(JobCase):
             del os.environ['REX']
             self.watched(stub, looks, env={'REX_BIN_DIR': str(pane)})
         self.assertEqual(calls.read_text().split('|')[0], f'--autostart=false do -s {rex_.load(job)["session"]} {rex_.WATCH}')
+
+    def test_listener_uses_each_jobs_server_and_ignores_the_watchers_environment(self):
+        server = 'unix:///run/rex/other.sock'
+        self.rex_shape(servers={server: 'host:here'})
+        other = self.made('--rex-server', server, name='other')
+        local = self.made(name='local')
+        stub, calls = self.stub('echo "${REX_SERVER-unset}" >> "$0.servers"\nexec sleep 60\n')
+        servers = Path(str(stub) + '.servers')
+
+        def looks(n, home):
+            self.assertTrue(self.until(lambda: servers.is_file() and len(servers.read_text().splitlines()) == 2))
+            raise KeyboardInterrupt
+        self.watched(stub, looks, env={'REX': str(stub), 'REX_SERVER': 'ssh://elsewhere'})
+        self.assertEqual(servers.read_text().splitlines(), ['unset', 'unset'])
+        self.assertCountEqual([row.split('|')[0] for row in calls.read_text().splitlines()],
+                              [f'--autostart=false -S {server} do -s {rex_.load(other)["session"]} {rex_.WATCH}',
+                               f'--autostart=false do -s {rex_.load(local)["session"]} {rex_.WATCH}'])
 
     def test_one_rex_do_per_open_job_naming_its_session_until_finish_and_a_heartbeat_per_job(self):
         job = self.made()

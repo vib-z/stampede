@@ -58,5 +58,5 @@ rex --autostart=false [-S <server>] capture -s <session> -b <block> --trim
 
 ## Finish
 
-- `stampede finish <job> "<one line>"` once. It sends one `done`: to the bot in a bot's job, to the outbox in a front-door job, and nowhere in a job started locally. It prints how the owner closes the session: `rex kill <session>`. Never run it yourself.
+- `stampede finish <job> "<one line>"` once. It sends one `done`: to the bot in a bot's job, to the outbox in a front-door job, and nowhere in a job started locally. It prints how the owner closes the session: `rex -S <server> kill <session>` or `env -u REX_SERVER rex kill <session>`. Never run it yourself.
 - `reopen` is not built for Rex. A name keeps its pane after its CLI ends: start the worker again under a new name, or ask the owner to close that pane first.

@@ -21,7 +21,7 @@ PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
 FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
 
 
-Pane = collections.namedtuple('Pane', 'server session block')  # where an agent is: '' as server is this computer's own
+Pane = collections.namedtuple('Pane', 'server session block')  # where an agent is; its server as rex() takes it
 
 
 class RexError(RuntimeError):
@@ -43,18 +43,20 @@ def cli():
     return found[0], found[1]
 
 
-def rex(*args, server='', as_json=False, timeout=15):
-    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status. The server is
-    the job's (-S); with none, this computer's own: REX_SERVER is read once, by new, and never again."""
-    env = {k: v for k, v in os.environ.items() if k != 'REX_SERVER'}
+def rex(*args, server=None, as_json=False, timeout=15):
+    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status. server: the
+    job's (-S); '' for this computer's own, so REX_SERVER, read once by new, is not read again; None, for a job recorded
+    before rex.json named its server, Rex's own choice as then (REX_SERVER, else this computer's own)."""
+    env = {k: v for k, v in os.environ.items() if k != 'REX_SERVER' or server is None}
     try:
         done = subprocess.run([cli()[0], '--autostart=false', *(['-S', server] if server else []), *args],
                               capture_output=True, text=True, timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RexError(f'rex {args[0]} did not answer ({base_.line(error)})') from None
     said = base_.line(done.stderr or done.stdout).removeprefix('Error: ')
-    if done.returncode == 4 and server:
-        raise RexError(f'the Rex server at {server} does not answer ({said}); stampede never starts a server', 4)
+    named = env.get('REX_SERVER', '') if server is None else server
+    if done.returncode == 4 and named:
+        raise RexError(f'the Rex server at {named} does not answer ({said}); stampede never starts a server', 4)
     if done.returncode == 4:
         raise RexError('Rex is not running: open the Rex app (stampede never starts its server)', 4)
     if done.returncode:
@@ -80,7 +82,7 @@ def here(server):
     if not server:
         return
     try:
-        mine = rex('whoami', '--json', as_json=True).get('host_id')
+        mine = rex('whoami', '--json', server='', as_json=True).get('host_id')
     except RexError as error:
         if error.code != 4:
             raise
@@ -111,7 +113,7 @@ def where(job, name):
     entry = data['agents'].get(name)
     if not entry or not data['session']:
         raise ValueError(f'{name} has no Rex pane on record in {Path(job) / "rex.json"}')
-    return Pane(data.get('server', ''), data['session'], entry['block'])
+    return Pane(data.get('server'), data['session'], entry['block'])
 
 
 # what Rex shows
@@ -184,7 +186,7 @@ def free(job, agent, data=None):
     if not entry:
         return
     try:
-        status(Pane(data.get('server', ''), data['session'], entry['block']))
+        status(Pane(data.get('server'), data['session'], entry['block']))
     except RexError as error:
         if error.code == 3:
             return
@@ -233,7 +235,7 @@ def anchors(job, data, tab, beside):
     if line or not beside:
         return later
     try:
-        laid = rects(rex('session', 'inspect', data['session'], '--json', server=data.get('server', ''), as_json=True), data['tabs'].get(tab))
+        laid = rects(rex('session', 'inspect', data['session'], '--json', server=data.get('server'), as_json=True), data['tabs'].get(tab))
     except RexError:
         return later
     ours = [(round(laid[b][2] * laid[b][3], 6), n, b) for n, b in enumerate(beside) if b in laid]
@@ -248,7 +250,7 @@ def open_pane(job, agent, tab, cwd, argv):
     """A pane for an agent, running its CLI (argv), focus left where it is: the first agent of a tab opens it (rex run),
     the next splits a pane of the tab's agents as anchors() places it. Returns its Pane."""
     with recording(job) as data:
-        server, session = data.get('server', ''), data['session']
+        server, session = data.get('server'), data['session']
         free(job, agent, data)
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))
@@ -274,15 +276,10 @@ def open_pane(job, agent, tab, cwd, argv):
 
 
 def wait_started(pane, kind, worker=False, timeout=None):
-    """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
-    timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). A lead (not a worker) that reports no status is 'quiet' sooner: once its
-    program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
-    reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
-    A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
-    its pane works: on Claude's MCP prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc
-    once, never twice; after that key blocked is the answer only at the timeout, since a blocked record may still be the
-    prompt's own. No other kind ever gets that key, whatever its screen reads."""
+    """Return started for idle, done or working, blocked at a dialog, or the last state at timeout.
+    A running lead without status may be quiet after QUIET seconds on a still screen and an empty prompt
+    where it has a reader. Workers need a status. Only Claude's recognised MCP prompt gets one Esc.
+    After Esc, wait until timeout before treating a remaining blocked record as a dialog."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
     pressed, still, since = False, None, time.monotonic()
     while True:
@@ -367,11 +364,8 @@ def mcp_prompt(pane):
 
 # telling an agent: herdr-send's rules on Rex
 def send(job, name, text, kind, lead=False):
-    """Type one line into an agent's pane and press Enter, under every rule of herdr-send: never into the pane the
-    owner is focused on, a working agent, one held at a dialog or a pane with no agent; never over a draft (refused,
-    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line).
-    lead: the deliverer typing a lead's inbox or brief pointer, which alone may type into a focused pane
-    (TYPE_INTO_FOCUSED_LEAD), and alone may type into a lead whose pane reports no status, by send_locked's rules for it."""
+    """Deliver one line under the pane lock. Only a lead's inbox or brief pointer may go to a focused
+    pane (TYPE_INTO_FOCUSED_LEAD) or one without status. Return (ok, line)."""
     pane = where(job, name)
     with (Path(job) / f'.rex-send.{name}.lock').open('a') as lock:  # one tell at a time per agent: checks, line, Enter
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -380,17 +374,11 @@ def send(job, name, text, kind, lead=False):
 
 
 def send_locked(name, pane, text, kind, past_focus=False, lead=False, held=None):
-    """send under its lock. The rule is chosen by what the pane reports now and what stampede can read of its prompt:
-    - a status and a prompt reader (leads.get(kind).empty): typed only while idle or done into a prompt that reads
-      empty, then Enter; it counts once the status moves (an Enter the CLI dropped is pressed once more);
-    - a status and no reader: idle or done, then the line is pasted with no Enter, and Enter follows only once the paste
-      shows on its screen; it counts once the status moves. A draft left in its prompt goes with the line;
-    - a lead with no status: only while its program runs and its screen stood still for STILL seconds (and its prompt
-      reads empty where it has a reader), the same paste, Enter once it shows; it counts once the screen moves after the
-      Enter and, where it has a reader, its prompt reads empty again or is gone from its screen. A worker with no
-      status is no live agent.
-    A paste goes only into a program that turned on bracketed paste. After a paste that did not show, or a line that
-    did not count, nothing more is typed into the pane until its screen changed (held)."""
+    """An idle or done agent with a reader needs an empty prompt. Retry a dropped Enter once.
+    Without a reader, paste and wait for the text before Enter. Any draft goes with it. Check status for a submit.
+    A lead without status needs a running process, a still screen and an empty prompt if it has a reader.
+    Its paste counts when the screen changes after Enter and a known prompt clears or disappears.
+    Require bracketed paste. Hold an unconfirmed paste until the screen changes."""
     def failed(why):
         return False, f'FAILED {name} ({why})'
     try:

@@ -557,7 +557,7 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual(done, [])  # stays on the machine, as every Rex event of a job no bot started
                 self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 0 if job.on_rex else 1)
             if job.on_rex:  # finish closes nothing: it says how to close the session
-                close = 'rex ' + (f'-S {job.rex_server()} ' if job.rex_server() else '') + 'kill session:'
+                close = f'rex -S {job.rex_server()} kill session:' if job.rex_server() else 'env -u REX_SERVER rex kill session:'
                 self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: {close}', self.step(job, 'finish')[1])
         self.outcome('O7', check)
 
