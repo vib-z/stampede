@@ -358,7 +358,7 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
       shows on its screen; it counts once the status moves. A draft left in its prompt goes with the line;
     - a lead with no status: only while its program runs and its screen stood still for STILL seconds (and its prompt
       reads empty where it has a reader), the same paste, Enter once it shows; it counts once the screen moves after the
-      Enter. A worker with no status is no live agent.
+      Enter and, where it has a reader, its prompt reads empty again. A worker with no status is no live agent.
     A paste goes only into a program that turned on bracketed paste. After a paste that did not show, or a line that
     did not count, nothing more is typed into the pane until its screen changed (held)."""
     def failed(why):
@@ -456,11 +456,14 @@ def paste_held(name, session, block, line, empty, before, held):
             return True, 'SUBMITTED ' + name
         return failed(f'status before: {before.get("state")}, now: {after.get("state") or "none"}; the line may sit in its '
                       'prompt: nothing more is typed there until its screen changes', screen(session, block))
+    # With a reader the line counts once its prompt reads empty again; with none, once the screen moved at all, which
+    # cannot tell a line sent from one still in a prompt while something else on the screen moved (docs/REX.md).
     deadline, after = time.monotonic() + SEND_WAIT, now
-    while after == now:
+    while after == now or (empty and not empty(after)):
         if time.monotonic() > deadline:
-            return failed('its screen did not move after the Enter; the line may sit in its prompt: nothing more is typed '
-                          'there until its screen changes', after)
+            return failed(('its prompt still holds text after the Enter' if empty and after != now else
+                           'its screen did not move after the Enter') + '; the line may sit in its prompt: nothing more is '
+                          'typed there until its screen changes', after)
         time.sleep(0.25)
         after = screen(session, block)
     return True, 'SUBMITTED ' + name

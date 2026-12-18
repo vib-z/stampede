@@ -1862,7 +1862,22 @@ class ReaderNoStatusLead(JobCase):
         super().setUp()
         (self.bin / 'gem').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'gem').chmod(0o755)
-        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', (), first=(), empty=lambda shown: shown.endswith('> '))}).start()
+        mock.patch.dict(leads_.ROWS, {'gem': leads_.Lead('gem', (), first=(), empty=lambda shown: shown.rstrip('\n').endswith('> '))}).start()
+
+    def test_review_r2_with_a_reader_a_line_counts_only_once_its_prompt_reads_empty_again(self):
+        self.rex_shape(on_start={'': []})
+        with mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):
+            self.assertEqual(self.new('--lead', 'gem')[0], 0)
+        job = self.job_of()
+        block = self.agent_block(job, 'lead-demo')
+        self.block(block, screen='gem ready\n> ')
+        self.rex_shape(on_enter={block: [{'screen': 'gem ready\n> \n> TURN build-x\nclock 10:01'}]})  # moved, line still in it
+        ok, line = rex_.send(job, 'lead-demo', 'TURN build-x', 'gem', lead=True)
+        self.assertEqual((ok, line), (False, 'FAILED lead-demo (its prompt still holds text after the Enter; the line may sit in '
+                                             'its prompt: nothing more is typed there until its screen changes)'))
+        self.block(block, screen='gem ready\n> ')  # the owner sent or cleared it
+        self.assertEqual(rex_.send(job, 'lead-demo', 'TURN build-x', 'gem', lead=True), (True, 'SUBMITTED lead-demo'),
+                         'the fake takes the line on Enter: its prompt reads empty again')
 
     def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
         self.rex_shape(on_start={'': []})
