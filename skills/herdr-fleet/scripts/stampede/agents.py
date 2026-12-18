@@ -1,8 +1,8 @@
 """Per-CLI knowledge: flags, models, hooks and the lead's brief."""
-import json, os, re, shlex, shutil, subprocess
+import json, os, re, shlex, subprocess
 from pathlib import Path
 
-from . import base as base_, job as job_, settings as settings_, gates as gates_, pstack as pstack_, rex as rex_
+from . import base as base_, job as job_, settings as settings_, gates as gates_, pstack as pstack_, rex as rex_, leads as leads_
 
 
 def missing_sections(text, job=None):
@@ -26,22 +26,15 @@ def linked_worktree(folder):
 
 
 YOLO = {'claude': ['--dangerously-skip-permissions'], 'codex': ['--yolo'], 'cursor': ['--yolo'], 'hermes': ['--yolo']}
-# The leads a backend takes besides the Herdr TUI, which takes any agent Herdr starts (herdr agent start --kind).
-LEAD_ON = {'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude', 'codex')}
-AUTO = {'claude': ['--permission-mode', 'auto'], 'codex': ['--approve-for-me'], 'cursor': ['--auto-review'], 'hermes': [],
-        'kimi': ['-y']}  # Kimi 2.2's -y asks only for risky actions; its never-ask --auto is not an approved flag
-# Leads of a kind no worker runs as, whose flags were read from the CLI's own --help (references/clis.md): (auto mode,
-# model flag, effort flag or None). Any other kind leads with only the user's flags, lead.<kind>.args.
-LEAD_FLAGS = {'gemini': (['--approval-mode', 'auto_edit'], '-m', None),
-              'grok': (['--permission-mode', 'auto'], '-m', '--reasoning-effort')}
-TAKES = {'model': ('claude', 'codex', 'cursor', 'hermes', 'kimi', *LEAD_FLAGS),
-         'effort': ('claude', 'codex', 'hermes', *(kind for kind, flags in LEAD_FLAGS.items() if flags[2]))}
+# A --core --relay job's lead: that path is kept as it was until it is removed. Every other backend takes any agent whose
+# CLI is on PATH (Rex, Herdr Core) or that Herdr starts (the Herdr TUI), and reads what it knows of it from leads.ROWS.
+RELAY_LEADS = ('claude', 'codex')
 
 
 def check_lead_flags(kind, model, effort):
     """Refuse a model or an effort for a lead whose CLI stampede has no flag for: it never guesses one."""
     for what, given in (('model', model), ('effort', effort)):
-        if given and kind not in TAKES[what]:
+        if given and not getattr(leads_.get(kind), what):
             raise ValueError(f'stampede has no {what} flag for {kind}, so it cannot give the lead {given!r}: drop --lead-{what} '
                              f'and lead.{kind}.{what}, and put the CLI\'s own flag in the setting lead.{kind}.args, such as '
                              f'[lead.{kind}] args = ["--{what}", "{given}"] in your config.toml')
@@ -61,7 +54,8 @@ def cli_args(job, agent, kind, model, effort, reports, lead=False, yolo_in=None)
 def kind_args(job, agent, kind, model, effort, reports, lead, yolo_in):
     if yolo_in is not None and (lead or not linked_worktree(yolo_in)):
         raise PermissionError('yolo is only for a worker in its own git worktree, never the lead')
-    mode = YOLO[kind] if yolo_in is not None and kind in YOLO else AUTO.get(kind, [])
+    row = leads_.get(kind)
+    mode = YOLO[kind] if yolo_in is not None and kind in YOLO else list(row.auto)
     job = Path(job).absolute()
     (job / 'hooks').mkdir(parents=True, exist_ok=True)
     (job / 'hooks' / (agent + '.json')).write_text(json.dumps({'kind': kind, 'reports': reports}) + '\n')
@@ -98,13 +92,9 @@ def kind_args(job, agent, kind, model, effort, reports, lead, yolo_in):
             (plugin / 'hooks/hooks.json').write_text(json.dumps({'version': 1, 'hooks': {'stop': [{'command': hook_command(job, agent, 'cursor-stop')}]}}) + '\n')
             args += ['--plugin-dir', str(plugin)]
         return args + (['--model', model] if model else [])
-    if kind == 'hermes':  # no hook: the job's follower tells its turns
-        return mode + (['-m', model] if model else []) + (['--reasoning', effort] if effort else [])
-    if kind == 'kimi':  # no hook, and no effort flag
-        return mode + (['-m', model] if model else [])
-    if lead:  # no hook: the deliverer types its inbox (tui.wakes); check_lead_flags refused a model or effort it has no flag for
-        auto, model_flag, effort_flag = LEAD_FLAGS.get(kind, ([], None, None))
-        return auto + ([model_flag, model] if model and model_flag else []) + ([effort_flag, effort] if effort and effort_flag else [])
+    if lead or kind in ('hermes', 'kimi'):  # no hook of stampede's own: a handed worker's turns come from the job's follower,
+        # and a lead's inbox is typed (tui.wakes); check_lead_flags refused a model or an effort its row has no flag for
+        return mode + ([row.model, model] if model and row.model else []) + ([row.effort, effort] if effort and row.effort else [])
     raise ValueError('fleet-job starts claude, codex or cursor (and hermes or kimi in a Herdr Core job); start ' + kind
                      + ' by hand and record it with herdr-reopen-snapshot')
 
@@ -260,7 +250,7 @@ def lead_brief_for(job, lead, kind, brief):
     if path != job / 'briefs' / (lead + '.md') or not path.is_file():
         return
     previous = path.read_text()
-    if ('fleet-job types each new line of' in previous) != typed(kind) or (str(PLAYBOOK) in previous) != (kind not in LEAD_ON['core']):
+    if ('fleet-job types each new line of' in previous) != typed(kind) or (str(PLAYBOOK) in previous) == leads_.get(kind).skill:
         key = job_.core_key(job) if job_.backend(job) == 'core' else None
         rex = rex_.load(job).get('label') if job_.backend(job) == 'rex' else None
         path.write_text(lead_brief(job, lead, job_.job_owner(job), (job / 'review').is_file(), None, key, front=job_.front_door(job), kind=kind,
@@ -278,12 +268,7 @@ def lead_folders(job):
     return [str(worktrees)] + ([git.stdout.strip()] if git.returncode == 0 and git.stdout.strip() else [])
 
 
-def cli(kind):
-    """The agent CLI's absolute path: a Core terminal runs it with the core's environment, not the caller's PATH."""
-    path = shutil.which(kind)
-    if not path:
-        raise ValueError(kind + ' is not on PATH')
-    return path
+cli = leads_.program  # the agent CLI's absolute path
 
 
 def claude_session_file(session):
@@ -403,7 +388,7 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
     return (f'Every fleet-job below means {base_.SCRIPTS / "fleet-job"}: the one that started this job, so run it by that path '
             f'(a fleet-job on PATH may be older and lack its commands). '
             f'You are {lead}, the lead of the job in {job}. Read {job / "ask.md"} and run it with the herdr-fleet skill'
-            + ('. ' if kind in LEAD_ON['core'] else f', whose playbook is {PLAYBOOK}: read it first. ')
+            + ('. ' if leads_.get(kind).skill else f', whose playbook is {PLAYBOOK}: read it first. ')
             + pstack_.brief_text(job, kind) +
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
             + reach + ask +

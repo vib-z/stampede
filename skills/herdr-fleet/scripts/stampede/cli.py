@@ -3,7 +3,7 @@ backend: new and start."""
 import json, os, shlex, subprocess, sys
 from pathlib import Path
 
-from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, owner as owner_, hooks as hooks_, tui as tui_, native as native_, \
+from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, leads as leads_, owner as owner_, hooks as hooks_, tui as tui_, native as native_, \
     doctor as doctor_, check as check_, settings as settings_, gates as gates_, out as out_, pstack as pstack_, setup as setup_, \
     rex as rex_, update as update_
 
@@ -25,8 +25,8 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     owner_.require_approval(job)
     if not base_.NAME.fullmatch(agent):
         raise ValueError('agent names are <role>-<scope>, lowercase')
-    if lead and backend == 'core' and kind not in agents_.LEAD_ON['core']:
-        raise ValueError(core_lead(kind))
+    if lead and backend == 'core' and kind not in agents_.RELAY_LEADS:
+        raise ValueError(relay_lead(kind))
     if lead and backend == 'tui':
         tui_.check_kind(kind)
     if lead:  # a restarted lead keeps the lead model and effort of its CLI unless told otherwise
@@ -49,7 +49,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
             hcapi_.target(job)
             unsafe = hcapi_.typing_unsafe(timeout=hcapi_.hc_call(job))
             if unsafe:
-                raise ValueError('a Codex lead on Herdr Core gets its inbox typed into its terminal, and ' + unsafe)
+                raise ValueError(typed_lead(kind) + unsafe)
         previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
         try:
             return relay_.start_core(job, agent, kind, brief, model, effort, reports, yolo_in, cwd, lead)
@@ -84,24 +84,23 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     owner_.tell(job, agent, pointer)
 
 
-REX_LEAD = ('Rex takes a Claude or a Codex lead, the two whose empty prompt stampede can read before it types into the pane '
-            'you look at: a {kind} lead runs on the Herdr TUI (drop --rex)')
+def relay_lead(kind):
+    return (f'the lead of a --core --relay job runs on claude or codex, not {kind}: that path is kept as it was until it is '
+            f'removed, so run a {kind} lead on Herdr Core without --relay, on Rex or on the Herdr TUI')
 
 
-def core_lead(kind):
-    return (f'the lead runs on claude or codex on Herdr Core, not {kind}: Core tracks no other agent, so run a {kind} lead '
-            'on the Herdr TUI (new without --core)')
+def typed_lead(kind):
+    return f'a {kind.capitalize()} lead on Herdr Core gets its inbox typed into its terminal, and '
 
 
 def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead):
     """start on Rex: stampede opens the agent's pane in the job's session (rex.open_pane), its CLI running there in the
-    repo, --cwd or its yolo worktree, with its brief pointer as its first prompt. Claude and Codex only. A restarted lead
-    on the other CLI gets its generated brief rewritten for it (lead_brief_for), and put back when the start fails."""
-    if lead and kind not in agents_.LEAD_ON['rex']:
-        raise ValueError(REX_LEAD.format(kind=kind))
+    repo, --cwd or its yolo worktree, with its brief pointer as its first prompt where its CLI takes one (leads.command),
+    else typed in once it is idle. A worker is Claude or Codex; a lead is any agent. A restarted lead on another CLI gets
+    its generated brief rewritten for it (lead_brief_for), and put back when the start fails."""
     if pane:
         raise ValueError('--pane is for the Herdr TUI: on a Rex job stampede opens the pane (--tab names its tab, --cwd its folder)')
-    if kind not in ('claude', 'codex'):
+    if not lead and kind not in ('claude', 'codex'):
         raise ValueError(f'{kind} is not built for Rex jobs yet: start claude or codex')
     folder = Path(cwd or yolo_in or job_.workdir(job)).expanduser().resolve()
     if yolo_in is not None and folder != Path(yolo_in).expanduser().resolve():
@@ -113,7 +112,8 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
     try:
         args = agents_.cli_args(job, agent, kind, model, effort, list(reports), lead=lead, yolo_in=folder if yolo_in is not None else None)
-        session, block = rex_.open_pane(job, agent, tab, folder, [agents_.cli(kind), *args, agents_.pointer(agent, brief)])
+        argv, typed = leads_.command(job, agent, kind, args, agents_.pointer(agent, brief))
+        session, block = rex_.open_pane(job, agent, tab, folder, argv)
     except BaseException:
         if previous is not None:  # nothing opened for the other CLI: its brief goes back
             Path(brief).write_text(previous)
@@ -130,7 +130,20 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     if started != 'started':
         return out_.emit('NO_STATUS', f'NO_STATUS {agent}: {no_status(started)}: look at its Rex pane (tab {tab}), and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}', agent=agent, block=block, retry=retry)
+    if typed and rex_pointer(job, agent, kind, agents_.pointer(agent, brief), retry):
+        return 1
     out_.emit('STARTED', f'STARTED {agent} (Rex pane {block}, tab {tab})', agent=agent, block=block, tab=tab)
+
+
+def rex_pointer(job, agent, kind, pointer, retry):
+    """The brief pointer of an agent whose CLI takes no first prompt at start, typed into its pane now that it is idle
+    (rex.send, past the focus rule as the deliverer is): 0, or 1 and a BLOCKED line with the tell that hands it over."""
+    typed, said = rex_.send(job, agent, pointer, kind, lead=True)
+    if typed:
+        return 0
+    out_.emit('BLOCKED', f'BLOCKED {agent}: its brief pointer did not go in ({base_.line(said)}); fix that, then {retry}',
+              agent=agent, reason=base_.line(said), retry=retry)
+    return 1
 
 
 def no_status(state):
@@ -142,8 +155,9 @@ def no_status(state):
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
         relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
-    kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), or on the Herdr TUI any agent Herdr
-    starts; with none, the setting lead.kind, else claude. A fork of a Claude chat takes a Claude lead only.
+    kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), recommended, or any other agent: one
+    Herdr starts on the Herdr TUI, one whose CLI is on PATH on Rex and Herdr Core (leads.ROWS holds what stampede knows of
+    each); with none, the setting lead.kind, else claude. A fork of a Claude chat takes a Claude lead only.
     The job folder is <jobs root>/jobs/<date>-<owner or local>-<slug>; the repo stays the agents' cwd, recorded in `workdir`.
     pane: an existing empty pane for the lead (a fresh workspace's root pane), whose tab becomes `lead`; else a new tab.
     fork: a Claude session id (the chat that planned the job); the lead starts as a fork of it and keeps that conversation.
@@ -161,13 +175,13 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     def check(kind, settings):
         if kind != 'claude' and fork:
             raise ValueError(f'--fork forks a Claude chat, so it takes a Claude lead, not {kind}: drop --lead {kind}, or start without --fork')
-        if core and kind not in agents_.LEAD_ON['native' if not relay else 'core']:
-            raise ValueError(core_lead(kind))
+        if core and relay and kind not in agents_.RELAY_LEADS:
+            raise ValueError(relay_lead(kind))
         if not (core or rex):
             tui_.check_kind(kind)
-        unsafe = core and kind == 'codex' and hcapi_.typing_unsafe(timeout=settings.get('timeouts.hc_call'))  # no job yet
+        unsafe = core and agents_.typed(kind) and hcapi_.typing_unsafe(timeout=settings.get('timeouts.hc_call'))  # no job yet
         if unsafe:
-            raise ValueError('a Codex lead on Herdr Core gets its inbox typed into its terminal, and ' + unsafe)
+            raise ValueError(typed_lead(kind) + unsafe)
         return kind
 
     def resolve(repo):  # every layer first: a repo's .stampede.toml may name the lead; --lead-model and --lead-effort
@@ -252,21 +266,20 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
 
 
 def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
-    """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its Claude lead in
-    the tab lead, running in the repo with its brief pointer as its first prompt; nothing is typed into a shell. A Codex
-    lead gets each new inbox line typed into its pane by the deliverer (tui.deliver). A bot's
+    """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its lead in the
+    tab lead, running in the repo with its brief pointer as its first prompt where its CLI takes one (leads.command),
+    else typed in once it is idle; nothing is typed into a shell. A lead other than Claude gets each new inbox line typed
+    into its pane by the deliverer (tui.deliver). A bot's
     job (HERDR_EVENTS_OWNER, as on Core: there is no workspace to tag) gets the owner tag rex-<key>, which routes its
-    events to that bot. A lead other than Claude or Codex, a bot's job with --front-door and a Rex that is not running
-    are refused before anything is made."""
+    events to that bot. A bot's job with --front-door and a Rex that is not running are refused before anything is made."""
     owner = job_.starter('')
     if owner and front:
         raise ValueError(f'--front-door is for a chat outside Herdr and Rex, but this job is the bot {owner}\'s '
                          '(HERDR_EVENTS_OWNER): a bot relays its own jobs, so drop --front-door')
-    if kind not in agents_.LEAD_ON['rex']:
-        raise ValueError(REX_LEAD.format(kind=kind))
     if fork is not None and not base_.SESSION.fullmatch(fork):
         raise ValueError(f'--fork takes a Claude session id (a UUID, such as $CLAUDE_CODE_SESSION_ID), not {fork!r}')
-    rex_.rex('ls')  # a Rex that is not there, or not running, is said before anything is made
+    leads_.program(kind)  # a CLI that is not on PATH, like a Rex that is not running, is said before anything is made
+    rex_.rex('ls')
     ask = Path(ask_file).expanduser().read_text()
     job, name = job_.new_folder(name or job_.slug(ask), owner)
     lead = job_.make_job(repo, job, ask, owner, review, name, front)
@@ -282,8 +295,8 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
     brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label))
     args = agents_.cli_args(job, lead, kind, *agents_.lead_model(kind, job=job), [], lead=True)
     pointer = f'You are {lead}. Read {brief} and do everything it says.'
-    session, block = rex_.open_session(job, label, repo, lead,
-                                       [agents_.cli(kind), *(['--resume', fork, '--fork-session'] if fork else []), *args, pointer])
+    argv, typed = leads_.command(job, lead, kind, [*(['--resume', fork, '--fork-session'] if fork else []), *args], pointer)
+    session, block = rex_.open_session(job, label, repo, lead, argv)
     job_.record(job, lead, kind, brief, args)  # the reopen record leaves the fork out, as on the TUI
     read = rex_.registered(job, block)
     print(f'in the Rex session {label} ({session}): open it in the Rex app to watch', flush=True)
@@ -299,6 +312,8 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings):
         return out_.emit('NO_STATUS', f'NO_STATUS {lead}: {no_status(started)}: look at the Rex session {label}, tab lead, and clear a '
                          f'startup dialog if one shows. If it then sits idle: {retry}',
                          agent=lead, lead=lead, job=str(job.absolute()), session=session, retry=retry)
+    if typed and rex_pointer(job, lead, kind, pointer, retry):
+        return 1
     out_.emit('STARTED', lead + ' ' + str(job), agent=lead, lead=lead, job=str(job.absolute()), session=session)
 
 
@@ -455,8 +470,9 @@ def parse_and_run(argv):
     p.add_argument('--front-door', action='store_true', help='a chat outside Herdr stays the owner\'s only contact: the lead posts to <job>/outbox '
                    'and the chat reads it with stampede wait (with --core: a native job only, not --relay)')
     p.add_argument('--lead', metavar='KIND', help='the lead\'s CLI: claude (claude-opus-5-5) or codex (gpt-6.3-astra), recommended, or '
-                   'any agent Herdr starts on the Herdr TUI (herdr agent start --help lists them); default: the setting lead.kind '
-                   '($FLEET_LEAD_KIND), else claude. Herdr Core takes claude or codex; --fork takes claude only')
+                   'any other agent: one Herdr starts on the Herdr TUI (herdr agent start --help lists them), one whose CLI is on PATH '
+                   'on Rex and Herdr Core; default: the setting lead.kind ($FLEET_LEAD_KIND), else claude. --core --relay takes '
+                   'claude or codex; --fork takes claude only')
     p.add_argument('--lead-model', help='the lead\'s model (the setting lead.<its CLI>.model); for a CLI stampede has no model flag '
                    'for, put its own flag in the setting lead.<its CLI>.args instead')
     p.add_argument('--lead-effort', help='the lead\'s reasoning effort (the setting lead.<its CLI>.effort; default xhigh for claude '

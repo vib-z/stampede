@@ -1434,13 +1434,23 @@ class CodexLead(JobCase):
             if not (flags or env):
                 self.assertIn('Act only after fleet-job gate-ok', brief)
 
-    def test_another_kind_of_lead_is_refused_before_anything_is_made(self):
+    def test_a_lead_whose_cli_is_not_on_path_is_refused_before_anything_is_made(self):
         code, out, err = self.new('--lead', 'hermes')
         self.assertEqual(code, 2, out + err)
-        self.assertIn(cli_.REX_LEAD.format(kind='hermes'), err)
-        self.assertIn('a hermes lead runs on the Herdr TUI (drop --rex)', err)
+        self.assertIn('hermes is not on PATH', err)
         self.assertIsNone(self.job_of())
         self.assertEqual(self.rex_calls('new'), [])
+
+    def test_a_lead_stampede_has_no_row_for_starts_and_gets_its_pointer_typed(self):
+        """The fallback row (leads.get): its program is its name, it takes no first prompt and has no prompt reader. Its
+        pointer goes in once it is idle. The job's lane shapes the fake's screen and status as its typing rule needs."""
+        (self.bin / 'pi').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'pi').chmod(0o755)
+        job = self.made('--lead', 'pi')
+        self.assertEqual(job_.roster(job), ({'lead-demo': 'pi'}, 'lead-demo'))
+        block = self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]
+        self.assertEqual(block['argv'][-1], str(self.bin / 'pi'), 'no flag of stampede\'s own, and no prompt it would not take')
+        self.assertEqual(block['sent'], [f'You are lead-demo. Read {job / "briefs/lead-demo.md"} and do everything it says.'])
 
     def test_its_inbox_is_typed_into_its_focused_pane_once_idle_with_an_empty_prompt_and_the_offsets_move(self):
         job = self.codex_job()

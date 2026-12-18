@@ -323,7 +323,7 @@ stampede new: the lead runs on claude or codex on Herdr Core, not hermes: Core t
 ```
 
 **How the lead gets news.** A Codex lead, and any lead but Claude, has no file hook. Instead, a short-lived deliverer types its new inbox lines into its pane, marked `[fleet-job inbox for <lead>, not typed by the owner]`.
-It types only once the pane is idle, not focused, and has nothing typed in its prompt. stampede reads a draft only in Claude's and Codex's prompts: for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Herdr Core, Core delivers them.
+It types only once the pane is idle and has nothing typed in its prompt, also while you look at that pane: the lead's own pane is the one exception to the focus rule, and a draft there is never cleared. stampede reads a draft only in Claude's and Codex's prompts: for another lead it waits instead for a screen that holds still, and a line may land after a draft you left there. On Herdr Core, Core delivers them.
 A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's file watcher can miss a change, so after 30 seconds the deliverer types any line the hook did not take, once the lead is idle with an empty prompt.
 If a lead's lines stay unread for 4 hours, the deliverer sends one `blocked` event (`kind` `undelivered`).
 Since this text is typed in, such a lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.

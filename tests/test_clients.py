@@ -42,10 +42,11 @@ WORKERS = {'tui': ('claude', 'codex', 'cursor'), 'core': ('claude', 'codex', 'cu
            'rex': ('claude', 'codex')}
 HANDED = ('cursor', 'hermes', 'kimi')
 # the leads new takes on each backend (--lead; none given is claude), and why a backend refuses one, before making anything.
-# The Herdr TUI takes any agent Herdr starts: hermes stands for them all (a typed lead, its pointer and inbox typed).
-LEADS = {'tui': ('claude', 'codex', 'hermes'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex'), 'rex': ('claude', 'codex')}
-CORE_LEAD = 'the lead runs on claude or codex on Herdr Core, not hermes: Core tracks no other agent'
-LEAD_REFUSED = {'rex': 'Rex takes a Claude or a Codex lead', 'core': CORE_LEAD, 'native': CORE_LEAD}
+# The Herdr TUI takes any agent Herdr starts, and Rex and a native job any agent whose CLI is on PATH: hermes stands for
+# them all (a typed lead). Only the relay path, kept as it was until it is removed, takes Claude or Codex alone.
+LEADS = {'tui': ('claude', 'codex', 'hermes'), 'core': ('claude', 'codex'), 'native': ('claude', 'codex', 'hermes'),
+         'rex': ('claude', 'codex', 'hermes')}
+LEAD_REFUSED = {'core': 'the lead of a --core --relay job runs on claude or codex, not hermes'}
 KINDS = tuple(dict.fromkeys(kind for kinds in WORKERS.values() for kind in kinds))  # O3 starts each on every backend
 REFUSED = {'tui': {kind: kind + ' runs only as a handed agent of a Herdr Core job' for kind in ('hermes', 'kimi')},
            'native': {kind: f'a native job starts claude or codex helpers; run {kind} as a program' for kind in HANDED},
@@ -245,6 +246,15 @@ class Outcomes(unittest.TestCase):
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
                 brief = (job.job / 'briefs' / (Job.LEAD + '.md')).read_text()
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
+                if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
+                    if job.on_rex:
+                        self.assertIn(f'{Job.LEAD}\thermes\t', (job.job / 'agents.tsv').read_text())
+                        self.assertIn('whose playbook is', brief)
+                    else:
+                        (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
+                        self.assertEqual(job.labels(lead)['stampede.kind'], 'hermes')
+                    self.assertNotIn('poteto-mode', brief, 'pstack is for Claude and Codex')
+                    continue
                 if job.lead_kind == 'hermes':  # any agent Herdr starts: no flags of stampede's own, typed like a Codex lead
                     (lead,) = [c for c in job.herdr_calls() if c.startswith(f'agent start {Job.LEAD} --kind hermes ')]
                     self.assertTrue(lead.endswith(' --timeout 90000 --'), lead)

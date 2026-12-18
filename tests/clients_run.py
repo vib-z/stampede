@@ -121,7 +121,7 @@ class Job:
         self.steps, self.error = {}, ''
         for folder in (self.repo, self.core, self.herdr, self.bin, self.events, self.root / 'routes'):
             folder.mkdir(parents=True)
-        for name, body in [('herdr', FAKE_HERDR), ('ask', ASK), ('moshi-hook', MOSHI)] + [(k, '#!/bin/sh\nexit 0\n') for k in {'claude', *self.kinds}]:
+        for name, body in [('herdr', FAKE_HERDR), ('ask', ASK), ('moshi-hook', MOSHI)] + [(k, '#!/bin/sh\nexit 0\n') for k in {'claude', self.lead_kind or 'claude', *self.kinds}]:
             (self.bin / name).write_text(body)
             (self.bin / name).chmod(0o755)
         if self.bot:

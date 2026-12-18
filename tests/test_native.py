@@ -7,7 +7,7 @@ os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release f
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, SCRIPTS, SHA, LEAD  # noqa: E402
-from stampede import job as job_, hcapi as hcapi_, herdrapi as herdrapi_, owner as owner_, relay as relay_, native as native_, cli as cli_
+from stampede import job as job_, hcapi as hcapi_, herdrapi as herdrapi_, owner as owner_, relay as relay_, native as native_, cli as cli_, leads as leads_
 
 FLEET = SCRIPTS / 'fleet-job'
 
@@ -60,6 +60,24 @@ class New(NativeCase):
         node = json.loads((job / 'tree.json').read_text())['nodes'][LEAD]
         self.assertEqual((node['role'], node['address'], node['state'], node['tab']), ('lead', 't1', 'live', 'main'))
         self.assertTrue(self.program(run)[-1].startswith(f'You are {LEAD}. Read {job / "briefs" / LEAD}.md'))
+
+    def test_a_lead_of_any_kind_is_a_root_with_its_rows_flags_and_its_first_prompt(self):
+        """Any agent leads a native job: its row (leads.ROWS) gives its program, its flags and how it takes a first
+        prompt; the user's own flags (lead.<kind>.args) follow. Nothing of Claude's or Codex's reaches it."""
+        (self.bin / 'grok').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'grok').chmod(0o755)
+        row = leads_.Lead('grok', ('--permission-mode', 'auto'), '-m', '--reasoning-effort', first=())
+        with mock.patch.dict(leads_.ROWS, {'grok': row}):
+            code, out = self.new(kind='grok', lead_model='grok-x', lead_effort='high')
+        self.assertEqual(code, 0, out)
+        self.assertIn(f'STARTED {LEAD}', out)
+        (run,) = self.runs()
+        program = self.program(run)
+        at = program.index(str(self.bin / 'grok'))
+        self.assertEqual(program[at + 1:-1], ['--permission-mode', 'auto', '-m', 'grok-x', '--reasoning-effort', 'high'])
+        self.assertTrue(program[-1].startswith(f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md'))
+        self.assertEqual(self.labels(run)['stampede.kind'], 'grok')
+        self.assertNotIn('stampede.session', self.labels(run))
 
     def test_the_lead_brief_names_the_native_commands_and_only_the_recorded_yes(self):
         brief = (self.started() / 'briefs' / (LEAD + '.md')).read_text()

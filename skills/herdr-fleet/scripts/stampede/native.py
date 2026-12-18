@@ -4,7 +4,7 @@ is the contract."""
 import contextlib, fcntl, json, os, shlex, subprocess, sys, time, uuid
 from pathlib import Path
 
-from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, owner as owner_, settings as settings_, gates as gates_, \
+from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, leads as leads_, owner as owner_, settings as settings_, gates as gates_, \
     out as out_, pstack as pstack_
 
 KINDS = ('claude', 'codex')
@@ -238,7 +238,9 @@ def render(job, tree):
 
 def agent_args(job, name, kind, model, effort, lead=False, yolo=False):
     """Flags for a Claude or Codex agent of a native job: no hooks, no settings file. Codex runs without its daemon."""
-    mode, job = agents_.YOLO[kind] if yolo else agents_.AUTO[kind], str(Path(job).absolute())
+    if kind not in KINDS:
+        raise NotImplementedError(f'a {kind} lead on Herdr Core: its flags come from leads.ROWS and lead.{kind}.args')
+    mode, job = agents_.YOLO[kind] if yolo else list(leads_.get(kind).auto), str(Path(job).absolute())
     if kind == 'claude':
         return mode + ['--add-dir', job, '-n', name] + (['--model', model] if model else []) + (['--effort', effort] if effort else [])
     args = mode + ['--add-dir', job]

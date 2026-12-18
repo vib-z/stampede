@@ -3,6 +3,8 @@
 # Clears leftover typed input with ctrl+c only when the agent is idle or done AND its prompt is not empty
 # (ctrl+c on an EMPTY idle Codex prompt quits Codex), and only for a kind whose empty prompt it knows (Claude, Codex):
 # on any other agent a draft stays and the prompt is typed after it. Never sends keys to a working, blocked or focused agent.
+# One exception to the focus rule: HERDR_SEND_PAST_FOCUS, which fleet-job alone sets, for the lead's own inbox and brief
+# pointer. With it a focused pane is prompted too, and a prompt that is not empty there fails the send: never ctrl+c.
 # If Claude dropped the Enter (prompt visibly in its box, still idle), presses Enter once more; never ctrl+c there.
 set -u
 if [ $# -lt 2 ]; then echo "usage: herdr-send <agent-name-or-pane> <text>" >&2; exit 2; fi
@@ -13,6 +15,8 @@ STATUS="$("$H" agent get "$P" 2>/dev/null | python3 -c 'import sys,json
 try: a=json.load(sys.stdin)["result"]["agent"]; print(a.get("agent_status","") + (" focused" if a.get("focused") else "") + "\t" + str(a.get("agent") or ""))
 except Exception: print("")' 2>/dev/null)"
 KIND="${STATUS#*$'\t'}"; STATUS="${STATUS%%$'\t'*}"
+FOCUSED=; case "$STATUS" in *focused) FOCUSED=1;; esac
+[ -n "${HERDR_SEND_PAST_FOCUS:-}" ] && STATUS="${STATUS% focused}"
 case "$STATUS" in
   "") echo "FAILED $P (not a live agent)"; exit 1;;
   *focused) echo "FAILED $P focused: the owner is in that pane; retry later"; exit 1;;
@@ -29,6 +33,7 @@ case "$STATUS" in
             END { n = NR; while (n > 0 && row[n] == "") n--
                   for (i = (p ? p : 1); i <= n; i++) if (row[i] ~ /↑|↓/) arrow = 1
                   exit !(n > 1 && !arrow && row[n - 1] != "" && row[n] ~ /^ *← for agents( ·( [?]( for( [a-z]*)?)?)?)?( +⚠ .*)?$/) }'; then
+      [ -z "$FOCUSED" ] || { echo "FAILED $P (a draft is in its prompt, and the owner is in that pane; retry later)"; exit 1; }
       "$H" agent send-keys "$P" ctrl+c >/dev/null 2>&1; sleep 1
     fi;;
 esac

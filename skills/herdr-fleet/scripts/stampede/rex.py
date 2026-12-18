@@ -5,7 +5,7 @@ agent's block."""
 import contextlib, fcntl, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
-from . import base as base_, hcapi as hcapi_, job as job_, settings as settings_, tui as tui_
+from . import base as base_, hcapi as hcapi_, job as job_, leads as leads_, settings as settings_, tui as tui_
 
 READY = ('idle', 'done')
 START_WAIT = 60  # seconds new and start wait for an agent's first status
@@ -302,7 +302,8 @@ def send_locked(name, session, block, text, kind, past_focus=False):
     if state not in READY:
         return failed('status ' + state)
     shown = screen(session, block)
-    if not (tui_.claude_prompt_empty(shown) if kind == 'claude' else tui_.composer_empty(shown)):
+    empty = leads_.get(kind).empty
+    if not empty or not empty(shown):
         return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     line = ''.join(' ' if ord(c) < 32 or ord(c) == 127 else c for c in text).strip()
     exiting = line in ('/exit', '/quit')
