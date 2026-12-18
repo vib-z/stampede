@@ -190,9 +190,12 @@ class Dashboard(unittest.TestCase):
                           ('build-gone', 'claude', 'error', '1m')],
                          'an ended terminal is not working, and a node with no file of its own takes the job\'s time')
 
-    def test_new_writes_the_job_its_board_and_never_replaces_the_one_the_lead_fitted(self):
+    def test_new_only_writes_a_board_when_requested_and_preserves_fitted_panels(self):
+        plain = self.jobs / '2026-01-01-local-plain'
+        self.assertEqual(job_.make_job(self.home, plain, 'Review the Faceplate dashboard', None, False, 'plain'), 'lead-plain')
+        self.assertFalse((plain / 'dashboard.toml').exists())
         folder = self.jobs / '2026-01-01-local-board'
-        self.assertEqual(job_.make_job(self.home, folder, 'the ask', None, False, 'board'), 'lead-board')
+        self.assertEqual(job_.make_job(self.home, folder, 'the ask', None, False, 'board', dashboard=True), 'lead-board')
         board = (folder / 'dashboard.toml').read_text()
         self.assertIn('title = "2026-01-01-local-board"', board)
         self.assertIn(f'exec = [{json.dumps(str(STAMPEDE))}, "dashboard", {json.dumps(str(folder))}, "--json"]', board,
@@ -209,7 +212,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(job_.write_board(folder), folder / 'dashboard.toml')
         self.assertTrue((folder / 'dashboard.toml').read_text().endswith('# the lead\'s panels\n'), 'the lead\'s board stays')
         with mock.patch.object(job_, 'JOB_BOARD', self.home / 'missing.toml'):
-            self.assertEqual(job_.make_job(self.home, self.jobs / 'x', 'ask', None, False, 'x'), 'lead-x', 'no board never stops new')
+            self.assertEqual(job_.make_job(self.home, self.jobs / 'x', 'ask', None, False, 'x', dashboard=True), 'lead-x')
         self.assertFalse((self.jobs / 'x/dashboard.toml').exists())
 
     def test_a_job_opens_its_own_board_in_faceplate_and_prints_as_text_without_it(self):

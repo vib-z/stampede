@@ -212,7 +212,7 @@ def workdir(job):
     return Path(path.read_text().strip()) if path.is_file() else Path(job).absolute().parent
 
 
-def make_job(repo, job, ask, owner, review, name, front=False):
+def make_job(repo, job, ask, owner, review, name, front=False, *, dashboard=False):
     """The job folder, its ask, workdir (the repo), owner, review and front-door files, its board (dashboard.toml), and the
     lead's name."""
     brief = screen_.decode(ask)
