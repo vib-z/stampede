@@ -59,11 +59,11 @@ Seen live in Rex panes; each reader's docstring in `stampede/leads.py` says what
 | Kimi 2.10.1 | its own; `error` stays after a failed turn | typed in | `/exit` |
 | Gemini 0.74.1 | none of its own: with the `gemini-status` extension linked (`gemini extensions link <skill>/gemini-status`), it reports like the others | `-i "<prompt>"` | `/quit` |
 
-**Any of them as the lead**, on the Herdr TUI: `stampede new --lead <kind>` takes any agent `herdr agent start --help` lists.
+**Any of them as the lead**: `stampede new --lead <kind>` takes, on the Herdr TUI, any agent `herdr agent start --help` lists, and on Rex and Herdr Core any CLI on `PATH`.
 It gets the flags above (a Cursor lead has no stop hook: its own turn would wake it), never a never-ask or yolo flag.
 A kind not in this table gets only the setting `lead.<kind>.args`; stampede refuses a model or effort it has no flag for.
 
-On Herdr Core, Cursor, Hermes and Kimi run as a program (`stampede start <job> <name> -- <cli> ...`, [core.md](core.md#start-a-helper)); only a `--core --relay` job hands them to a TUI pane ([core-relay.md](core-relay.md#hand-an-agent-to-a-tui-pane)).
+As workers on Herdr Core, Cursor, Hermes and Kimi run as a program (`stampede start <job> <name> -- <cli> ...`, [core.md](core.md#start-a-helper)); only a `--core --relay` job hands them to a TUI pane ([core-relay.md](core-relay.md#hand-an-agent-to-a-tui-pane)).
 
 ## Resume
 

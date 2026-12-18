@@ -42,8 +42,8 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 
 | command | status values | facts |
 |---|---|---|
-| `new` | `STARTED`, `BLOCKED`, `NO_STATUS` (Rex), `NOT READY`, `FAILED`, `UNKNOWN`; on the TUI the lead's brief pointer first, as `tell` gives it (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`) | `backend` (`tui`, `native`, `core` for `--relay`, or `rex`), `agent`, `lead`, `job`; on Core `address`; on Rex `repo`, `session`; `reason`, `retry` |
-| `start` | `STARTED`, `QUEUED`, `DELIVERED`, `BLOCKED_ON_CARD` or `SUBMITTED` (a TUI worker's brief pointer), `BLOCKED`, `NO_STATUS` (Rex), `NOT BRIEFED`, `NOT READY`, `UNKNOWN`, `FAILED`, `DROPPED` | `kind`, `model`, `effort` (as resolved from the flags and the role; `program` for one after `--`), `agent`, `address`, `pane` or `block` and `tab`, `parent`, `running`, `cap`, `reason`, `retry` |
+| `new` | `STARTED`, `BLOCKED`, `NO_STATUS` (Rex), `NOT READY`, `FAILED`, `UNKNOWN`; on the TUI the lead's brief pointer first, as `tell` gives it (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`) | `backend` (`tui`, `native`, `core` for `--relay`, or `rex`), `agent`, `lead`, `job`; on Core `address`, and on a native `STARTED` `reports_status` (`false` for a lead Core shows no status for); on Rex `repo`, `session`, and on `STARTED` `unseen`, the line on what stampede cannot see, for a lead it cannot fully see; `reason`, `retry` |
+| `start` | `STARTED`, `QUEUED`, `DELIVERED`, `BLOCKED_ON_CARD` or `SUBMITTED` (a TUI worker's brief pointer), `BLOCKED`, `NO_STATUS` (Rex), `NOT BRIEFED`, `NOT READY`, `UNKNOWN`, `FAILED`, `DROPPED` | `kind`, `model`, `effort` (as resolved from the flags and the role; `program` for one after `--`), `agent`, `address`, `pane` or `block` and `tab`, `parent`, `running`, `cap`, `reason`, `retry`; `unseen` for a restarted Rex lead, as for `new` |
 | `tell` | `DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED` | `agent`, `address` or `pane`, `reason` |
 | `ask` | `ASKED` | `id`; `outbox` (a front door), `to` (a bot) |
 | `ask --gate` | `GATE` (a phone gate has an `ASKED` result first) | `id`, `sha`, `pr`, `kind`; `outbox` or `to` |

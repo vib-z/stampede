@@ -36,11 +36,12 @@ README.md  CHANGELOG.md  CONTRIBUTING.md  RELEASING.md  SECURITY.md  LICENSE  VE
 AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plugin.toml
 .github/                issue and pull request templates, workflows/ci.yml (macOS and Linux CI)
 skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path;
-                        rex.md: a Rex job),
+                        rex.md: a Rex job), gemini-status/ (the Gemini extension that gives a Gemini lead a status),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
                         the commands, one module per concern: base, job (the job folder), hcapi (Herdr Core),
-                        herdrapi (Herdr), agents (per CLI), owner (questions, gates, tell, finish), hooks, tui,
-                        native (a Core job), relay and handed (the --relay path), cli (the parser and help),
+                        herdrapi (Herdr), agents (per CLI), leads (one row per CLI that can lead: its flags, first prompt,
+                        prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
+                        native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
                         rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml

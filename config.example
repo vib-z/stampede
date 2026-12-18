@@ -11,13 +11,13 @@ jobs_root = "~/code/herdr-jobs"  # every job folder goes in <root>/jobs/<date>-<
 trust_root = "~/code"            # herdr-trust trusts repos only under this folder; a Core job's repo must be there (user only; env FLEET_TRUST_ROOT)
 
 [lead]
-kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any agent Herdr starts, on the Herdr TUI; --fork takes claude (env FLEET_LEAD_KIND)
+kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any other agent: one Herdr starts on the Herdr TUI, one whose CLI is on PATH on Herdr Core and Rex; --core --relay takes claude or codex, --fork claude (env FLEET_LEAD_KIND)
 forbid = []      # models that may not lead a job: new and a restarted lead refuse one, however it was chosen (user only; env FLEET_LEAD_FORBID, comma-separated)
 allow = []       # when set, the only models that may lead a job: new and a restarted lead refuse any other, however it was chosen (user only; env FLEET_LEAD_ALLOW, comma-separated)
 
 # [lead.<kind>] for a lead of any kind: model and effort (strings; empty is the CLI's own default), and args, a list of
-# the CLI's own flags added after stampede's, such as args = ["--model", "<model>"] for a CLI stampede has no model flag for
-# (args is user only: never taken from a repo's .stampede.toml).
+# the CLI's own flags added after stampede's, such as args = ["--model", "<model>"] for a CLI stampede has no model flag for,
+# on every backend (args is user only: never taken from a repo's .stampede.toml).
 [lead.claude]
 model = "claude-opus-5-5"  # a Claude lead's model (env FLEET_LEAD_MODEL, when it is not a gpt-... model)
 effort = "xhigh"           # a Claude lead's effort (env FLEET_LEAD_EFFORT, with that model or none)

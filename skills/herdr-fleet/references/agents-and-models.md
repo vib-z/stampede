@@ -8,7 +8,7 @@ How to pick the agent, model and effort for each lane. The flags and quirks of e
 - `stampede config show` prints the current choice for every role and the layer that set it; `--set roles.build.effort=high` changes one for a command.
 - **Effort, by default:** a Claude or Codex lead at `xhigh` and every worker at `medium`. Per job `new --lead-effort <e>` or `new --set roles.<role>.effort=<e>`, per worker `start --effort <e>` ([Configure](../../../docs/CONFIGURE.md#effort-the-default-and-how-to-change-it)).
 - The roles: `build` (implementation against the spec), `research` (with the browser), `review` and `qa` (another vendor than build), `design` (direction and design review), `copy` (docs and copy), `test` (tests and quick mechanical edits), `default` (any other).
-- **The lead:** `stampede new --lead <kind>` (the setting `lead.kind`): `claude` or `codex`, recommended, or on the Herdr TUI any agent Herdr starts. `--lead-model` and `--lead-effort` set the settings `lead.<its CLI>.model` and `.effort`, where stampede knows the flag; any other flag goes in `lead.<its CLI>.args` ([clis.md](clis.md#other-kinds)).
+- **The lead:** `stampede new --lead <kind>` (the setting `lead.kind`): `claude` or `codex`, recommended, or any other agent: one Herdr starts on the TUI, one on `PATH` on Rex and Core. `--lead-model` and `--lead-effort` set the settings `lead.<its CLI>.model` and `.effort`, where stampede knows the flag; any other flag goes in `lead.<its CLI>.args` ([clis.md](clis.md#other-kinds)).
 - `FLEET_LEAD_MODEL` and `FLEET_LEAD_EFFORT` set them as a pair, only for the CLI the model belongs to: a `gpt-...` model sets a Codex lead, any other a Claude lead. A restarted lead keeps its CLI and model. `--fork` takes a Claude lead.
 - The owner can override any choice, the effort or the review shape per job.
 - The owner can enforce the lead list with `lead.allow` and cap workers with `workers.forbid` and `workers.max_effort` ([Configure](../../../docs/CONFIGURE.md)).
@@ -29,7 +29,7 @@ Every worker here runs at `medium`, the default; only the lead row names an effo
 
 | Task | Pick | Fallback |
 |---|---|---|
-| Lead, planning, briefs | Claude `claude-fable-5-2` or `claude-opus-5-5`, or Codex `gpt-6.3-astra` with `--lead codex`, each at `xhigh`; or any agent Herdr starts, with `--lead <kind>` | another of these three |
+| Lead, planning, briefs | Claude `claude-fable-5-2` or `claude-opus-5-5`, or Codex `gpt-6.3-astra` with `--lead codex`, each at `xhigh`; or any other agent, with `--lead <kind>` | another of these three |
 | Plan review (only if the owner asks, or the plan is high risk) | Codex `gpt-6.2-sol` for a Claude plan or Claude `claude-opus-5-5` for a Codex plan | choose a different model from the planner's |
 | Architecture, hard trade-offs | Claude `claude-opus-5-5`, with a Codex `gpt-6.2-sol` second opinion | Codex `gpt-6.2-sol` |
 | Implementation against the spec | Claude `claude-opus-5-5`; `claude-sonnet-5-5` for coding the spec fully covers; Codex `gpt-6.2-sol` for a parallel slice | the other vendor |

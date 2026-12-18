@@ -500,11 +500,12 @@ def parse_and_run(argv):
     p = start_parser = command('start', 'Start a worker in the job, or restart its lead: its brief pointer is its first message.\n'
                                         'Kinds: on a Herdr TUI job claude, codex or cursor; on a --core --relay job claude or codex in a\n'
                                         'Core terminal, and cursor, hermes or kimi handed to a Herdr TUI --pane; on a native job\n'
-                                        '(new --core) claude or codex, and any other CLI or program after --. A restarted lead takes\n'
-                                        'what new takes on its backend: on the Herdr TUI any agent Herdr starts.')
+                                        '(new --core) claude or codex, and any other CLI or program after --; on a Rex job claude or\n'
+                                        'codex. A restarted lead takes what new takes on its backend: on the Herdr TUI any agent Herdr\n'
+                                        'starts, on Rex any agent whose CLI is on PATH.')
     p.add_argument('job', help=JOB)
     p.add_argument('agent', help='its name, <role>-<scope> in lowercase, such as build-api')
-    p.add_argument('--kind', help='its CLI: claude, codex, cursor, hermes or kimi (see above for where each runs; a lead: see above); default: the '
+    p.add_argument('--kind', help='its CLI: claude, codex, cursor, hermes or kimi for a worker (see above for where each runs; a lead: see above); default: the '
                    'setting roles.<role>.kind, the role being the name up to its first -, else roles.default.kind')
     p.add_argument('--pane', help='the Herdr TUI pane (required on the TUI; in a --core --relay job, the pane a cursor, hermes or kimi '
                    'agent is handed to)')
