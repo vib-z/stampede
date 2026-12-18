@@ -247,9 +247,9 @@ def skip_mcp(job, address):
 STILL = 5  # seconds the screen of a lead that reports no status stands still before a line may be typed into it
 
 
-def ready(job, address, seconds=30):
+def ready(job, address, seconds=30, working=False):
     """Up to seconds for a new lead of another CLI to stop starting: True once Core shows it idle, done, blocked or in
-    error, or ended, or once it reports no status and its screen, not blank, stood still for STILL seconds (hc wait
+    error (working too, for a lead that has its first prompt already), or ended, or once it reports no status and its screen, not blank, stood still for STILL seconds (hc wait
     cannot tell: to Core a program that never reported works until it exits). False when neither came, or Core stopped
     answering."""
     end, last, since = time.monotonic() + seconds, None, time.monotonic()
@@ -257,7 +257,7 @@ def ready(job, address, seconds=30):
         try:
             terminal = hc('get', address, job=job)
             word = core_status(terminal)
-            if terminal.get('state') != 'live' or word not in (None, 'working'):
+            if terminal.get('state') != 'live' or word not in (None, 'working') or (working and word == 'working'):
                 return True
             screen = hc('read', address, '--lines', '40', job=job).get('text', '') if word is None else None
         except HcError:

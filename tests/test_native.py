@@ -1667,6 +1667,28 @@ class AnyLead(NativeCase):
         self.assertIn(f'NOT READY {LEAD}: working', out)
         self.assertEqual(self.state()['terminals']['t1']['sent'], [])
 
+    def test_a_lead_with_its_first_prompt_and_no_status_is_started_while_its_screen_moves(self):
+        row = leads_.Lead('kimi', ('-y',), '-m', first=('-i',))
+        self.shape(on_run={LEAD: {'status': None, 'screen': 'kimi> \n'}})
+        with mock.patch.dict(leads_.ROWS, {'kimi': row}), mock.patch.object(hcapi_, 'ready', return_value=False) as ready:
+            code, out = self.new(kind='kimi')  # ready False: its screen never stood still in 30 s
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-3:], [f'STARTED {LEAD} (t1)', native_.blind('kimi'), f'{LEAD} {self.job}'])
+        self.assertEqual(ready.call_args.kwargs, {'working': True})
+        self.assertEqual(self.state()['terminals']['t1']['sent'], [], 'its pointer is in its command')
+        self.assertEqual(self.program(self.runs()[0])[-2:], ['-i', f'You are {LEAD}. Read {self.job / "briefs" / LEAD}.md and do everything it says.'])
+
+    def test_a_working_lead_with_its_first_prompt_is_started_at_once(self):
+        with mock.patch.object(hcapi_, 'hc', return_value={'state': 'live', 'status': {'state': 'working'}}):
+            self.assertTrue(hcapi_.ready(None, 't1', working=True))
+            self.assertFalse(hcapi_.ready(None, 't1', seconds=0.6), 'a typed lead still waits for idle')
+        self.shape(on_run={LEAD: {'status': {'state': 'working'}}})
+        with mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', first=())}), mock.patch.object(hcapi_.time, 'sleep') as slept:
+            code, out = self.new(kind='kimi')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().splitlines()[-2:], [f'STARTED {LEAD} (t1)', f'{LEAD} {self.job}'])
+        self.assertFalse(slept.called, 'no wait past the first look')
+
     def test_tell_alive_blocked_and_wait_for_a_lead_with_no_status(self):
         self.assertEqual(self.silent()[0], 0)
         code, out = self.quiet(native_.tell, self.job, 'lead', 'Hello')

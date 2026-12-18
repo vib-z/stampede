@@ -340,12 +340,13 @@ def check_mcp(job, kind, address):
         base_.detach([sys.executable, '-I', base_.SCRIPTS / 'fleet_job.py', '_mcp-skip', job, address], Path(job) / 'mcp-skip.log')
 
 
-def settle(job, address, kind='claude'):
+def settle(job, address, kind='claude', typed=True):
     """A new agent's first status, up to 30 s, then for Claude alone its MCP prompt pressed through when its screen shows
     one (hcapi.skip_mcp), whatever another CLI's screen reads. A Claude helper's runs detached (_mcp-skip), so next never
-    waits on it. A lead of another CLI: until ready, and whether it got there (hcapi.ready)."""
+    waits on it. A lead of another CLI: until ready, and whether it got there (hcapi.ready); one that has its first
+    prompt (not typed) is ready as soon as Core shows it working."""
     if kind not in KINDS:
-        return hcapi_.ready(job, address)
+        return hcapi_.ready(job, address, working=not typed)
     try:
         hcapi_.hc('wait', address, '--timeout', '30', wait=30, job=job)
     except hcapi_.HcError:
@@ -369,7 +370,7 @@ def outcome(job, key, lead, address, brief, kind='claude', typed=False):
     """new's last lines, from the lead's own status after up to 30 s, as new --core --relay prints them. typed: the
     lead's CLI takes no first prompt at start, so its brief pointer is sent once it is ready (idle, done, or no status
     and a still screen). A lead Core shows no status for is STARTED, with one line on what Core cannot see."""
-    settled = settle(job, address, kind)
+    settled = settle(job, address, kind, typed)
     try:
         terminal = hcapi_.hc('get', address, job=job)
     except hcapi_.HcError as error:
@@ -380,7 +381,7 @@ def outcome(job, key, lead, address, brief, kind='claude', typed=False):
         record(job, lead, state='failed')
         return hcapi_.start_failed(job, key, '', f'{terminal.get("reason") or "ended"} exit {terminal.get("exit_code")}')
     word, resend = hcapi_.core_status(terminal), f'then stampede tell {job} lead "Read {brief}" if it went idle without its first prompt'
-    silent, told = word is None and kind not in KINDS and settled, not typed
+    silent, told = word is None and kind not in KINDS and (settled or not typed), not typed  # a moving screen matters only for a pointer still to type
     if typed and (word in ('idle', 'done') or silent):
         try:
             hcapi_.hc('send', '--', address, pointer(lead, brief), limit=hcapi_.send_limit(timeout=hcapi_.hc_call(job)), job=job)
