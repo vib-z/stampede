@@ -1,11 +1,14 @@
-"""stampede dashboard: your jobs on a live Faceplate board (dashboards/stampede.toml), else the same jobs as text. It only
-reads the job folders under jobs_root: no Herdr, no Core, no network, so it can run beside any job and never stop one."""
+"""stampede dashboard: your jobs on a live Faceplate board (dashboards/stampede.toml), else the same jobs as text; with a job,
+that job's own board (<job>/dashboard.toml, from dashboards/job.toml), else the job as text. It only reads the job folders:
+no Herdr, no Core, no network, so it can run beside any job and never stop one. The one write is a job's board file."""
 import contextlib, json, os, shutil, sys, time
 from pathlib import Path
 
 from . import base as base_, job as job_, owner as owner_, settings as settings_
 
 BOARD = base_.SCRIPTS.parents[2] / 'dashboards/stampede.toml'
+JOB_BOARD = base_.SCRIPTS.parents[2] / 'dashboards/job.toml'
+LAUNCHER = base_.SCRIPTS.parents[2] / 'scripts/stampede'
 INSTALL = 'brew install vib-z/tap/faceplate'
 SHOWN = 20  # ponytail: the newest 20 job folders; a flag for more when someone needs it
 IDLE = 24 * 3600  # an unfinished job with nothing changed for a day reads idle, not working
@@ -95,6 +98,30 @@ def jobs(root):
     return rows
 
 
+def agents(folder, done):
+    """Each agent of agents.tsv, the lead first, as the board reads it: {name, kind, state, since, age, last, status,
+    report}. state in Faceplate's words: done (the job finished, or its report has a Status), blocked (its question waits
+    for the lead), the Rex pane's own state when Rex recorded one, idle (its newest line is a TURN or GONE), else working."""
+    raise NotImplementedError
+
+
+def needs(folder, done):
+    """What waits on an answer, oldest first: each open gate (label you) and each worker question the lead has not
+    answered (label <agent> asks the lead), as {label, state: blocked, since, question, where}. A finished job: none."""
+    raise NotImplementedError
+
+
+def job_doc(folder):
+    """One job as its board reads it: row()'s fields, then agents, needs and lines (the newest inbox.log lines)."""
+    raise NotImplementedError
+
+
+def write_board(folder):
+    """<job>/dashboard.toml from dashboards/job.toml, with the job's name as its title and full paths in its source. Never
+    replaces a board that is there: the lead may have added panels. Returns its path."""
+    raise NotImplementedError
+
+
 def text(root, rows):
     if not rows:
         print(f'no jobs yet in {root / "jobs"}')
@@ -103,7 +130,7 @@ def text(root, rows):
         print(f'{r["state"]:<8} {r["name"]:<{width}}  {r["age"]:>7}  {r["msg"][:120]}'.rstrip())
 
 
-def main(as_text=False, as_json=False):
+def main(as_text=False, as_json=False, job=None):
     root = job_.jobs_root()
     if as_json:
         print(json.dumps({'ok': True, 'jobs_root': str(root), 'jobs': jobs(root)}, indent=1))

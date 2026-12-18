@@ -458,7 +458,8 @@ EXAMPLES = {
     'dashboard': '''examples:
   stampede dashboard            # the live board in Faceplate; without it, the jobs as text
   stampede dashboard --text     # the jobs as text, one line each
-  stampede dashboard --json     # the document the board reads''',
+  stampede dashboard --json     # the document the board reads
+  stampede dashboard <job>      # that job's own board: what it waits on, its agents, reports and lines''',
     'doctor': 'examples:\n  stampede doctor\n  stampede doctor --core --json',
     'check': 'examples:\n  stampede check\n  stampede check --full',
     'setup': '''examples:
@@ -641,11 +642,14 @@ def parse_and_run(argv):
                           'waiting on the phone are cancelled.')
     p.add_argument('job', help=JOB); p.add_argument('summary', nargs='+', help='one line on where the job ended')
     p = command('dashboard', 'Your stampede jobs on a live Faceplate board (dashboards/stampede.toml in this checkout): the jobs\n'
-                             'waiting on your yes, then each recent job with its state and newest line. Without faceplate on PATH,\n'
-                             'or with the setting dashboard.app = "text", the same jobs print as text. It only reads the job\n'
-                             'folders under jobs_root. Exit 0; once Faceplate opens, its own exit code.')
-    p.add_argument('--text', action='store_true', help='print the jobs as text, one line each, and never open the board')
-    json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}: the document the board reads (docs/DASHBOARD.md)')
+                             'waiting on your yes, then each recent job with its state and newest line. With a job, that job\'s own\n'
+                             'board (<job>/dashboard.toml, which new writes and the lead fits to the job): what waits on an answer,\n'
+                             'its agents, their reports and its newest lines. Without faceplate on PATH, or with the setting\n'
+                             'dashboard.app = "text", the same print as text. It only reads the job folders, and writes a job\'s\n'
+                             'board when it has none. Exit 0; once Faceplate opens, its own exit code.')
+    p.add_argument('job', nargs='?', help='a job folder: its own board (default: every job)')
+    p.add_argument('--text', action='store_true', help='print as text and never open the board')
+    json_flag(p, '{"ok": true, "jobs_root", "jobs": [...]}, or with a job one job: the document the board reads (docs/DASHBOARD.md)')
     p = command('doctor', 'Check this machine and this checkout: one line per check, ok, warn or PROBLEM with its fix.\n'
                           'Exit 1 when any line is a PROBLEM.')
     p.add_argument('--core', action='store_true', help='check Herdr Core only (passed to herdr-doctor)')
@@ -819,7 +823,7 @@ def run(a):
     if a.cmd == 'check':
         return check_.main(a.full, a.json)
     if a.cmd == 'dashboard':
-        return dashboard_.main(a.text, a.json)
+        return dashboard_.main(a.text, a.json, a.job)
     for pair in getattr(a, 'set', None) or []:
         settings_.parse_set(pair)  # a bad pair is refused before anything runs
     settings_.SETS[:] = getattr(a, 'set', None) or []

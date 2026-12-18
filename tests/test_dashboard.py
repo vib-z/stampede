@@ -115,6 +115,39 @@ class Dashboard(unittest.TestCase):
         self.assertLess(abs(runs['since'] - (now - 60)), 2)
         self.assertEqual((report['state'], report['age']), ('working', '2m'), 'a rewritten report counts as a change')
 
+    def test_one_job_reads_as_its_agents_what_waits_on_an_answer_and_its_newest_lines(self):
+        now = time.time()
+        gate = {'gate': 'aaaaaaaaaaaa', 'action': 'merge PR 12', 'pr': 12, 'sha': 'a' * 40, 'route': 'local', 'kind': 'merge'}
+        tsv = '# herdr-reopen-snapshot: name\tkind\tsession\tbrief\targs\n' + ''.join(
+            f'{name}\t{kind}\t\t/b/{name}.md\t\n' for name, kind in
+            (('lead-api', 'claude'), ('build-api', 'claude'), ('review-api', 'codex'), ('build-docs', 'claude'), ('build-ui', 'claude')))
+        folder = self.job('2026-01-01-local-api', now - 3600, {
+            'agents.tsv': tsv, 'gates/aaaaaaaaaaaa.json': json.dumps(gate),
+            'reports/build-api.md': '# build-api\nStatus: DONE\n', 'inbox/review-api.md': 'look again\n',
+            'questions/review-api.md': '# Questions from review-api\n\nWhich branch do I review?\n- main: the default\n',
+            'inbox.log': 'REPORT reports/build-api.md\nTURN build-api DONE\nQUESTION review-api: Which branch do I review?\n'
+                         'TURN build-docs\n' + ''.join(f'line {n}\n' for n in range(20))}, changed=now - 60)
+        os.utime(folder / 'inbox/review-api.md', (now - 600, now - 600))
+        os.utime(folder / 'questions/review-api.md', (now - 300, now - 300))
+        result = self.run_stampede(str(folder), '--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        doc = json.loads(result.stdout)
+        self.assertEqual((doc['ok'], doc['name'], doc['state'], doc['gates_open']), (True, '2026-01-01-local-api', 'blocked', 1),
+                         'the job itself reads as its row on the jobs board')
+        agents = {a['name']: a for a in doc['agents']}
+        self.assertEqual(list(agents), ['lead-api', 'build-api', 'review-api', 'build-docs', 'build-ui'], 'agents.tsv order')
+        self.assertEqual({n: a['state'] for n, a in agents.items()},
+                         {'lead-api': 'working', 'build-api': 'done', 'review-api': 'blocked', 'build-docs': 'idle', 'build-ui': 'working'})
+        self.assertEqual((agents['build-api']['status'], agents['build-api']['report'], agents['build-api']['last']),
+                         ('DONE', str(folder / 'reports/build-api.md'), 'TURN build-api DONE'))
+        self.assertEqual((agents['review-api']['kind'], agents['review-api']['report'], agents['review-api']['status']), ('codex', '', ''))
+        self.assertEqual([(n['label'], n['state'], n['question'], n['where']) for n in doc['needs']],
+                         [('you', 'blocked', 'Gate aaaaaaaaaaaa (merge): merge PR 12 (PR #12) at aaaaaaaaaaaa?',
+                           str(folder / 'gates/aaaaaaaaaaaa.json')),
+                          ('review-api asks the lead', 'blocked', 'Which branch do I review?', str(folder / 'questions/review-api.md'))])
+        self.assertEqual(doc['lines'][-1], 'line 19', 'the newest line last, as a log follows it')
+        self.assertLessEqual(len(doc['lines']), 20)
+
     def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):
         self.job('2026-01-01-local-one', time.time() - 600, {'finished': 'all done'})
         result = self.run_stampede()
