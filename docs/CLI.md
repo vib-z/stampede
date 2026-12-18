@@ -49,10 +49,11 @@ Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=fa
 A normal `stampede start` gives a Claude or Codex worker the job folder, even with `--cwd`. With `--clean-room <dir>`, the worker starts in `<dir>`. Its first prompt points to a copy of the brief there. Stampede omits `--add-dir <job>`.
 
 - **Worker.** Use `--kind claude` or `--kind codex`. The lead, programs after `--` and Core relay jobs cannot use this flag. Omit `--cwd` and `--yolo-in`.
-- **Folder.** Choose a new or empty folder outside every Git worktree, the job folder and its repo. Stampede resolves `~` and links. The folder and its parents must contain none of `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`.
+- **Folder.** Choose a new or empty folder outside every Git worktree, the job folder and its repo. Use a [location the worker's CLI trusts](TROUBLESHOOT.md#starting-and-running-a-job) to avoid a trust prompt. Stampede resolves `~` and links. The folder and its parents must contain none of `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`.
 - **Pane.** On the Herdr TUI, create the folder first. Pass `--pane <id>` for a pane opened there whose shell is still there. Rex and native Core start the worker in the room for you.
-- **Brief.** Use the [seven sections](../skills/herdr-fleet/references/brief.md). Include the facts the worker needs. Stampede checks for paths into the repo or job folder and copies the brief to `BRIEF.md`. A restart can reuse the room with the same brief.
-- **Report.** Ask the worker to write `REPORT.md` in the room. Each `--report` path must stay inside the room. Relative paths start there. Stampede records the room in `<job>/rooms.json`.
+- **Brief.** Use the [seven section headings](../skills/herdr-fleet/references/brief.md) with the room-specific instructions below. Leave out paths into the repo or job folder. Stampede checks the brief and copies it to `BRIEF.md`. A restart can reuse the room with the same brief.
+- **Report.** Ask the worker to write `REPORT.md` in the room with `Status: DONE` in the first ten lines. Each `--report` path must stay inside the room. Relative paths start there. Stampede records the room in `<job>/rooms.json`.
+- **If blocked.** Replace the template's job-folder path with `QUESTIONS.md` in the room. Ask the worker to write its question there and end its turn. On native Core, the worker must also send its parent one line with the report path when done or stuck, as its first prompt explains.
 
 The flag changes the worker's starting context. It does not restrict file access. See [what the worker can still see](SAFETY.md#always-true).
 
