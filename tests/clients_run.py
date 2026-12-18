@@ -558,6 +558,14 @@ class Job:
             moved = lambda: self.rex_shape({**self.rex_state(), 'on_enter': {self.block_of(self.worker): [{'records': [{'state': 'working'}]}]}})
             moved()
         self.front('tell worker', 'tell', self.job, self.worker, 'Check the path')
+        if self.backend == 'tui':  # the lead's own inbox can pass focus, but only with a readable prompt
+            look = self.root / 'focused'
+            look.mkdir()
+            state = {'agent get': {'agent': {'agent': 'claude', 'focused': True, 'agent_status': 'idle'}}, 'agent read': ''}
+            (look / 'state.json').write_text(json.dumps(state))
+            self.run('focused inbox', [BOT_SCRIPTS / 'herdr-send', self.LEAD, 'Inbox line'],
+                     dict(self.lead_env(), HERDR_SEND_PAST_FOCUS='1', FAKE_DIR=str(look)))
+            self.focused_calls = (look / 'calls').read_text()
         if self.on_rex:
             self.rex_block(self.worker, records=[{'state': 'working'}])
             self.front('tell working worker', 'tell', self.job, self.worker, 'And the error path')
