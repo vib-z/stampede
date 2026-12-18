@@ -5,7 +5,7 @@ import contextlib, fcntl, json, os, shlex, subprocess, sys, time, uuid
 from pathlib import Path
 
 from . import base as base_, job as job_, hcapi as hcapi_, agents as agents_, owner as owner_, settings as settings_, gates as gates_, \
-    out as out_, pstack as pstack_
+    out as out_, pstack as pstack_, room as room_
 
 KINDS = ('claude', 'codex')
 
@@ -240,8 +240,8 @@ def agent_args(job, name, kind, model, effort, lead=False, yolo=False):
     """Flags for a Claude or Codex agent of a native job: no hooks, no settings file. Codex runs without its daemon."""
     mode, job = agents_.YOLO[kind] if yolo else agents_.AUTO[kind], str(Path(job).absolute())
     if kind == 'claude':
-        return mode + ['--add-dir', job, '-n', name] + (['--model', model] if model else []) + (['--effort', effort] if effort else [])
-    args = mode + ['--add-dir', job]
+        return mode + room_.add_dir(job, name) + ['-n', name] + (['--model', model] if model else []) + (['--effort', effort] if effort else [])
+    args = mode + room_.add_dir(job, name)
     if lead:  # Core's socket, git push and gh need the network; commits need .git; worktrees live in the jobs root
         args += ['-c', 'sandbox_workspace_write.network_access=true'] + [p for f in agents_.lead_folders(job) for p in ('--add-dir', f)]
     args += ['-m', model] if model else []
@@ -429,7 +429,7 @@ def outcome(job, key, lead, address, brief):
     return 1
 
 
-def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab_base=None, parent=None, outlive=False, program=()):
+def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab_base=None, parent=None, outlive=False, program=(), room=None):
     """Queue one helper start, then drain the queue: it starts now when the cap allows, else waits for next."""
     if pane:
         raise base_.Retry('a native job hands nothing to a Herdr TUI pane: run that CLI as a program, as on the next line',
@@ -473,6 +473,10 @@ def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, ta
             parent = labels(caller).get('stampede.agent') if caller else lead
         elif not agent(key, terminals, parent) and not any(r['name'] == parent for r in waiting):
             raise ValueError(f'no agent {parent} runs or waits in this job')
+        if room is not None:  # last, under the lock: a start refused above makes no room and keeps a queued one's
+            folder, brief, reports = room_.enter(job, name, kind, room, brief, reports)
+        else:
+            room_.leave(job, name)
         request = dict(name=name, kind=kind, brief=brief, model=model, effort=effort, cwd=str(folder), tab=tab_base, parent=parent,
                        outlive=outlive, program=list(program), yolo=yolo_in is not None,
                        report=str(Path(reports[0]).expanduser().absolute() if reports else job / 'reports' / (name + '.md')))

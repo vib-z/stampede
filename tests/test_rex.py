@@ -448,6 +448,98 @@ class Start(JobCase):
         self.assertEqual(sorted(job_.roster(self.jobdir)[0]), ['build-api', 'build-web', 'docs-api', 'lead-demo'])
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
 
+    def test_a_clean_room_worker_starts_in_its_empty_folder_with_only_its_brief(self):
+        room = self.root / 'rethink/a'
+        code, out, err = self.start('design-a', '--clean-room', room, kind='claude')
+        self.assertEqual(code, 0, out + err)
+        run = self.rex_calls('split')[-1]
+        self.assertEqual(run[run.index('-c') + 1], str(room.resolve()), 'the pane opens in the room')
+        program = run[run.index('--') + 1:]
+        self.assertNotIn('--add-dir', program, 'a room does not get the job folder')
+        self.assertEqual((room / 'BRIEF.md').read_text(), (self.jobdir / 'briefs/design-a.md').read_text())
+        self.assertEqual(run[-1], f'You are design-a in a stampede fleet. Read {room.resolve() / "BRIEF.md"} and do everything it says.')
+        self.assertEqual(json.loads((self.jobdir / 'hooks/design-a.json').read_text())['reports'], [str(room.resolve() / 'REPORT.md')])
+        git('init', '-q', cwd=self.repo)
+        code, out, err = self.start('design-b', '--clean-room', self.repo / 'rethink/b', kind='claude')
+        self.assertEqual(code, 2)
+        self.assertIn('git', err)
+        self.assertFalse((self.repo / 'rethink').exists(), 'a refused room is not made')
+
+    def test_a_clean_room_starts_again_in_its_own_room_or_from_its_own_copy(self):
+        room = self.root / 'rethink/a'
+        self.assertEqual(self.start('design-a', '--clean-room', room)[0], 0)
+        program = self.rex_calls('split')[-1]
+        self.assertNotIn('--add-dir', program[program.index('--') + 1:], 'codex: no job folder either')
+        (room / 'REPORT.md').write_text('Status: DONE\n')
+        state = self.rex_state()
+        del state['blocks'][self.agent_block(self.jobdir, 'design-a')]  # the owner closed its pane: the name is free
+        self.rex_shape(**state)
+        code, out, err = self.start('design-a', '--clean-room', room)
+        self.assertEqual(code, 0, out + err + ': the same room, its BRIEF.md this very brief')
+        code, out, err = self.cli('start', self.jobdir, 'design-b', '--kind', 'claude', '--brief', room / 'BRIEF.md', '--clean-room', room)
+        self.assertEqual(code, 0, out + err + ': the brief is the room\'s own copy')
+        self.assertEqual(json.loads((self.jobdir / 'rooms.json').read_text()),
+                         {'design-a': str(room.resolve()), 'design-b': str(room.resolve())})
+        self.assertEqual(job_.agent_rows(self.jobdir)['design-a']['brief'], str(room.resolve() / 'BRIEF.md'))
+        state = self.rex_state()
+        del state['blocks'][self.agent_block(self.jobdir, 'design-a')]
+        self.rex_shape(**state)
+        code, out, err = self.start('design-a')
+        self.assertEqual(code, 0, out + err + ': the name again, without the flag')
+        program = self.rex_calls('split')[-1]
+        self.assertIn('--add-dir', program[program.index('--') + 1:], 'an ordinary worker again: it gets the job folder')
+        self.assertEqual(json.loads((self.jobdir / 'rooms.json').read_text()), {'design-b': str(room.resolve())})
+
+    def test_f8_a_missing_cli_is_refused_before_the_room_is_entered(self):
+        (self.bin / 'claude').unlink()
+        room = self.root / 'rethink/a'
+        code, out, err = self.start('design-a', '--clean-room', room, kind='claude')
+        self.assertEqual(code, 2, out + err)
+        self.assertFalse(room.exists())
+        self.assertFalse((self.jobdir / 'rooms.json').exists())
+        self.assertFalse((self.jobdir / 'hooks/design-a.json').exists())
+
+    def test_f10_a_brief_from_home_is_read_where_it_was_checked(self):
+        brief = Path(os.environ['HOME']) / 'design-a.md'
+        brief.write_text(self.brief(self.jobdir, 'design-a').read_text())
+        room = self.root / 'rethink/a'
+        code, out, err = self.cli('start', self.jobdir, 'design-a', '--kind', 'claude', '--brief', '~/design-a.md', '--clean-room', room)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual((room / 'BRIEF.md').read_text(), brief.read_text())
+
+    def test_a_clean_room_is_refused_before_anything_is_made_or_opened(self):
+        room, before = self.root / 'rethink/x', len(self.rex_calls('split'))
+        brief = self.brief(self.jobdir, 'design-x')
+        refused = [('--kind', 'claude', '--clean-room', room, 'lead-demo', 'never the lead'),
+                   ('--kind', 'cursor', '--clean-room', room, 'design-x', 'claude or codex'),
+                   ('--kind', 'codex', '--clean-room', room, '--cwd', self.root, 'design-x', 'drop --cwd'),
+                   ('--kind', 'codex', '--clean-room', room, '--yolo-in', self.root, 'design-x', 'drop --cwd'),
+                   ('--kind', 'codex', '--clean-room', room, '--pane', 'w1:p1', 'design-x', '--pane is for the Herdr TUI'),
+                   ('--kind', 'codex', '--clean-room', self.jobdir / 'room', 'design-x', 'inside the job folder'),
+                   ('--kind', 'codex', '--clean-room', self.repo / 'room', 'design-x', 'inside the job\'s repo')]
+        for *flags, agent, said in refused:
+            code, out, err = self.cli('start', self.jobdir, agent, '--brief', brief, *flags)
+            self.assertEqual(code, 2, out + err)
+            self.assertIn(said, err)
+        brief.write_text(brief.read_text() + f'\nSee {self.repo}/src/app.py.\n')
+        code, out, err = self.cli('start', self.jobdir, 'design-x', '--kind', 'codex', '--brief', brief, '--clean-room', room)
+        self.assertEqual(code, 2)
+        self.assertIn('the brief names a path inside the job\'s repo', err)
+        self.brief(self.jobdir, 'design-x').write_text('## Goal\nonly a goal\n')
+        code, out, err = self.cli('start', self.jobdir, 'design-x', '--kind', 'codex', '--brief', brief, '--clean-room', room)
+        self.assertEqual(code, 2)
+        self.assertIn('is missing', err, 'the brief\'s sections are checked before the room is made')
+        self.assertFalse(room.exists(), 'a refused room is never made')
+        self.assertEqual(len(self.rex_calls('split')), before, 'nothing is opened')
+        self.assertFalse((self.jobdir / 'rooms.json').exists())
+        relay, _ = self.core_job()
+        brief = self.brief(relay, 'design-x')
+        for flags in ((), ('--pane', 'w1:p1')):
+            code, out, err = self.cli('start', relay, 'design-x', '--kind', 'claude', '--brief', brief, '--clean-room', room, *flags)
+            self.assertEqual(code, 2, out + err)
+            self.assertIn('a --core --relay job takes no clean room', err)
+        self.assertFalse(room.exists())
+
     def test_yolo_only_in_a_linked_worktree(self):
         git('init', '-q', cwd=self.repo)
         git('commit', '-q', '--allow-empty', '-m', 'x', cwd=self.repo)

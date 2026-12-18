@@ -5,7 +5,7 @@ description: The lead's playbook for a stampede job in Herdr: plan, brief and st
 
 # herdr-fleet
 
-Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
+Keep the job in one tab; open another only for a separate workstream or past four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).
 
 ## Where you are
@@ -26,7 +26,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 
 ## The lead
 
-`stampede new` starts you with a brief that names the exact `stampede` to run. Each worker gets all it needs in its brief.
+Your brief from `stampede new` names the exact `stampede` to run. Each worker gets all it needs in its brief.
 
 1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Under 45 minutes, or strictly serial: do it alone. Re-plan only for a blocked builder.
 2. **Show the plan** only if asked: with `--review`, end your turn until `stampede approve` wakes you; on the owner's ask, the share-plan skill.
@@ -38,7 +38,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 8. **Review** as `review.step` says: [review.md](references/review.md).
 9. **Integrate:** read the reports, run the full checks once, do every shared git write, push the work branch, open a DRAFT PR.
 10. **Merge:** `stampede ask <job> --gate --kind merge --sha <sha> --pr <n> "<action>"`; once `stampede gate-ok` prints `APPROVED`, `stampede merge <job> <n> --sha <sha> --review <report> --gate <gate>`.
-11. **Finish:** the register's final state, the reopen record, `stampede finish <job> "<one line>"` once, then ask the owner whether to close.
+11. **Finish:** the register's final state, the reopen record, `stampede finish <job> "<one line>"` once, then ask whether to close.
 
 ## Hard rules
 
@@ -70,6 +70,7 @@ Four questions: **length** (under an hour, or hours), **agents** (one family, or
 - [front-door.md](references/front-door.md): a `--front-door` job.
 - [gates.md](references/gates.md): before a merge, push, deploy, publish, send, spend or close.
 - [brief.md](references/brief.md): writing a brief.
+- [clean-room.md](references/clean-room.md): a rethink.
 - [agents-and-models.md](references/agents-and-models.md): a worker's model, or a usage limit.
 - [clis.md](references/clis.md): a CLI's flags, resume or quirks.
 - [collaboration.md](references/collaboration.md): the job's files, agent messages, `_common.md`.

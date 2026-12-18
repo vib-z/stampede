@@ -367,6 +367,9 @@ def mcp_skipped(agent):
     return True
 
 
+STARTED_NOTHING = ('pane_not_at_prompt', 'agent_name_taken', 'pane_not_found')  # Herdr's answers to an agent start that started no agent
+
+
 def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
     when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call
@@ -377,6 +380,7 @@ def launch(agent, kind, pane, args):
         held = False
     except herdrapi_.HerdrError as error:
         if error.code != 'agent_not_ready':
+            error.started_nothing = error.code in STARTED_NOTHING  # this start's own refusal; a later call's error is not
             raise
         held = True
     pressed = False
@@ -397,8 +401,26 @@ def pane_yolo(pane, yolo_in, lead):
         return None
     if lead:
         raise PermissionError('yolo is never for the lead')
-    live = herdrapi_.herdr('pane', 'get', pane)['pane'].get('foreground_cwd')
-    if not live or Path(live).resolve() != Path(yolo_in).expanduser().resolve():
+    live = shell_in(pane)
+    if live != Path(yolo_in).expanduser().resolve():
         raise PermissionError(f'pane {pane}\'s shell is in {live or "an unknown folder"}, not {yolo_in}: '
                               'yolo only runs in a pane whose shell sits in the worker\'s own worktree')
-    return Path(live).resolve()
+    return live
+
+
+def pane_room(pane, room):
+    """A clean room on the TUI: the pane was opened in the room, and its shell still sits there. The opened folder is the
+    one the reopen record keeps, so a pane cd'd into the room would come back in the repo."""
+    got, room = herdrapi_.herdr('pane', 'get', pane)['pane'], Path(room).expanduser().resolve()
+    opened, live = (Path(got[k]).resolve() if got.get(k) else None for k in ('cwd', 'foreground_cwd'))
+    same = lambda f: f == room or (f is not None and f.exists() and room.exists() and os.path.samefile(f, room))
+    if not (same(opened) and same(live)):
+        unknown = 'an unknown folder'
+        raise ValueError(f'pane {pane} was opened in {opened or unknown} and its shell is in {live or unknown}, not {room}: '
+                         'open a pane in the room (herdr pane split --cwd <room>), then start again')
+
+
+def shell_in(pane):
+    """The folder the pane's shell sits in now, resolved, or None when Herdr does not say."""
+    live = herdrapi_.herdr('pane', 'get', pane)['pane'].get('foreground_cwd')
+    return Path(live).resolve() if live else None
