@@ -1709,6 +1709,29 @@ class AnyLead(JobCase):
         self.assertEqual(self.send(job), (True, 'SUBMITTED lead-demo'))
         self.assertEqual(self.pane()['keys'], ['enter', 'enter'])
 
+    def test_review_r3_a_screen_rex_does_not_give_after_the_paste_still_holds_the_pane(self):
+        code, out, job = self.acme(on_enter=[{'records': [{'state': 'working'}]}, {'records': [{'state': 'working'}]}])
+        self.block(self.lead_block, records=[{'state': 'idle', 'updated_at': 't2'}], screen='> ')
+        real, pasted = rex_.screen, []
+
+        def screen(*args, **kwargs):
+            if pasted:
+                raise rex_.RexError('rex capture did not answer')
+            return real(*args, **kwargs)
+        calls = rex_.call
+        with mock.patch.object(rex_, 'screen', side_effect=screen), \
+                mock.patch.object(rex_, 'call', side_effect=lambda s, b, m, a=None: (pasted.append(m) if m == 'input' else None)
+                                  or calls(s, b, m, a)):
+            ok, line = self.send(job)
+        self.assertEqual((ok, line), (False, 'FAILED lead-demo (rex capture did not answer)'))
+        self.assertEqual(len(self.pane()['sent']), 2, 'its pointer, then this one paste')
+        for _ in range(2):
+            self.assertEqual(self.send(job), (False, 'FAILED lead-demo (a line stampede pasted may still sit in its prompt: nothing '
+                                                     'more is typed there until its screen changes)'))
+        self.assertEqual(len(self.pane()['sent']), 2, 'no second paste while its screen is the one first seen after it')
+        self.block(self.lead_block, screen='> \n(the owner sent or cleared it)')
+        self.assertEqual(self.send(job)[0], True)
+
     def test_with_no_status_it_is_pasted_only_while_its_program_runs_and_its_screen_stands_still(self):
         code, out, job = self.acme(records=[])
         self.assertEqual(code, 0, out)

@@ -366,7 +366,10 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
     try:
         before = status(session, block)
         if held and held.is_file():
-            if screen(session, block) == held.read_text():
+            now, kept = screen(session, block), held.read_text()
+            if not kept:  # held while its screen could not be read: the screen seen now is the one to change
+                held.write_text(now)
+            if not kept or now == kept:
                 return failed('a line stampede pasted may still sit in its prompt: nothing more is typed there until its screen changes')
             held.unlink()
     except RexError as error:
@@ -406,7 +409,19 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
 
 
 def paste(name, session, block, line, empty, before, held):
-    """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none."""
+    """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none. From
+    the moment the paste is sent until the line counts, the pane is held: an empty hold file first, which a failure
+    fills with the screen it saw, and which stays empty when Rex stopped answering (send_locked fills it at its next
+    look), so no way out of here lets a second paste follow."""
+    if held:
+        held.unlink(missing_ok=True)
+    sent = paste_held(name, session, block, line, empty, before, held)
+    if sent[0] and held:
+        held.unlink(missing_ok=True)
+    return sent
+
+
+def paste_held(name, session, block, line, empty, before, held):
     def failed(why, hold=None):
         if hold is not None and held:
             held.write_text(hold)
@@ -424,6 +439,8 @@ def paste(name, session, block, line, empty, before, held):
         return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     if not pastes(session, block):
         return failed('its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing')
+    if held:
+        held.write_text('')
     call(session, block, 'input', {'parts': [{'paste': line}]})
     deadline, now = time.monotonic() + SHOWN_WAIT, shown
     while not shows(shown, now, line):
