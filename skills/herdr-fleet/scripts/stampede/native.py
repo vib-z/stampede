@@ -359,11 +359,14 @@ def pointer(lead, brief):
     return f'You are {lead}. Read {brief} and do everything it says.'
 
 
-def blind(kind):
-    """new's line for a lead Core shows no status for: what Core cannot see, and what happens instead."""
+def blind(kind, still=None):
+    """new's line for a lead Core shows no status for: what Core cannot see, and what happens instead. still: the
+    address of such a lead that had its brief in its command yet whose screen stood still, likely at a dialog."""
     return (f'{kind} reports no status to Herdr Core, so Core cannot see whether it works, waits or sits at a dialog: Core '
             'types each message into it at once (held only while a person types a draft) and types no child\'s note into it, '
-            'so its brief has it wait with hc wait --children any')
+            'so its brief has it wait with hc wait --children any'
+            + (f'. It had its brief at start, yet its screen stood still: it may sit at a dialog, so read it with hc read {still}'
+               if still else ''))
 
 
 def outcome(job, key, lead, address, brief, kind='claude', typed=False):
@@ -392,7 +395,7 @@ def outcome(job, key, lead, address, brief, kind='claude', typed=False):
             return 1
         told = True
     if told and (word in ('working', 'idle', 'done') or silent):
-        out_.emit('STARTED', f'STARTED {lead} ({address})\n' + (blind(kind) + '\n' if silent else '') + f'{lead} {job}',
+        out_.emit('STARTED', f'STARTED {lead} ({address})\n' + (blind(kind, address if settled and not typed else None) + '\n' if silent else '') + f'{lead} {job}',
                   agent=lead, lead=lead, address=address, reports_status=not silent, job=str(Path(job).absolute()))
         return 0
     if not told:
