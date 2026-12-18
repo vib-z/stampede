@@ -1,8 +1,8 @@
 """A job on Rex (docs/REX.md): one Rex session per job, a tab (Rex: window) per workstream, a pane (Rex: block) per
-agent. Every call goes through rex(), which never starts a server (--autostart=false) and always names the job's
-session (-s), so a job only ever touches its own session. <job>/rex.json records the session, the tabs and each
-agent's block."""
-import contextlib, fcntl, io, json, os, re, subprocess, sys, time
+agent. Every call goes through rex(), which never starts a server (--autostart=false), names the job's server (-S) and
+always names the job's session (-s), so a job only ever touches its own session. <job>/rex.json records the server, the
+session, the tabs and each agent's block."""
+import collections, contextlib, fcntl, io, json, os, re, subprocess, sys, time
 from pathlib import Path
 
 from . import base as base_, hcapi as hcapi_, job as job_, leads as leads_, settings as settings_, tui as tui_
@@ -19,6 +19,9 @@ TYPE_INTO_FOCUSED_LEAD = True
 STATUS = 'com.superlogical.terminal.program_status'
 PLATFORM = base_.SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-platform'
 FIND = '. "$1" && if herdr_rex_cli; then printf "%s\\0%s\\0" "$herdr_rex" "$herdr_rex_from"; else printf "%s\\n" "$herdr_rex_fix"; exit 1; fi'  # NUL: no path holds one
+
+
+Pane = collections.namedtuple('Pane', 'server session block')  # where an agent is; its server as rex() takes it
 
 
 class RexError(RuntimeError):
@@ -40,16 +43,23 @@ def cli():
     return found[0], found[1]
 
 
-def rex(*args, as_json=False, timeout=15):
-    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status."""
+def rex(*args, server=None, as_json=False, timeout=15):
+    """One rex command's output (parsed when as_json); RexError when it fails, with Rex's own exit status. server: the
+    job's (-S); '' for this computer's own, so REX_SERVER, read once by new, is not read again; None, for a job recorded
+    before rex.json named its server, Rex's own choice as then (REX_SERVER, else this computer's own)."""
+    env = {k: v for k, v in os.environ.items() if k != 'REX_SERVER' or server is None}
     try:
-        done = subprocess.run([cli()[0], '--autostart=false', *args], capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run([cli()[0], '--autostart=false', *(['-S', server] if server else []), *args],
+                              capture_output=True, text=True, timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RexError(f'rex {args[0]} did not answer ({base_.line(error)})') from None
+    said = base_.line(done.stderr or done.stdout).removeprefix('Error: ')
+    named = env.get('REX_SERVER', '') if server is None else server
+    if done.returncode == 4 and named:
+        raise RexError(f'the Rex server at {named} does not answer ({said}); stampede never starts a server', 4)
     if done.returncode == 4:
         raise RexError('Rex is not running: open the Rex app (stampede never starts its server)', 4)
     if done.returncode:
-        said = base_.line(done.stderr or done.stdout).removeprefix('Error: ')
         raise RexError(f'rex {" ".join(args[:2])}: {said or "exit " + str(done.returncode)}', done.returncode)
     if not as_json:
         return done.stdout
@@ -62,7 +72,26 @@ def rex(*args, as_json=False, timeout=15):
 # the job's record
 def load(job):
     path = Path(job) / 'rex.json'
-    return json.loads(path.read_text()) if path.is_file() else {'session': '', 'tabs': {}, 'agents': {}}
+    return json.loads(path.read_text()) if path.is_file() else {'server': '', 'session': '', 'tabs': {}, 'agents': {}}
+
+
+def here(server):
+    """Before a job is made: its server answers, and runs on this computer. A pane runs on its server's computer, and
+    the job's agents read and write the job folder, so a server whose host id is not this computer's own is refused."""
+    there = rex('whoami', '--json', server=server, as_json=True).get('host_id')
+    if not server:
+        return
+    try:
+        mine = rex('whoami', '--json', server='', as_json=True).get('host_id')
+    except RexError as error:
+        if error.code != 4:
+            raise
+        raise ValueError(f'the Rex server at {server} may run on another computer: this computer\'s own Rex server does not '
+                         'answer, so stampede cannot compare them. Open Rex here, or run stampede on that computer '
+                         '(docs/REX.md#a-job-on-another-computer)') from None
+    if not there or there != mine:
+        raise ValueError(f'the Rex server at {server} runs on another computer: its panes would start there, without this '
+                         "job's folder. Run stampede on that computer (docs/REX.md#a-job-on-another-computer)")
 
 
 @contextlib.contextmanager
@@ -79,21 +108,21 @@ def recording(job):
 
 
 def where(job, name):
-    """(session, block) of an agent of the job; ValueError when it has no pane on record."""
+    """The Pane of an agent of the job; ValueError when it has no pane on record."""
     data = load(job)
     entry = data['agents'].get(name)
     if not entry or not data['session']:
         raise ValueError(f'{name} has no Rex pane on record in {Path(job) / "rex.json"}')
-    return data['session'], entry['block']
+    return Pane(data.get('server'), data['session'], entry['block'])
 
 
 # what Rex shows
 RANK = ('blocked', 'working')  # a pane's state from its status records: blocked wins, then working, then the newest
 
 
-def records(session, block):
+def records(pane):
     """Every status record in the block ([] when nothing there reports one); RexError code 3 when it is gone."""
-    return [r for r in rex('do', STATUS, '-s', session, '-b', block, as_json=True).get('records') or [] if isinstance(r, dict)]
+    return [r for r in rex('do', STATUS, '-s', pane.session, '-b', pane.block, server=pane.server, as_json=True).get('records') or [] if isinstance(r, dict)]
 
 
 def record_id(record, n):
@@ -101,9 +130,9 @@ def record_id(record, n):
     return str(record.get('id', '' if n == 0 else f'#{n}'))
 
 
-def status(session, block):
+def status(pane):
     """The block's status record that speaks for it (RANK; {} when none); RexError code 3 when it is gone."""
-    found = records(session, block)
+    found = records(pane)
     return next((r for state in RANK for r in found if r.get('state') == state), found[0] if found else {})
 
 
@@ -114,22 +143,22 @@ def pane_state(held):
     return next((state for state in RANK if state in states), max(held.values(), key=lambda r: r[1])[0] if held else '')
 
 
-def focused(session, block):
+def focused(pane):
     """True when the block is the focused block of its session's active window: the owner may be typing there. The
     server cannot say which session the owner looks at, so this counts every session as looked at; and when Rex does not
     answer, it cannot tell, so True."""
     try:
-        seen = rex('session', 'inspect', session, '--json', as_json=True)
+        seen = rex('session', 'inspect', pane.session, '--json', server=pane.server, as_json=True)
     except RexError:
         return True
-    return any(w.get('window_id') == seen.get('active_window_id') and w.get('focused_block_id') == block
+    return any(w.get('window_id') == seen.get('active_window_id') and w.get('focused_block_id') == pane.block
                for w in seen.get('windows') or [])
 
 
-def screen(session, block, lines=30):
+def screen(pane, lines=30):
     """The block's last lines with their styles (the TUI's prompt checks read the dim placeholder). Rex writes a run of
     spaces as ESC[<n>C: turned back into spaces."""
-    vt = rex('capture', '-s', session, '-b', block, '--format=vt', '--trim')
+    vt = rex('capture', '-s', pane.session, '-b', pane.block, '--format=vt', '--trim', server=pane.server)
     vt = re.sub(r'\x1b\[(\d*)C', lambda m: ' ' * int(m.group(1) or 1), vt)
     return '\n'.join(vt.splitlines()[-lines:])
 
@@ -157,7 +186,7 @@ def free(job, agent, data=None):
     if not entry:
         return
     try:
-        status(data['session'], entry['block'])
+        status(Pane(data.get('server'), data['session'], entry['block']))
     except RexError as error:
         if error.code == 3:
             return
@@ -166,15 +195,17 @@ def free(job, agent, data=None):
                      'pane in Rex first, or start it under another name')
 
 
-def open_session(job, label, cwd, lead, argv):
-    """A new session for the job, its first tab `lead` running the lead's CLI (argv); returns the lead's block."""
-    made = rex('new', label, '-c', str(cwd), '--window', 'lead', '--keep-open', '--json', '--', *launch(job, argv), as_json=True)
+def open_session(job, server, label, cwd, lead, argv):
+    """A new session for the job on its server, its first tab `lead` running the lead's CLI (argv); the lead's Pane."""
+    made = rex('new', label, '-c', str(cwd), '--window', 'lead', '--keep-open', '--json', '--', *launch(job, argv),
+               server=server, as_json=True)
     session, window = made['session_id'], made['initial_windows'][0]['window_id']
     block = made['initial_windows'][0]['block_ids'][0]
     with recording(job) as data:  # recorded before the rename, so a failed rename never loses the live lead
-        data.update(session=session, label=label, tabs={'lead': window}, agents={lead: {'block': block, 'tab': 'lead'}})
-    rex('block', 'rename', '-s', session, block, lead)
-    return session, block
+        data.update(server=server, session=session, label=label, tabs={'lead': window},
+                    agents={lead: {'block': block, 'tab': 'lead'}})
+    rex('block', 'rename', '-s', session, block, lead, server=server)
+    return Pane(server, session, block)
 
 
 LINES = {'columns': 'right', 'rows': 'below'}  # helpers.layout other than grid: each pane splits the tab's last agent this way
@@ -204,7 +235,7 @@ def anchors(job, data, tab, beside):
     if line or not beside:
         return later
     try:
-        laid = rects(rex('session', 'inspect', data['session'], '--json', as_json=True), data['tabs'].get(tab))
+        laid = rects(rex('session', 'inspect', data['session'], '--json', server=data.get('server'), as_json=True), data['tabs'].get(tab))
     except RexError:
         return later
     ours = [(round(laid[b][2] * laid[b][3], 6), n, b) for n, b in enumerate(beside) if b in laid]
@@ -217,9 +248,9 @@ def anchors(job, data, tab, beside):
 
 def open_pane(job, agent, tab, cwd, argv):
     """A pane for an agent, running its CLI (argv), focus left where it is: the first agent of a tab opens it (rex run),
-    the next splits a pane of the tab's agents as anchors() places it. Returns (session, block)."""
+    the next splits a pane of the tab's agents as anchors() places it. Returns its Pane."""
     with recording(job) as data:
-        session = data['session']
+        server, session = data.get('server'), data['session']
         free(job, agent, data)
         beside = [e['block'] for e in data['agents'].values() if e['tab'] == tab]
         place = ('--label', agent, '-c', str(cwd), '--focus=false', '--keep-open', '--json', '--', *launch(job, argv))
@@ -227,39 +258,34 @@ def open_pane(job, agent, tab, cwd, argv):
         for anchor, how in anchors(job, data, tab, beside):
             # A closed pane (exit 3) lets us try the next. A timeout may have made the split.
             try:
-                made = rex('split', '-s', session, '-b', anchor, '--split', how, *place, as_json=True)
+                made = rex('split', '-s', session, '-b', anchor, '--split', how, *place, server=server, as_json=True)
                 break
             except RexError as error:
                 if error.code != 3:
                     raise
         new_tab = made is None
         if new_tab:
-            made = rex('run', '-s', session, *place, as_json=True)
+            made = rex('run', '-s', session, *place, server=server, as_json=True)
             data['tabs'][tab] = made['window_id']
         block = made['block_ids'][0]
         data['agents'].pop(agent, None)  # a restarted agent is now the newest split target
         data['agents'][agent] = {'block': block, 'tab': tab}
     if new_tab:  # named once the agent is on record, so a failed rename never loses it
-        rex('window', 'rename', '-s', session, made['window_id'], tab)
-    return session, block
+        rex('window', 'rename', '-s', session, made['window_id'], tab, server=server)
+    return Pane(server, session, block)
 
 
-def wait_started(session, block, kind, worker=False, timeout=None):
-    """'started' once the agent reports idle, done or working; 'blocked' when Rex shows it at a dialog; else, by the
-    timeout, the state it shows then, '' when it reported none: no status yet, which is no proof of a dialog (Codex reports
-    none at its trust dialog, and a slow start none yet). A lead (not a worker) that reports no status is 'quiet' sooner: once its
-    program runs, its screen stood still for QUIET seconds and, where its row has a prompt reader (leads.get), that prompt
-    reads empty, it is as started as stampede can tell, and is typed into by the rules for a lead with no status (send).
-    A reader that says not empty (a dialog, a draft, a screen it does not know) keeps the wait. A Claude agent's screen is read too until
-    its pane works: on Claude's MCP prompt with the safe choice selected (base.claude_mcp_prompt) stampede presses Esc
-    once, never twice; after that key blocked is the answer only at the timeout, since a blocked record may still be the
-    prompt's own. No other kind ever gets that key, whatever its screen reads."""
+def wait_started(pane, kind, worker=False, timeout=None):
+    """Return started for idle, done or working, blocked at a dialog, or the last state at timeout.
+    A running lead without status may be quiet after QUIET seconds on a still screen and an empty prompt
+    where it has a reader. Workers need a status. Only Claude's recognised MCP prompt gets one Esc.
+    After Esc, wait until timeout before treating a remaining blocked record as a dialog."""
     deadline = time.monotonic() + (START_WAIT if timeout is None else timeout)
     pressed, still, since = False, None, time.monotonic()
     while True:
-        state = status(session, block).get('state', '')
-        if kind == 'claude' and not pressed and state != 'working' and mcp_prompt(session, block):
-            rex('send-key', '-s', session, '-b', block, base_.MCP_KEY)
+        state = status(pane).get('state', '')
+        if kind == 'claude' and not pressed and state != 'working' and mcp_prompt(pane):
+            rex('send-key', '-s', pane.session, '-b', pane.block, base_.MCP_KEY, server=pane.server)
             print(base_.MCP_SKIPPED)
             pressed = True
             continue
@@ -268,7 +294,7 @@ def wait_started(session, block, kind, worker=False, timeout=None):
         if (state == 'blocked' and not pressed) or time.monotonic() > deadline:
             return state
         if not state and not worker:  # a worker keeps the whole wait: its first record may come late
-            shown, empty = quiet_screen(session, block), leads_.get(kind).empty
+            shown, empty = quiet_screen(pane), leads_.get(kind).empty
             if shown != still:
                 still, since = shown, time.monotonic()
             elif shown is not None and time.monotonic() - since >= QUIET and (not empty or empty(shown)):
@@ -293,28 +319,28 @@ def unseen(agent, kind, started):
     return ''
 
 
-def quiet_screen(session, block):
+def quiet_screen(pane):
     """The block's screen while its program runs, None when it does not or Rex does not answer."""
     try:
-        return screen(session, block) if running(session, block) else None
+        return screen(pane) if running(pane) else None
     except RexError:
         return None
 
 
-def call(session, block, method, args=None):
+def call(pane, method, args=None):
     """One method of a block (rex block call), its JSON answer."""
-    return rex('block', 'call', '-s', session, '-b', block, method, *([json.dumps(args)] if args else []), as_json=True)
+    return rex('block', 'call', '-s', pane.session, '-b', pane.block, method, *([json.dumps(args)] if args else []), server=pane.server, as_json=True)
 
 
-def running(session, block):
+def running(pane):
     """True while the program Rex started in the block runs: it has not exited, and a process is there."""
-    seen = call(session, block, 'process')
+    seen = call(pane, 'process')
     return seen.get('last_exit') is None and bool(seen.get('child'))
 
 
-def pastes(session, block):
+def pastes(pane):
     """True when the block's program has turned on bracketed paste, so a paste arrives as one paste and never as keys."""
-    return any(m.get('name') == 'bracketed_paste' and m.get('set') for m in call(session, block, 'modes').get('modes') or [])
+    return any(m.get('name') == 'bracketed_paste' and m.get('set') for m in call(pane, 'modes').get('modes') or [])
 
 
 def flat(shown):
@@ -328,46 +354,37 @@ def shows(before, after, line):
     return bool(tail) and flat(after).count(tail) > flat(before).count(tail)
 
 
-def mcp_prompt(session, block):
+def mcp_prompt(pane):
     """base.claude_mcp_prompt on the block's screen; a screen Rex does not give is no prompt."""
     try:
-        return base_.claude_mcp_prompt(screen(session, block))
+        return base_.claude_mcp_prompt(screen(pane))
     except RexError:
         return False
 
 
 # telling an agent: herdr-send's rules on Rex
 def send(job, name, text, kind, lead=False):
-    """Type one line into an agent's pane and press Enter, under every rule of herdr-send: never into the pane the
-    owner is focused on, a working agent, one held at a dialog or a pane with no agent; never over a draft (refused,
-    never cleared: on Rex the draft may be the owner's); submitted only when the status moves. (ok, line).
-    lead: the deliverer typing a lead's inbox or brief pointer, which alone may type into a focused pane
-    (TYPE_INTO_FOCUSED_LEAD), and alone may type into a lead whose pane reports no status, by send_locked's rules for it."""
-    session, block = where(job, name)
+    """Deliver one line under the pane lock. Only a lead's inbox or brief pointer may go to a focused
+    pane (TYPE_INTO_FOCUSED_LEAD) or one without status. Return (ok, line)."""
+    pane = where(job, name)
     with (Path(job) / f'.rex-send.{name}.lock').open('a') as lock:  # one tell at a time per agent: checks, line, Enter
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return send_locked(name, session, block, text, kind, lead and TYPE_INTO_FOCUSED_LEAD, lead,
+        return send_locked(name, pane, text, kind, lead and TYPE_INTO_FOCUSED_LEAD, lead,
                            Path(job) / f'.rex-send.{name}.held')
 
 
-def send_locked(name, session, block, text, kind, past_focus=False, lead=False, held=None):
-    """send under its lock. The rule is chosen by what the pane reports now and what stampede can read of its prompt:
-    - a status and a prompt reader (leads.get(kind).empty): typed only while idle or done into a prompt that reads
-      empty, then Enter; it counts once the status moves (an Enter the CLI dropped is pressed once more);
-    - a status and no reader: idle or done, then the line is pasted with no Enter, and Enter follows only once the paste
-      shows on its screen; it counts once the status moves. A draft left in its prompt goes with the line;
-    - a lead with no status: only while its program runs and its screen stood still for STILL seconds (and its prompt
-      reads empty where it has a reader), the same paste, Enter once it shows; it counts once the screen moves after the
-      Enter and, where it has a reader, its prompt reads empty again or is gone from its screen. A worker with no
-      status is no live agent.
-    A paste goes only into a program that turned on bracketed paste. After a paste that did not show, or a line that
-    did not count, nothing more is typed into the pane until its screen changed (held)."""
+def send_locked(name, pane, text, kind, past_focus=False, lead=False, held=None):
+    """An idle or done agent with a reader needs an empty prompt. Retry a dropped Enter once.
+    Without a reader, paste and wait for the text before Enter. Any draft goes with it. Check status for a submit.
+    A lead without status needs a running process, a still screen and an empty prompt if it has a reader.
+    Its paste counts when the screen changes after Enter and a known prompt clears or disappears.
+    Require bracketed paste. Hold an unconfirmed paste until the screen changes."""
     def failed(why):
         return False, f'FAILED {name} ({why})'
     try:
-        before = status(session, block)
+        before = status(pane)
         if held and held.is_file():
-            now, kept = screen(session, block), held.read_text()
+            now, kept = screen(pane), held.read_text()
             if not kept:  # held while its screen could not be read: the screen seen now is the one to change
                 held.write_text(now)
             if not kept or now == kept:
@@ -378,7 +395,7 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
     state, empty = before.get('state', ''), leads_.get(kind).empty
     if not state and not lead:
         return failed('not a live agent: nothing in its pane reports a status')
-    if not past_focus and focused(session, block):
+    if not past_focus and focused(pane):
         return failed('the owner is focused on its pane')
     if state == 'working':
         return failed('working: tell it after its turn')
@@ -389,19 +406,19 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
     line = ''.join(' ' if ord(c) < 32 or ord(c) == 127 else c for c in text).strip()
     if not state or not empty:
         try:
-            return paste(name, session, block, line, empty, before if state else None, held)
+            return paste(name, pane, line, empty, before if state else None, held)
         except RexError as error:
             return failed(base_.line(error))
-    shown = screen(session, block)
+    shown = screen(pane)
     if not empty(shown):
         return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
     exiting = line in ('/exit', '/quit')
-    rex('send', '-s', session, '-b', block, '--', line)
-    rex('send-key', '-s', session, '-b', block, 'enter')
-    moved, now = settle(session, block, before, exiting, SEND_WAIT)
-    if not moved and not exiting and now.get('state') in READY and (past_focus or not focused(session, block)) and dropped(session, block, line):
-        rex('send-key', '-s', session, '-b', block, 'enter')  # the CLI dropped the Enter: once more
-        moved, now = settle(session, block, before, exiting, 10)
+    rex('send', '-s', pane.session, '-b', pane.block, '--', line, server=pane.server)
+    rex('send-key', '-s', pane.session, '-b', pane.block, 'enter', server=pane.server)
+    moved, now = settle(pane, before, exiting, SEND_WAIT)
+    if not moved and not exiting and now.get('state') in READY and (past_focus or not focused(pane)) and dropped(pane, line):
+        rex('send-key', '-s', pane.session, '-b', pane.block, 'enter', server=pane.server)  # the CLI dropped the Enter: once more
+        moved, now = settle(pane, before, exiting, 10)
     if moved == 'exited':
         return True, f'SUBMITTED {name} (the agent exited)'
     if moved:
@@ -409,54 +426,54 @@ def send_locked(name, session, block, text, kind, past_focus=False, lead=False, 
     return failed(f'status before: {state}, now: {now.get("state") or "none"}')
 
 
-def paste(name, session, block, line, empty, before, held):
+def paste(name, pane, line, empty, before, held):
     """send for a pane stampede cannot fully read: before is its status record, None for a lead that reports none. From
     the moment the paste is sent until the line counts, the pane is held: an empty hold file first, which a failure
     fills with the screen it saw, and which stays empty when Rex stopped answering (send_locked fills it at its next
     look), so no way out of here lets a second paste follow."""
     if held:
         held.unlink(missing_ok=True)
-    sent = paste_held(name, session, block, line, empty, before, held)
+    sent = paste_held(name, pane, line, empty, before, held)
     if sent[0] and held:
         held.unlink(missing_ok=True)
     return sent
 
 
-def paste_held(name, session, block, line, empty, before, held):
+def paste_held(name, pane, line, empty, before, held):
     def failed(why, hold=None):
         if hold is not None and held:
             held.write_text(hold)
         return False, f'FAILED {name} ({why})'
     if before is None:
-        if not running(session, block):
+        if not running(pane):
             return failed('its program is not running')
-        shown = screen(session, block)
+        shown = screen(pane)
         time.sleep(STILL)
-        if screen(session, block) != shown:
+        if screen(pane) != shown:
             return failed('it reports no status and its screen is moving: tell it once it stands still')
     else:
-        shown = screen(session, block)
+        shown = screen(pane)
     if empty and not empty(shown):
         return failed('a draft is in its prompt, or a prompt stampede does not know: stampede never clears one')
-    if not pastes(session, block):
+    if not pastes(pane):
         return failed('its program has not turned on bracketed paste, so a paste would arrive as keys: stampede types nothing')
     if held:
         held.write_text('')
-    call(session, block, 'input', {'parts': [{'paste': line}]})
+    call(pane, 'input', {'parts': [{'paste': line}]})
     deadline, now = time.monotonic() + SHOWN_WAIT, shown
     while not shows(shown, now, line):
         if time.monotonic() > deadline:
             return failed('the paste did not show on its screen, so no Enter was pressed; it may sit in its prompt: '
                           'nothing more is typed there until its screen changes', now)
         time.sleep(0.25)
-        now = screen(session, block)
-    rex('send-key', '-s', session, '-b', block, 'enter')
+        now = screen(pane)
+    rex('send-key', '-s', pane.session, '-b', pane.block, 'enter', server=pane.server)
     if before is not None:
-        moved, after = settle(session, block, before, False, SEND_WAIT)
+        moved, after = settle(pane, before, False, SEND_WAIT)
         if moved:
             return True, 'SUBMITTED ' + name
         return failed(f'status before: {before.get("state")}, now: {after.get("state") or "none"}; the line may sit in its '
-                      'prompt: nothing more is typed there until its screen changes', screen(session, block))
+                      'prompt: nothing more is typed there until its screen changes', screen(pane))
     # With a reader the line counts once its prompt reads empty again, or once SEND_WAIT passed with no prompt on its
     # screen (None: a dialog the line opened), so only a prompt seen holding text says the line did not go. With no
     # reader it counts once the screen moved at all, which cannot tell a line sent from one still in a prompt while
@@ -470,16 +487,16 @@ def paste_held(name, session, block, line, empty, before, held):
                            'its screen did not move after the Enter') + '; the line may sit in its prompt: nothing more is '
                           'typed there until its screen changes', after)
         time.sleep(0.25)
-        after = screen(session, block)
+        after = screen(pane)
     return True, 'SUBMITTED ' + name
 
 
-def settle(session, block, before, exiting, seconds):
+def settle(pane, before, exiting, seconds):
     """('moved' | 'exited' | '', the last record) within seconds: working or blocked, or a new done, is a submit."""
     deadline, now = time.monotonic() + seconds, {}
     while True:
         try:
-            now = status(session, block)
+            now = status(pane)
         except RexError as error:
             if error.code == 3 and exiting:
                 return 'exited', {}
@@ -494,11 +511,11 @@ def settle(session, block, before, exiting, seconds):
         time.sleep(0.25)
 
 
-def dropped(session, block, line):
+def dropped(pane, line):
     """The line still sits in the prompt as typed: the last prompt row holds its start and nothing else."""
     if line.startswith('/'):
         return False
-    rows = [tui_.ESCAPE.sub('', row) for row in screen(session, block).splitlines()]
+    rows = [tui_.ESCAPE.sub('', row) for row in screen(pane).splitlines()]
     prompts = [re.sub(r'^\s*[»›❯>][\s\xa0]', '', row).rstrip() for row in rows if re.match(r'\s*[»›❯>][\s\xa0]', row)]
     return bool(prompts) and len(prompts[-1]) >= min(len(line), 30) and line.startswith(prompts[-1])
 
@@ -509,10 +526,10 @@ def lead_alive(job):
     True on any other doubt. A pane with no status record is not gone: it may wait at a dialog that reports none, so the
     front door's wait goes on to its card, or keeps waiting."""
     try:
-        session, block = where(job, job_.roster(job)[1])
-        if pane_record(job, block).get('ended'):
+        pane = where(job, job_.roster(job)[1])
+        if pane_record(job, pane.block).get('ended'):
             return False
-        status(session, block)  # Rex answers for a pane that is there, records or not
+        status(pane)  # Rex answers for a pane that is there, records or not
         return True
     except RexError as error:
         return error.code != 3
@@ -523,7 +540,7 @@ def lead_alive(job):
 def card(job, name):
     """The agent's screen when it waits at a question card (Claude's 'Enter to select'), else ''."""
     try:
-        shown = tui_.ESCAPE.sub('', screen(*where(job, name), lines=40))
+        shown = tui_.ESCAPE.sub('', screen(where(job, name), lines=40))
     except (RexError, ValueError):
         return ''
     return shown if 'Enter to select' in shown else ''
@@ -611,9 +628,13 @@ def watch():
                         token = f'{os.getpid()}.{started}.{time.time_ns()}'
                         keep(state / 'listener' / name, token)  # the one listener whose attach can make the job watched
                         try:
+                            server = load(job).get('server')
+                            child_env = {**env, 'STAMPEDE_REX_SESSION': session, 'STAMPEDE_REX_LISTENER': token}
+                            if server is not None:
+                                child_env.pop('REX_SERVER', None)
                             children[name] = [session, subprocess.Popen(
-                                [program, '--autostart=false', 'do', '-s', session, str(WATCH)],
-                                env={**env, 'STAMPEDE_REX_SESSION': session, 'STAMPEDE_REX_LISTENER': token}, stdin=subprocess.DEVNULL),
+                                [program, '--autostart=false', *(['-S', server] if server else []), 'do', '-s', session, str(WATCH)],
+                                env=child_env, stdin=subprocess.DEVNULL),
                                 token, None]
                         except OSError as error:
                             print(f'herdr-event-rex: cannot run {program} ({error.strerror}): set REX in ~/.config/stampede/config '
@@ -883,14 +904,14 @@ def look(job, block):
     names the pane's version it was read at, and one read before a newer event of the pane counts for nothing: read
     again, up to LOOKS times. A pane whose program ended is read already: nothing later of it counts (heard), though
     Rex keeps its pane open. False when Rex did not answer, or every read lost that race."""
-    session = load(job)['session']
-    event = {'session': session, 'block': block, 'attach': True}
+    data = load(job)
+    event = {'session': data['session'], 'block': block, 'attach': True}
     for _ in range(LOOKS):
         if pane_record(job, block).get('ended'):
             return True
         version = pane_record(job, block).get('version', 0)
         try:
-            found = records(session, block)
+            found = records(Pane(data.get('server'), data['session'], block))
         except RexError as error:
             if error.code == 3:  # its pane is gone
                 heard({**event, 'at': time.time(), 'event': 'closed'})
@@ -958,7 +979,7 @@ def relay(job, block, episode, alert, flush=True):
                **{k: alert[k] for k in ('kind', 'app') if alert.get(k)}}
     if alert.get('event') != 'closed':
         with contextlib.suppress(RexError):
-            payload['output_tail'] = '\n'.join(rex('capture', '-s', data['session'], '-b', block, '--trim').splitlines()[-40:])
+            payload['output_tail'] = '\n'.join(rex('capture', '-s', data['session'], '-b', block, '--trim', server=data.get('server')).splitlines()[-40:])
     try:
         done = subprocess.run([str(POST), '--owned', '--echo', *([] if flush else ['--queue-only']), json.dumps(payload)], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=30)

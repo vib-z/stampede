@@ -391,10 +391,13 @@ A job runs on it only when you ask: with `stampede new --rex`, or with `backend 
    - `ok rex at <path> (from <where>)`: the CLI it used, and where it found it (`REX in the environment`, `REX in <file>`, `PATH`, `REX_BIN_DIR`, or one of Rex's install places). Else `PROBLEM no Rex CLI found: ...` naming every place it looked, or `PROBLEM <REX> not found: REX in <where> names no program; ...`.
    - `ok rex <version> (API revision <n>)`: revision 24 or later. Else `PROBLEM Rex <version> (API revision <n>) is older than 0.1.0-preview.25 (API revision 24): update Rex`.
    - `ok Rex server answers`, asked with `--autostart=false`, so the check never starts it. Else `PROBLEM Rex server not running: open the Rex app (this check never starts it)`.
-   - `ok backend rex` when all three pass.
+   - With `REX_SERVER` set (a Rex pane sets it): `ok Rex server answers at <server>` and `ok Rex server at <server> runs on this computer`. Else `PROBLEM Rex server at <server> does not answer ...`, or `PROBLEM Rex server at <server> runs on another computer, ...`.
+   - `ok backend rex` when all checks pass.
    - The Rex watcher: `ok Rex watcher <prefix>.herdr-event-rex running (heartbeat 5s old)` (on Linux, `herdr-event-rex`), then a line per open Rex job, `ok Rex job rex-<12 hex> watched` once its watch has read every pane, or `its watch is attaching` before that. Not installed is a `warn`: a job still runs, but a bot hears only its agents' own hooks (a permission prompt, a `StopFailure`), nothing Rex reports, and a line a hook missed waits for the next one. A plist that is not loaded, a loaded job with no PID, on Linux a service masked, disabled or not active (a disabled one that runs is a `warn`), a heartbeat missing or over 60 seconds old, or a job whose watch is down, is a `PROBLEM` with its fix.
 4. For a bot's Rex jobs, and to catch lines a hook missed, load the Rex watcher's launchd job ([watchdogs](../remote/watchdogs.md#the-rex-watcher)); on Linux `install.sh` loads it ([LINUX.md](LINUX.md#the-rex-watcher)) when it finds the Rex CLI, and writes its full path into the unit. On macOS the watcher reads the `REX` that `install.sh` saved.
 5. The rest of the setup is the same: `herdr-trust` for each repo, and the [one-time settings](#unattended-agents).
+
+6. To use a server on another computer, install and start stampede there ([A job on another computer](REX.md#a-job-on-another-computer)).
 
 ## Uninstall
 
