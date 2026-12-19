@@ -38,6 +38,22 @@ class NativeCase(CoreCase):
 
 
 class New(NativeCase):
+    def test_a_job_from_before_profiles_still_finds_the_callers_claude_session(self):
+        job = self.started()
+        record = job_.owner_record(job)
+        del record['profile']
+        job_.record_path(job).write_text(json.dumps(record))
+        session = self.option(self.runs()[0], '--session-id')
+        home = self.root / 'legacy'
+        folder = home / 'projects/project'
+        folder.mkdir(parents=True)
+        (folder / (session + '.jsonl')).write_text('{}\n')
+        hcapi_.hc('kill', 't1')
+        result = self.cli('reopen', job, env={'CLAUDE_CONFIG_DIR': str(home)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('--resume', self.runs()[-1])
+        self.assertEqual(self.option(self.runs()[-1], '--resume'), session)
+
     def test_reopen_looks_for_the_session_in_the_same_profile_it_launches(self):
         home = self.root / 'team home'
         with mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': str(home)}):

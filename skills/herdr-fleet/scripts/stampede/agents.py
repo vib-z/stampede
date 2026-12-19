@@ -275,7 +275,10 @@ cli = leads_.program  # the agent CLI's absolute path
 
 def claude_session_file(job, session):
     """Claude Code's own record of a session it ran, if this machine has one."""
-    home = pstack_.claude_home(job_.profile_env(job), Path.home())
+    homes = job_.profile_env(job)
+    if not homes and 'profile' not in job_.owner_record(job):  # jobs made before account folders
+        homes = os.environ
+    home = pstack_.claude_home(homes, Path.home())
     return next(iter(sorted(home.glob('projects/*/' + session + '.jsonl'))), None)
 
 
