@@ -32,7 +32,7 @@ class Dashboard(unittest.TestCase):
         self.bin.mkdir()
         self.jobs = self.home / 'jobs-root' / 'jobs'
         self.jobs.mkdir(parents=True)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_', 'XDG_'))}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('HERDR_', 'FLEET_', 'STAMPEDE_', 'XDG_', 'REX_'))}
         self.env.update(HOME=str(self.home), PATH=f'{self.bin}:{Path(sys.executable).parent}:/usr/bin:/bin',
                         FLEET_JOBS_ROOT=str(self.home / 'jobs-root'), STAMPEDE_NO_UPDATE_CHECK='1')
 
