@@ -84,15 +84,29 @@ def hit(path, root):
         return False
 
 
+def checked_brief(job, folder, brief):
+    text = Path(brief).expanduser().read_text()
+    why = refusal(job, folder, text)
+    if why:
+        raise ValueError(why)
+    return text
+
+
+def report_paths(folder, reports):
+    folder = Path(folder).expanduser().resolve()
+    reports = [str((folder / Path(r).expanduser()).resolve()) for r in reports] or [str(folder / REPORT)]
+    outside = next((r for r in reports if not inside(Path(r), folder) or Path(r) == folder), None)
+    if outside:
+        raise ValueError(f'--report {outside} is outside the room: a room\'s report sits in the room; give a file in {folder}')
+    return reports
+
+
 def prepare(job, agent, folder, brief, kind=None):
     """Make the room and record it: refusal() first (ValueError with its line), then the folder, the brief copied in as
     BRIEF.md, and agent -> folder in <job>/rooms.json. Returns (the folder, its BRIEF.md), both absolute.
     A Claude room (kind claude) also declines every project MCP server of the folders above it (decline), so Claude
     never stops at its prompt about one."""
-    text = Path(brief).expanduser().read_text()
-    why = refusal(job, folder, text)
-    if why:
-        raise ValueError(why)
+    text = checked_brief(job, folder, brief)
     folder = Path(folder).expanduser().resolve()
     folder.mkdir(parents=True, exist_ok=True)
     if not (folder / BRIEF).is_file() or (folder / BRIEF).read_text() != text:  # the same room, or --brief named the copy
@@ -106,11 +120,7 @@ def prepare(job, agent, folder, brief, kind=None):
 def enter(job, agent, kind, folder, brief, reports):
     """A start into a room: (the folder, its BRIEF.md, its reports), made by prepare. The reports are its REPORT.md by
     default; a relative one is a file in the room; one outside the room is refused (ValueError) before anything is made."""
-    folder = Path(folder).expanduser().resolve()
-    reports = [str((folder / Path(r).expanduser()).resolve()) for r in reports] or [str(folder / REPORT)]
-    outside = next((r for r in reports if not inside(Path(r), folder) or Path(r) == folder), None)
-    if outside:
-        raise ValueError(f'--report {outside} is outside the room: a room\'s report sits in the room; give a file in {folder}')
+    reports = report_paths(folder, reports)
     folder, copy = prepare(job, agent, folder, brief, kind)
     return folder, str(copy), reports
 

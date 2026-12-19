@@ -10,10 +10,8 @@ from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcap
 
 def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yolo_in=None, cwd=None, tab=None, parent=None,
           outlive=False, program=(), room=None):
-    """Start one agent and record it: in an existing pane at its shell prompt, then send its brief pointer (TUI); or in a
-    Herdr Core terminal with its brief pointer as the first prompt (a Core job). A native job: core_native.start.
-    room: a clean-room worker's folder (room.prepare), made only once every other check passed; it gets the room's copy
-    of its brief, the room's REPORT.md unless reports names one, and never the job folder."""
+    """Start one agent and record it in a TUI pane, a Rex pane or a Herdr Core terminal.
+    A clean-room worker gets its brief and report inside the room and never the job folder."""
     from . import handed as handed_, relay as relay_
     brief = str(Path(brief).expanduser()) if brief else brief  # once: every check and read below takes this path
     backend = job_.backend(job)
@@ -62,6 +60,10 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     if kind in ('hermes', 'kimi') and not lead:
         raise ValueError(f'{kind} runs only as a handed agent of a Herdr Core job (start --pane in a job made with new --core), '
                          'whose follower tells its turns; on a Herdr TUI job start it by hand')
+    if room is not None and job_.profile_env(job):  # refuse before opening a shell, then check again on entry
+        tui_.pane_room(pane, room)
+        room_.report_paths(room, reports)
+        room_.checked_brief(job, room, brief)
     pane = tui_.profile_pane(job, pane)
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal

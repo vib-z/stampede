@@ -510,6 +510,24 @@ class CleanRoomTui(unittest.TestCase):
             cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
         return log.read_text() if log.exists() else ''
 
+    def test_a_refused_room_with_an_account_opens_no_pane(self):
+        from unittest import mock
+        job = job_with([('lead-demo', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve()
+        herdr, log = fake_herdr(room)
+        with mock.patch.dict(os.environ, {'HERDR': herdr, 'HERDR_EVENTS_DIR': str(job.parent / 'events')}):
+            record = job_.record_path(job)
+            record.parent.mkdir(parents=True)
+            record.write_text(json.dumps({'job': str(job), 'profile': {'CODEX_HOME': '/work'}}))
+            brief = valid_brief(job, 'design-a')
+            with self.assertRaisesRegex(ValueError, 'outside the room'):
+                cli_.start(job, 'design-a', 'claude', 'w9:p2', brief, room=room, reports=['../elsewhere'])
+            (room / 'unrelated').touch()
+            with self.assertRaisesRegex(ValueError, 'not empty'):
+                cli_.start(job, 'design-a', 'claude', 'w9:p2', brief, room=room)
+        self.assertNotIn('pane split', log.read_text() if log.exists() else '')
+        self.assertFalse((job / 'rooms.json').exists())
+
     def test_a_room_agent_starts_in_its_pane_with_its_copy_and_no_job_folder(self):
         job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
         room = Path(tempfile.mkdtemp()).resolve() / 'a'
