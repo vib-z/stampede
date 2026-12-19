@@ -101,6 +101,11 @@ def job_key(job):
     return 'hc-' + hashlib.sha256(str(Path(job).absolute()).encode()).hexdigest()[:12]
 
 
+def profile_env(job) -> dict[str, str]:
+    """The agent home folders fixed at new, from this job's owner-side record."""
+    raise NotImplementedError
+
+
 def core_key(job):
     """The key a Core job recorded at new, in its workspace file."""
     path = Path(job) / 'workspace'

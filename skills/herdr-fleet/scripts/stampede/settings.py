@@ -11,6 +11,7 @@ except ImportError:  # Python 3.9 and 3.10
     tomllib = None
 
 DEFAULTS_FILE = Path(__file__).resolve().parent / 'defaults.toml'
+PROFILE = {'CODEX_HOME': 'profile.codex', 'CLAUDE_CONFIG_DIR': 'profile.claude'}
 ENV = {'FLEET_LEAD_KIND': 'lead.kind', 'FLEET_LEAD_FORBID': 'lead.forbid', 'FLEET_LEAD_ALLOW': 'lead.allow',
        'FLEET_ASK_CMD': 'ask.command', 'FLEET_JOBS_ROOT': 'jobs_root',
        'FLEET_TRUST_ROOT': 'trust_root', 'STAMPEDE_MAX_HELPERS': 'helpers.max', 'STAMPEDE_TAB_PANES': 'helpers.tab_panes'}

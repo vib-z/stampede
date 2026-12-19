@@ -345,6 +345,17 @@ class JobCase(RexCase):
 
 
 class New(JobCase):
+    def test_codex_lead_and_reviewer_share_the_home_chosen_at_new(self):
+        home = str(self.root / 'work profile')
+        job = self.made('--lead', 'codex', CODEX_HOME=home)
+        code, out, err = self.cli('start', job, 'review-api', '--kind', 'codex', '--brief', self.brief(job, 'review-api'),
+                                  CODEX_HOME=str(self.root / 'personal'))
+        self.assertEqual(code, 0, out + err)
+        for verb in ('new', 'split'):
+            (launch,) = self.rex_calls(verb)
+            env = launch[launch.index('--') + 1:launch.index(str(self.bin / 'codex'))]
+            self.assertEqual([part for part in env if part.startswith('CODEX_HOME=')], ['CODEX_HOME=' + home], verb)
+
     def test_from_outside_and_from_a_rex_pane_the_lead_starts_in_a_new_session_of_its_own(self):
         for n, env in enumerate(({}, {'REX_BLOCK': 'block:the-owners-own-pane'})):
             name = f'demo{n}'
