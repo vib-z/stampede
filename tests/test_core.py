@@ -1,6 +1,6 @@
 """Herdr Core support in fleet-job: the job key, the launch environment, new, start and tell on Core, gates, reopen.
 Every Core call goes to tests/fake_hc.py through HC; nothing here starts a program or touches a real core."""
-import contextlib, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, fcntl, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -134,6 +134,43 @@ class CoreCase(unittest.TestCase):
     def entries(self, job):
         path = job / 'core.json'
         return json.loads(path.read_text()) if path.is_file() else {}
+
+
+class FakeCoreState(CoreCase):
+    """The helpers above against the fake core, which a detached call a test starts (a prompt check's `hc wait`) can be
+    calling at the same moment."""
+
+    @contextlib.contextmanager
+    def during_a_call(self):
+        """The body runs while a fake `hc run` holds state.lock with the state it loaded, before it writes it back."""
+        self.shape(slow=0.3)
+        call = subprocess.Popen([sys.executable, str(FAKE_HC), 'run', '--bg', '--no-parent', '--cwd', '/tmp', '--', 'x'],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        deadline = time.monotonic() + 20
+        with (self.core / 'state.lock').open('a') as lock:
+            while True:
+                self.assertIsNone(call.poll(), 'the call ended before it was seen holding the lock')
+                self.assertLess(time.monotonic(), deadline, 'the call never took the lock')
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    break
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                time.sleep(0.01)
+        yield
+        self.assertEqual(call.wait(timeout=30), 0, call.communicate()[1])
+
+    def test_a_change_made_while_a_fake_call_runs_is_kept(self):
+        self.add_terminal('t1')
+        with self.during_a_call():
+            self.terminal('t1', status={'state': 'done'})
+        with self.during_a_call():
+            self.shape(ls_error='unavailable')
+        with self.during_a_call():
+            self.add_terminal('t9')
+        state = self.state()
+        self.assertEqual((sorted(state['terminals']), state['terminals']['t1']['status'], state.get('ls_error')),
+                         (['t1', 't2', 't3', 't4', 't9'], {'state': 'done'}, 'unavailable'))
 
 
 class CoreContract(CoreCase):
