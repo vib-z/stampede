@@ -304,7 +304,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
         herdrapi_.herdr('tab', 'rename', info['tab_id'], 'lead')
     else:
         pane = herdrapi_.herdr('tab', 'create', '--workspace', workspace, '--cwd', str(repo), '--label', 'lead', '--no-focus',
-                               *tui_.env_flags(job_.profile_env(job)))['root_pane']['pane_id']
+                               *tui_.env_flags(tui_.shell_env(job)))['root_pane']['pane_id']
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
     brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, dashboard=dashboard))
@@ -959,7 +959,7 @@ def run(a):
         if refusal:
             out_.refuse(refusal)
             return 2
-        for name, value in job_.profile_env(job).items():
+        for name, value in tui_.shell_env(job).items():
             print(name + '=' + value)
         return 0
     if a.cmd == '_deliver':

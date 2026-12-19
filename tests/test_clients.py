@@ -320,8 +320,9 @@ class Outcomes(unittest.TestCase):
                         (run,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                         self.assertIn(home, run)
                     else:
-                        self.assertTrue(any('--env ' + home in c for c in job.herdr_calls()
-                                            if c.startswith(('pane split ', 'tab create '))))
+                        shell = job.lead_env()
+                        self.assertEqual(shell.get('CODEX_HOME'), str(job.codex_home))
+                        self.assertEqual(shell.get('HERDR_EVENTS_DIR'), str(job.events))
                 if job.on_rex and job.lead_kind == 'claude':
                     self.assertIn(f'--model {LEAD_MODEL} --effort low', ' '.join(job.rex_block(Job.LEAD)['argv']))
                     continue

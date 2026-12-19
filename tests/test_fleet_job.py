@@ -400,12 +400,15 @@ class Fixes(unittest.TestCase):
     def test_a_profile_goes_on_the_new_shell_even_when_a_pane_was_given(self):
         from unittest import mock
         home = tempfile.mkdtemp()
-        env = {'HOME': home, 'CLAUDE_CONFIG_DIR': '~/team home', 'CODEX_HOME': '~/codex'}
-        flags = f'--env CODEX_HOME={home}/codex --env CLAUDE_CONFIG_DIR={home}/team home'
+        events = home + '/custom events'
+        env = {'HOME': home, 'CLAUDE_CONFIG_DIR': '~/team home', 'CODEX_HOME': '~/codex', 'HERDR_EVENTS_DIR': events}
+        flags = f'--env CODEX_HOME={home}/codex --env CLAUDE_CONFIG_DIR={home}/team home --env HERDR_EVENTS_DIR={events}'
         _, job, calls = self.run_new('idle', env)
-        self.assertIn(flags, next(c for c in calls.splitlines() if c.startswith('tab create ')))
+        tab = next(c for c in calls.splitlines() if c.startswith('tab create '))
+        self.assertIn(flags, tab)
         herdr, log = fake_herdr(job_.workdir(job))
-        with mock.patch.dict(os.environ, {'HOME': home, 'HERDR': herdr, 'CLAUDE_CONFIG_DIR': '/different'}):
+        shell = {'HERDR_EVENTS_DIR': tab.partition('--env HERDR_EVENTS_DIR=')[2], 'HOME': home, 'HERDR': herdr}
+        with mock.patch.dict(os.environ, {**shell, 'CLAUDE_CONFIG_DIR': '/different'}):
             cli_.start(job, 'build-x', 'claude', 'w9:p2', valid_brief(job))
         self.assertIn(flags, next(c for c in log.read_text().splitlines() if c.startswith('pane split --pane w9:p2 ')))
         self.assertIn('agent start build-x --kind claude --pane w9:p3 ', log.read_text())

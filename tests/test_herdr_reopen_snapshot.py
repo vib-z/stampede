@@ -126,6 +126,7 @@ class ReopenSnapshot(unittest.TestCase):
                 self.assertTrue(shells, action)
                 for shell in shells:
                     self.assertIn('--env CODEX_HOME=/work folder --env CLAUDE_CONFIG_DIR=/other/$team', shell)
+                    self.assertIn('--env HERDR_EVENTS_DIR=' + str(self.dir / 'events'), shell)
 
     def test_reopen_refuses_a_lead_or_worker_before_opening_the_workspace(self):
         self.snapshot_all()

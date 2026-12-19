@@ -1,6 +1,6 @@
 # Status and roadmap
 
-[Account folders](CONFIGURE.md#account-folders) apply to each job. On 19 Dec 2026 a live Rex Codex lead and its helper wrote sessions under the selected work folder, even after the helper's caller dropped `CODEX_HOME`. A separate job used the default folder. Tests with fakes cover Herdr TUI and Core launches, pstack checks and reopen. Live checks for Claude, the TUI and Core remain.
+[Account folders](CONFIGURE.md#account-folders) apply to each job. On 19 Dec 2026 a live Rex Codex lead and its helper wrote sessions under the selected work folder, even after the helper's caller dropped `CODEX_HOME`. A separate job used the default folder. Tests with fakes cover Herdr TUI and Core launches, pstack checks and reopen. The TUI tests cover a custom events folder and clean-room refusals before a split. Core tests also cover Claude session lookup for jobs created before account folders. Live checks for Claude, the TUI and Core remain.
 
 Rex workers share the lead tab by default, in a grid: a new pane splits the tab's largest pane, to the right when it is wide and below when it is tall. Native Core already groups the job in `main`. On the TUI the lead chooses the pane.
 

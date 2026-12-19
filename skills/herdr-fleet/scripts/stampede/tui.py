@@ -427,9 +427,20 @@ def mcp_skipped(agent):
 STARTED_NOTHING = ('pane_not_at_prompt', 'agent_name_taken', 'pane_not_found')  # Herdr's answers to an agent start that started no agent
 
 
+def shell_env(job):
+    """A profiled TUI lead needs the same owner record when it starts its own helpers."""
+    env = job_.profile_env(job)
+    if env:
+        events = str(job_.events_dir().absolute())
+        if '\n' in events or '\r' in events:  # reopen passes one assignment per line
+            raise ValueError('HERDR_EVENTS_DIR must fit on one line')
+        env['HERDR_EVENTS_DIR'] = events
+    return env
+
+
 def profile_pane(job, pane, cwd=None):
     """Herdr takes --env only when it opens a shell. Leave the supplied pane and its environment alone."""
-    profile = job_.profile_env(job)
+    profile = shell_env(job)
     if not profile:
         return pane
     if not cwd:

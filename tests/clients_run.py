@@ -191,8 +191,13 @@ class Job:
     def lead_env(self):
         """The lead's environment: its Herdr pane on the TUI; on Core what launch_env gives its terminal."""
         if self.backend == 'tui':
-            return {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
-                    'HERDR_WORKSPACE_ID': self.WS}
+            env = {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
+                   'HERDR_WORKSPACE_ID': self.WS}
+            if (self.job / 'profile').exists():
+                del env['HERDR_EVENTS_DIR']  # only the front door knew it before Herdr opened the lead's shell
+                shell = next(c for c in self.herdr_calls() if c.startswith(('pane split ', 'tab create ')) and ' --env ' in c)
+                env.update(part.split('=', 1) for part in shell.split(' --env ')[1:])
+            return env
         owner = (self.job / 'owner').read_text().strip() if (self.job / 'owner').is_file() else ''
         mine = {'STAMPEDE_JOB_KEY': self.key, **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
         if self.on_rex:

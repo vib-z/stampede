@@ -50,7 +50,7 @@ The Core typed-approval notice is checked in the generated lead brief for every 
 
 O9 is for bots only: a local client hears from its own pane, the lead's card or the phone.
 
-A Codex lead (`--lead codex`) is covered by the automated suite (O2, every client, on both backends) and, on Herdr Core 0.1.20, by the live eval C14 with a stand-in for Codex; a signed-in Codex has led one live job, on Rex, started from a plain terminal on 17 Dec 2026 (Codex 0.177.3), and none yet on the Herdr TUI or Herdr Core from a client. A lead of any other kind (`--lead hermes` in the suite) is covered by the automated suite on the TUI, Core-native and Rex, against the fakes. Live, on 18 Dec 2026, a Hermes 1.0.6 lead ran a job start to finish from a plain terminal on Rex 1.0.2 and on a scratch Herdr Core 0.1.23, each with a Claude worker and a gate that stayed shut after a typed yes; no client has started one yet ([STATUS.md](STATUS.md)).
+A Codex lead (`--lead codex`) is covered by the automated suite (O2, every client, on both backends) and, on Herdr Core 0.1.20, by the live eval C14 with a stand-in for Codex; a signed-in Codex led a live Rex job from a plain terminal on 17 Dec 2026 (Codex 0.177.3) and the two Rex account checks above. There is no live Codex lead run yet on the Herdr TUI or Herdr Core from a client. A lead of any other kind (`--lead hermes` in the suite) is covered by the automated suite on the TUI, Core-native and Rex, against the fakes. Live, on 18 Dec 2026, a Hermes 1.0.6 lead ran a job start to finish from a plain terminal on Rex 1.0.2 and on a scratch Herdr Core 0.1.23, each with a Claude worker and a gate that stayed shut after a typed yes; no client has started one yet ([STATUS.md](STATUS.md)).
 
 ## What differs between clients
 
@@ -86,7 +86,7 @@ On a Rex job the lead's side is the same for every client: a Claude lead's inbox
 
 ## What the automated suite asserts
 
-O2 with `--lead codex` puts pstack only in the selected Codex folder. The test checks the brief and the folder passed at Herdr shell creation or on the Rex or Core command line.
+O2 with `--lead codex` puts pstack only in the selected Codex folder. The test checks the brief and the folder passed at Herdr shell creation or on the Rex or Core command line. On the TUI only the front door starts with a custom `HERDR_EVENTS_DIR`. The lead gets it from the new shell, so it can find the same owner record.
 
 O2 also checks that the Codex client's screen brief becomes a timestamped ask with a PNG in the job folder. The other clients keep their ordinary text asks and get no screen folder.
 

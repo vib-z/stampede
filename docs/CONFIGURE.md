@@ -63,7 +63,7 @@ claude = "~/.claude-work"
 - Give an absolute path or a path starting with `~/`. On the computer that runs `new`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` override the file. A `--set` on `new` wins over both. To pick the usual personal folders explicitly, use `--set profile.codex=~/.codex` and `--set profile.claude=~/.claude`.
 - With no selection, each CLI keeps its usual environment. A selection applies to the lead, workers, reviewers and restarts, including reopen where supported. Each CLI reads its own folder. Other CLIs keep their own sign-ins.
 - Check `stampede config show --job <job>` for the saved paths. The [owner record](SAFETY.md) holds the expanded paths, never sign-in details. The job keeps using those paths if the settings change. Changing the sign-in inside a folder affects every job using it.
-- On the Herdr TUI, a job with an account folder opens a new shell for each agent. Pass the pane to split beside as `--pane`. For a new lead tab, use `--workspace`. Avoid shell startup commands that overwrite the chosen variables.
+- On the Herdr TUI, a job with an account folder opens a new shell for each agent. Pass the pane to split beside as `--pane`. For a new lead tab, use `--workspace`. Stampede also passes `HERDR_EVENTS_DIR` to each of these shells so helpers can find the owner record. Avoid shell startup commands that overwrite the chosen variables.
 
 ## Effort: the default, and how to change it
 
