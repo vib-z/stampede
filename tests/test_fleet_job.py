@@ -416,6 +416,13 @@ class Fixes(unittest.TestCase):
         self.assertIn(flags, next(c for c in calls.splitlines() if c.startswith('pane split --pane w9:p1 ')))
         self.assertIn('agent start lead-fix-login-bug --kind claude --pane w9:p3 ', calls)
 
+    def test_a_profile_with_a_multiline_events_folder_starts_the_lead(self):
+        home = tempfile.mkdtemp()
+        events = home + '/events\narchive'
+        _, job, calls = self.run_new('idle', {'HOME': home, 'CODEX_HOME': '~/work', 'HERDR_EVENTS_DIR': events})
+        self.assertIn('--env HERDR_EVENTS_DIR=' + events, calls)
+        self.assertTrue((job / 'briefs/lead-fix-login-bug.md').is_file())
+
     def test_new_puts_the_job_under_the_jobs_root_and_keeps_the_repo_as_cwd(self):
         from datetime import date
         out, job, log = self.run_new('idle')

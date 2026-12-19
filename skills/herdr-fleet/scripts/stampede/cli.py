@@ -959,7 +959,7 @@ def run(a):
         if refusal:
             out_.refuse(refusal)
             return 2
-        for name, value in tui_.shell_env(job).items():
+        for name, value in job_.profile_env(job).items():
             print(name + '=' + value)
         return 0
     if a.cmd == '_deliver':

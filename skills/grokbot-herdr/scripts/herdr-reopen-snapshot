@@ -238,7 +238,11 @@ def reopen_sh(ws, owner, tabs, when, job):
     out += [
         f'HOMES=$("$F" _reopen-check --snapshot-lead {q(lead)} "$JOB" ${{CHECK[@]+"${{CHECK[@]}}"}})',
         'PROFILE=()',
-        'while IFS= read -r home; do if [ -n "$home" ]; then PROFILE+=(--env "$home"); fi; done <<<"$HOMES"',
+        'if [ -n "$HOMES" ]; then',
+        '  while IFS= read -r home; do PROFILE+=(--env "$home"); done <<<"$HOMES"',
+        '  case "$EV" in /*|"~"*) ;; *) EV=$PWD/$EV;; esac',
+        '  PROFILE+=(--env "HERDR_EVENTS_DIR=$EV")',
+        'fi',
         '[ -n "$INTO" ] && follow',
         'tab() {   # tab <label> <cwd>: R = the new tab',
         '  if [ -z "$WS" ]; then',

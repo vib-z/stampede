@@ -109,15 +109,18 @@ class ReopenSnapshot(unittest.TestCase):
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(text)
 
-    def test_reopen_sets_the_saved_homes_on_every_shell(self):
+    def profiled_snapshot(self, events):
         import hashlib
         self.snapshot_all()
-        self.env.update(HERDR_EVENTS_DIR=str(self.dir / 'events'), CODEX_HOME='/different')
+        self.env.update(HERDR_EVENTS_DIR=str(events), CODEX_HOME='/different')
         key = 'hc-' + hashlib.sha256(str(self.job).encode()).hexdigest()[:12]
-        record = self.dir / 'events/gates' / (key + '.json')
+        record = events / 'gates' / (key + '.json')
         record.parent.mkdir(parents=True)
         profile = {'CODEX_HOME': '/work folder', 'CLAUDE_CONFIG_DIR': '/other/$team'}
         record.write_text(json.dumps({'job': str(self.job), 'profile': profile}))
+
+    def test_reopen_sets_the_saved_homes_on_every_shell(self):
+        self.profiled_snapshot(self.dir / 'events')
         for flags in ((), ('--fresh',)):
             r, calls = self.reopen(*flags)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -127,6 +130,13 @@ class ReopenSnapshot(unittest.TestCase):
                 for shell in shells:
                     self.assertIn('--env CODEX_HOME=/work folder --env CLAUDE_CONFIG_DIR=/other/$team', shell)
                     self.assertIn('--env HERDR_EVENTS_DIR=' + str(self.dir / 'events'), shell)
+
+    def test_a_newline_in_the_events_folder_stays_in_one_reopen_argument(self):
+        events = self.dir / 'events\narchive'
+        self.profiled_snapshot(events)
+        r, calls = self.reopen()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('--env HERDR_EVENTS_DIR=' + str(events), calls)
 
     def test_reopen_refuses_a_lead_or_worker_before_opening_the_workspace(self):
         self.snapshot_all()
