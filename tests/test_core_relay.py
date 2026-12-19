@@ -550,9 +550,10 @@ class Follower(CoreCase):
         self.terminal('t3', state='finished', status=None, exit_code=None, reason='holder_lost')
         self.add_terminal('t5', name='wait-ci', state='finished', exit_code=0, reason='exited', status=None,
                           labels={'stampede.job': self.key, 'stampede.role': 'wait'})
-        state = self.state()
-        del state['terminals']['t4']  # its record is gone too
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            state = self.state(path)
+            del state['terminals']['t4']  # its record is gone too
+            path.write_text(json.dumps(state))
         after = self.snap(seq=1)
         self.feed(f, after, after)
         self.assertEqual(sorted(self.inbox()), ['GONE build-api holder_lost exit -', 'LOST review-api', 'WAITED wait-ci exit 0'])
@@ -595,7 +596,8 @@ class Follower(CoreCase):
 
     def test_finish_or_start_failed_ends_it_even_on_a_busy_stream(self):
         for stamp in ('finished', 'start-failed'):
-            (self.core / 'state.json').unlink(missing_ok=True)
+            with self.core_file() as path:
+                path.unlink(missing_ok=True)
             core, f = self.follower()
             busy = [self.snap(self.record('t3', 'working'))] + [status('t3', 'working' if n % 2 else 'idle', seq=n) for n in range(2, 200)]
             seen = []

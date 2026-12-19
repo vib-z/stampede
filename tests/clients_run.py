@@ -102,8 +102,8 @@ class Job:
     ROOM = 'design-room'  # the clean-room worker every backend that takes one starts (start --clean-room)
     WS, NAME, LEAD = 'w9', 'xc', 'lead-xc'  # the fake Herdr's workspace; new --name xc makes the job xc and its lead (on every backend: <jobs root>/jobs/<date>-<bot or local>-xc)
 
-    state, terminal, calls, labels, program, option = (CoreCase.state, CoreCase.terminal, CoreCase.calls, CoreCase.labels,
-                                                       CoreCase.program, CoreCase.option)
+    core_file, state, terminal, calls, labels, program, option = (CoreCase.core_file, CoreCase.state, CoreCase.terminal, CoreCase.calls,
+                                                                  CoreCase.labels, CoreCase.program, CoreCase.option)
 
     def __init__(self, client, row, backend, root, workers, handed=(), lead=None, door=False):
         """row: the client's CLIENTS row; workers: WORKERS, the kinds each backend takes; handed: HANDED, the kinds a Core

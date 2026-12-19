@@ -424,9 +424,10 @@ class Layout(NativeCase):
         self.start('h3')
         self.start('h4')
         self.assertEqual(self.places('h3', 'h4'), [('main', '2', 'right', LEAD), ('main', '4', 'down', LEAD)])
-        state = self.state()
-        state['terminals']['t1']['labels'].pop('stampede.pane')
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            state = self.state(path)
+            state['terminals']['t1']['labels'].pop('stampede.pane')
+            path.write_text(json.dumps(state))
         hcapi_.hc('kill', self.addresses()['h3'])
         self.start('h5')   # the lead holds a place but no number: pane 1 is free, so no split
         self.assertEqual(self.places('h5'), [('main', '1', None, None)])
@@ -1321,7 +1322,8 @@ class Selection(NativeCase):
         for address, form in (('tA', self.FORMS[a]), ('tB', self.FORMS[b])):
             if form is not None:
                 state['terminals'][address] = {**json.loads(json.dumps(base)), 'address': address, **form}
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            path.write_text(json.dumps(state))
         lead, blocked = native_.lead_of(job_.core_key(self.job), native_.listing(self.job)), native_.lead_blocked(self.job)
         name, terminals = LEAD if who == 'lead' else 'build-api', native_.listing(self.job)
         rows = [r for r in json.JSONDecoder().raw_decode(self.quiet(native_.tree, self.job, True)[1])[0]['nodes'] if r['address'] in ('tA', 'tB')]
@@ -1336,14 +1338,16 @@ class Selection(NativeCase):
                native_.caller_ids(self.job).get('lead_pane', '').split('/')[-1] or None,
                node['state'] if node['state'] == 'gone' else f"{node['address']} {node['state']}"]
         for name in (None, LEAD if who == 'lead' else 'build-api'):
-            (self.core / 'state.json').write_text(json.dumps(state))
+            with self.core_file() as path:
+                path.write_text(json.dumps(state))
             try:
                 code, said = self.quiet(native_.close, self.job, name)
                 self.assertEqual(code, 0, said)
                 got.append(' '.join(sorted(line.split('(')[1].split(')')[0] for line in said.splitlines() if line.startswith('CLOSED'))))
             except ValueError:
                 got.append('!')
-        (self.core / 'state.json').write_text(json.dumps(saved))
+        with self.core_file() as path:
+            path.write_text(json.dumps(saved))
         (self.job / 'tree.json').write_text(record)
         with contextlib.suppress(FileNotFoundError):
             (self.job / 'closed').unlink()
