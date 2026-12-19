@@ -17,7 +17,7 @@
 Describe the job in a file or ask in a [chat that starts jobs for you](docs/GUIDE.md#front-doors), called a front door.
 One agent, the lead, makes a plan and brings in helpers when the work can be split.
 You can watch Claude Code, Codex and Cursor in separate panes in [Herdr](https://herdr.dev), the default terminal app.
-For code changes, a second model checks the work before it can merge.
+By default, the lead asks a different AI model to review the work.
 If you started in a chat, you get questions and the final report there.
 
 ## What you need
