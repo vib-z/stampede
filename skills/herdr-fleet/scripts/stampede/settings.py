@@ -12,11 +12,11 @@ except ImportError:  # Python 3.9 and 3.10
 
 DEFAULTS_FILE = Path(__file__).resolve().parent / 'defaults.toml'
 PROFILE = {'CODEX_HOME': 'profile.codex', 'CLAUDE_CONFIG_DIR': 'profile.claude'}
-ENV = {'FLEET_LEAD_KIND': 'lead.kind', 'FLEET_LEAD_FORBID': 'lead.forbid', 'FLEET_LEAD_ALLOW': 'lead.allow',
+ENV = {**PROFILE, 'FLEET_LEAD_KIND': 'lead.kind', 'FLEET_LEAD_FORBID': 'lead.forbid', 'FLEET_LEAD_ALLOW': 'lead.allow',
        'FLEET_ASK_CMD': 'ask.command', 'FLEET_JOBS_ROOT': 'jobs_root',
        'FLEET_TRUST_ROOT': 'trust_root', 'STAMPEDE_MAX_HELPERS': 'helpers.max', 'STAMPEDE_TAB_PANES': 'helpers.tab_panes'}
 # FLEET_LEAD_MODEL and FLEET_LEAD_EFFORT set the pair of the CLI the model belongs to: see lead_env.
-USER_ONLY = ('ask.command', 'jobs_root', 'trust_root', 'gates.', 'lead.forbid', 'lead.allow',
+USER_ONLY = ('profile.', 'ask.command', 'jobs_root', 'trust_root', 'gates.', 'lead.forbid', 'lead.allow',
              'workers.forbid', 'workers.max_effort', 'backend', 'finish.', 'dashboard.', 'claude.')
 ENV_ONLY = (  # read by other programs too, so they stay environment variables: (name, default, what it does)
     ('FLEET_WATCH_INTERVAL', '30', 'seconds between passes of fleet-watch.sh'),
@@ -242,6 +242,9 @@ class Settings:
             return copy.copy(LEAD_DEFAULT[key.rpartition('.')[2]])
         return self.values[key]
 
+    def profile_env(self):
+        return {name: self.get(key) for name, key in PROFILE.items() if self.get(key)}
+
     def source(self, key):
         return self.sources.get(key, 'default') if LEAD_KEY.fullmatch(key) else self.sources[key]
 
@@ -366,6 +369,10 @@ def write_user(path, old, new):
         raise
 
 
+def account_path(path):
+    return isinstance(path, str) and os.path.isabs(path) and not CONTROL.search(path)
+
+
 def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
     """Every setting with the layer it came from. saved: a job's settings.json, whose values beat the files and the
     environment; a key it holds as a default follows them, as before the job had the file. A user-only key never comes
@@ -390,6 +397,12 @@ def load(repo=None, env=None, flags=None, sets=(), home=None, saved=None):
             problems.append(f'{where}: {key} is not a setting' + (f' (did you mean {close[0]}?)' if close else '') + '; skipped')
         elif key in DEFAULTS and not fits(value, DEFAULTS[key]) and not LEAD_KEY.fullmatch(key):
             problems.append(f'{where}: {key} must be {kind(DEFAULTS[key])}, not {value!r}; skipped')
+        elif key in PROFILE.values() and value:
+            path = os.path.expanduser(value)
+            if not account_path(path):
+                problems.append(f'{where}: {key} needs an absolute path or ~/folder without control characters')
+            else:
+                values[key], sources[key] = path, source
         elif value not in (choices(key) or (value,)):
             allowed = ', '.join(option or '""' for option in choices(key))
             problems.append(f'{where}: {key} must be one of {allowed}, not {value!r}; skipped')

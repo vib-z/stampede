@@ -76,8 +76,9 @@ Every gate is on by default (`[gates]` in [Configure](CONFIGURE.md)). You may sw
 - For one job: `stampede new --file <ask.md> --no-gate merge` (repeatable, the same as `--set gates.merge=false`).
 - For every job: your own `config.toml`. A repo's `.stampede.toml` can never switch a gate off.
 
-`stampede new` records the job's gates, and each remote's default branch, outside the job folder, in `$HERDR_EVENTS_DIR/gates/<job key>.json`.
+`stampede new` records the job's gates, [account folders](CONFIGURE.md#account-folders) and each remote's default branch outside the job folder, in `$HERDR_EVENTS_DIR/gates/<job key>.json`.
 `stampede merge`, the hook, the lead's brief and `finish` read them there. A job with no record has every gate on.
+A repo cannot set account folders. The job's `profile` file marks that a choice was made. If stampede cannot find its owner record, it refuses to launch with a different account.
 Each gate that is off shows in:
 
 - a line `<UTC time> OFF <name> (<layer>)` in `<job>/gates.log`;

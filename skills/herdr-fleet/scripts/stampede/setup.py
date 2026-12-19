@@ -134,7 +134,7 @@ def summary():
     if now.get('dev.pstack') and kind not in pstack_.NAMES:
         lines.append(f'pstack is for a Claude or Codex lead: a {kind} lead runs coding jobs without it')
     elif now.get('dev.pstack'):
-        found = pstack_.find(kind)
+        found = pstack_.find(kind, env=now.profile_env())
         lines.append(f'pstack: {found.how}' if found else
                      f'pstack is not installed for a {pstack_.NAMES[kind]} lead yet. Install it with: {pstack_.INSTALL[kind]}')
     return lines

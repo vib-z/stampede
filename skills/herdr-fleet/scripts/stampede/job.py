@@ -101,9 +101,29 @@ def job_key(job):
     return 'hc-' + hashlib.sha256(str(Path(job).absolute()).encode()).hexdigest()[:12]
 
 
+def record_path(job):
+    """Outside the job folder and the repo, which the job's agents write: <HERDR_EVENTS_DIR>/gates/<the job's key>.json."""
+    return events_dir() / 'gates' / (job_key(job) + '.json')
+
+
+def owner_record(job):
+    """The job's record as new wrote it, or {} (none, or one naming another folder)."""
+    try:
+        found = json.loads(record_path(job).read_text())
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) and found.get('job') == str(Path(job).absolute()) else {}
+
+
 def profile_env(job) -> dict[str, str]:
     """The agent home folders fixed at new, from this job's owner-side record."""
-    raise NotImplementedError
+    profile = owner_record(job).get('profile', {})
+    if not isinstance(profile, dict) or any(name not in settings_.PROFILE or not settings_.account_path(path)
+                                            for name, path in profile.items()):
+        raise ValueError(f'{job}: invalid saved account folders')
+    if not profile and (Path(job) / 'profile').exists():
+        raise ValueError(f'{job}: the saved account folders are missing. Check HERDR_EVENTS_DIR before starting an agent')
+    return profile
 
 
 def core_key(job):

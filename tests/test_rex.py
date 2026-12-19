@@ -356,6 +356,44 @@ class New(JobCase):
             env = launch[launch.index('--') + 1:launch.index(str(self.bin / 'codex'))]
             self.assertEqual([part for part in env if part.startswith('CODEX_HOME=')], ['CODEX_HOME=' + home], verb)
 
+    def test_only_new_can_pick_the_profile_and_the_job_keeps_it(self):
+        user = settings_.user_file()
+        user.parent.mkdir(parents=True, exist_ok=True)
+        user.write_text('[profile]\ncodex = "~/default"\nclaude = "~/team"\n')
+        job = self.made('--set', 'profile.codex=~/work', CODEX_HOME='/shell')
+        user.write_text('[profile]\ncodex = "/later"\n')
+        path = job / 'settings.json'
+        saved = json.loads(path.read_text())
+        self.assertNotIn('profile.codex', saved['values'])
+        saved['values']['profile.codex'], saved['sources']['profile.codex'] = '/edited', 'user'
+        path.write_text(json.dumps(saved))
+        code, out, err = self.cli('config', 'show', '--job', job, '--json')
+        self.assertEqual(code, 0, err)
+        values = json.loads(out)['values']
+        self.assertEqual(values['profile.codex'], str(Path.home() / 'work'))
+        self.assertEqual(values['profile.claude'], str(Path.home() / 'team'))
+        start = ('start', job, 'test-api', '--brief', self.brief(job, 'test-api'))
+        self.assertEqual(self.cli(*start, '--set', 'profile.codex=/other')[0], 2)
+        self.assertEqual(self.cli(*start, HERDR_EVENTS_DIR=str(self.root / 'wrong'))[0], 2)
+        record = job_.owner_record(job)
+        for broken in ({}, {'CODEX_HOME': 'relative'}, {'OTHER': '/wrong'}):
+            job_.record_path(job).write_text(json.dumps({**record, 'profile': broken}))
+            self.assertEqual(self.cli(*start)[0], 2)
+        job_.record_path(job).write_text(json.dumps(record))
+        self.assertEqual(self.rex_calls('split'), [])
+        code, out, err = self.cli(*start)
+        self.assertEqual(code, 0, out + err)
+        (launch,) = self.rex_calls('split')
+        self.assertIn('CODEX_HOME=' + str(Path.home() / 'work'), launch)
+        self.assertIn('CLAUDE_CONFIG_DIR=' + str(Path.home() / 'team'), launch)
+
+    def test_an_unset_profile_stays_unset_on_later_launches(self):
+        job = self.made()
+        code, out, err = self.cli('start', job, 'test-api', '--brief', self.brief(job, 'test-api'), CODEX_HOME='/later')
+        self.assertEqual(code, 0, out + err)
+        (launch,) = self.rex_calls('split')
+        self.assertFalse(any(arg.startswith(('CLAUDE_CONFIG_DIR=', 'CODEX_HOME=')) for arg in launch))
+
     def test_from_outside_and_from_a_rex_pane_the_lead_starts_in_a_new_session_of_its_own(self):
         for n, env in enumerate(({}, {'REX_BLOCK': 'block:the-owners-own-pane'})):
             name = f'demo{n}'

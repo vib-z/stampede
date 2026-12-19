@@ -2,13 +2,17 @@
 # Yours: copy this file to ~/.config/stampede/config.toml ($XDG_CONFIG_HOME/stampede/config.toml when that is set).
 # A project: commit a .stampede.toml at the repo root with the keys every job there should use.
 # User only: jobs_root, trust_root, ask.command, lead.allow, lead.forbid, workers.forbid, workers.max_effort,
-# backend and every gates, claude and finish key come from your file, the environment or a flag. A repo cannot set them.
+# backend and every profile, gates, claude and finish key come from your file, the environment or a flag. A repo cannot set them.
 # Last one wins: these defaults, your file, the repo's file, the environment (the names below), then a command's flags
 # and --set key=value. stampede new saves the result in <job>/settings.json. See it all: stampede config show
 
 backend = "tui"                  # where new runs a job given no --core, --rex, --pane or --workspace: tui (the Herdr TUI; outside a Herdr pane new refuses), core (Herdr Core), rex (Rex, a preview), or auto if you ask for it (the TUI inside a Herdr pane, else Core; never Rex) (user only)
 jobs_root = "~/code/herdr-jobs"  # every job folder goes in <root>/jobs/<date>-<owner or local>-<slug>, never in a repo (user only; env FLEET_JOBS_ROOT)
 trust_root = "~/code"            # herdr-trust trusts repos only under this folder; a Core job's repo must be there (user only; env FLEET_TRUST_ROOT)
+
+[profile]  # User only. Set a home folder for every agent of that CLI in a job. Empty keeps the CLI's usual home.
+codex = ""   # CODEX_HOME
+claude = ""  # CLAUDE_CONFIG_DIR
 
 [lead]
 kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any other agent: one Herdr starts on the Herdr TUI, one whose CLI is on PATH on Herdr Core and Rex; --core --relay takes claude or codex, --fork claude (env FLEET_LEAD_KIND)

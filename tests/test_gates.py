@@ -81,12 +81,12 @@ class Keys(Scratch):
 
     def test_the_record_lives_outside_the_job_and_a_forged_one_for_another_folder_counts_for_nothing(self):
         self.begin(merge=False)
-        self.assertTrue(gates_.record_path(self.job).is_relative_to(self.events) if hasattr(Path, 'is_relative_to')
-                        else str(gates_.record_path(self.job)).startswith(str(self.events)))
+        self.assertTrue(job_.record_path(self.job).is_relative_to(self.events) if hasattr(Path, 'is_relative_to')
+                        else str(job_.record_path(self.job)).startswith(str(self.events)))
         self.assertEqual(gates_.off(self.job), ['merge'])
-        record = json.loads(gates_.record_path(self.job).read_text())
+        record = json.loads(job_.record_path(self.job).read_text())
         record['job'] = '/elsewhere'
-        gates_.record_path(self.job).write_text(json.dumps(record))
+        job_.record_path(self.job).write_text(json.dumps(record))
         self.assertEqual(gates_.off(self.job), [])
         (self.job / 'settings.json').write_text(json.dumps({'values': {'gates.merge': False}, 'sources': {'gates.merge': 'user'}}))
         self.assertTrue(settings_.current(self.job).get('gates.merge'), 'the job folder never decides a gate')
@@ -735,7 +735,7 @@ class Round1Hook(Hook):
         git('push', '-q', 'origin', 'HEAD:trunk', cwd=self.repo)
         git('symbolic-ref', 'HEAD', 'refs/heads/trunk', cwd=self.bare)  # the remote's HEAD; no origin/HEAD here
         self.marked()
-        self.assertEqual(gates_.recorded(self.job)['default_branch'], {'origin': 'trunk', str(self.bare): 'trunk'})
+        self.assertEqual(job_.owner_record(self.job)['default_branch'], {'origin': 'trunk', str(self.bare): 'trunk'})
         self.assertEqual(self.push('main').returncode, 0)
         git('commit', '-q', '--allow-empty', '-m', 'two', cwd=self.repo)
         self.assertNotEqual(self.push('trunk').returncode, 0)

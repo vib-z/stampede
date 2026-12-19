@@ -236,11 +236,13 @@ def reopen_sh(ws, owner, tabs, when, job):
             f'else KEEP[{i}]=0; CHECK+=({q(payload)}); fi',
         ]
     out += [
-        f'"$F" _reopen-check --snapshot-lead {q(lead)} "$JOB" ${{CHECK[@]+"${{CHECK[@]}}"}}',
+        f'HOMES=$("$F" _reopen-check --snapshot-lead {q(lead)} "$JOB" ${{CHECK[@]+"${{CHECK[@]}}"}})',
+        'PROFILE=()',
+        'while IFS= read -r home; do if [ -n "$home" ]; then PROFILE+=(--env "$home"); fi; done <<<"$HOMES"',
         '[ -n "$INTO" ] && follow',
         'tab() {   # tab <label> <cwd>: R = the new tab',
         '  if [ -z "$WS" ]; then',
-        '    R=$("$H" workspace create --cwd "$2" --label "$LABEL" --no-focus)',
+        '    R=$("$H" workspace create --cwd "$2" --label "$LABEL" --no-focus ${PROFILE[@]+"${PROFILE[@]}"})',
         '    WS=$(jq -r .result.workspace.workspace_id <<<"$R")',
         '    "$H" tab rename "$(jq -r .result.tab.tab_id <<<"$R")" "$1" >/dev/null',
         '    if [ -n "$OWNER" ] && ! "$TAG" "$WS" "$OWNER" >/dev/null; then',
@@ -249,7 +251,7 @@ def reopen_sh(ws, owner, tabs, when, job):
         '    fi',
         '    follow',
         '  else',
-        '    R=$("$H" tab create --workspace "$WS" --cwd "$2" --label "$1" --no-focus)',
+        '    R=$("$H" tab create --workspace "$WS" --cwd "$2" --label "$1" --no-focus ${PROFILE[@]+"${PROFILE[@]}"})',
         '  fi',
         '  jq -e \'.result.root_pane.pane_id\' <<<"$R" >/dev/null || { echo "HERDR_ERROR opening tab $1: $R" >&2; exit 4; }',
         '}',
@@ -280,7 +282,7 @@ def reopen_sh(ws, owner, tabs, when, job):
             src, way = split_from(p, made)
             k += 1
             p['var'] = f'P{k}'
-            out.append(f'  {p["var"]}=$("$H" pane split --pane "${src["var"]}" --direction {way} --cwd {q(p["cwd"])} --no-focus | jq -r .result.pane.pane_id)')
+            out.append(f'  {p["var"]}=$("$H" pane split --pane "${src["var"]}" --direction {way} --cwd {q(p["cwd"])} --no-focus ${{PROFILE[@]+"${{PROFILE[@]}}"}} | jq -r .result.pane.pane_id)')
             made.append(p)
         starts = []
         for p in t['panes']:

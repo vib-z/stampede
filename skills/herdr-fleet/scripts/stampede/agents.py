@@ -273,9 +273,9 @@ def lead_folders(job):
 cli = leads_.program  # the agent CLI's absolute path
 
 
-def claude_session_file(session):
+def claude_session_file(job, session):
     """Claude Code's own record of a session it ran, if this machine has one."""
-    home = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser()
+    home = pstack_.claude_home(job_.profile_env(job), Path.home())
     return next(iter(sorted(home.glob('projects/*/' + session + '.jsonl'))), None)
 
 
@@ -322,6 +322,9 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
     layout = 'the layout (workspace, tabs, panes with app and model)'
     tabs = 'Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.'
     workers = f'{tabs} Split beside the last agent in that tab and pass the new pane to fleet-job start with --pane. '
+    if not key and not rex and job_.profile_env(job):
+        workers = (f'{tabs} This job has account folders. Pass the last pane as --pane to fleet-job start. '
+                   'It splits beside that pane with the saved folders. Do not split first. ')
     if key:
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
                       f'ask it with {ask_gate_cmd} (a phone card). ')

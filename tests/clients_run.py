@@ -319,8 +319,9 @@ class Job:
     def plant_pstack(self):
         """pstack as its plugin is recorded for this job's lead CLI (tests/test_pstack.py covers every other way)."""
         if self.lead_kind == 'codex':
-            (self.home / '.codex').mkdir(parents=True, exist_ok=True)
-            (self.home / '.codex/config.toml').write_text('[plugins."pstack@pstack-claude"]\nenabled = true\n')
+            self.codex_home = self.home / 'work codex'
+            self.codex_home.mkdir(parents=True, exist_ok=True)
+            (self.codex_home / 'config.toml').write_text('[plugins."pstack@pstack-claude"]\nenabled = true\n')
         else:
             (self.home / '.claude/plugins').mkdir(parents=True, exist_ok=True)
             (self.home / '.claude/plugins/installed_plugins.json').write_text(json.dumps(
@@ -356,6 +357,8 @@ class Job:
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
         lead += ('--dashboard',) if dashboard else ()
+        if dashboard and self.lead_kind == 'codex':
+            lead += ('--set', 'profile.codex=~/work codex')
         if self.on_rex:  # every client asks for Rex with --rex, and names the repo
             self.front('new', 'new', '--rex', '--file', ask, '--cwd', self.repo, '--name', self.NAME, *lead)
             return

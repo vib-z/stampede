@@ -2,6 +2,7 @@
 
 This page shows how a job runs on Herdr Core, the second place a job can run.
 A job runs here only when you ask for it. The default is the Herdr TUI.
+Both Core paths pass the [account folders](CONFIGURE.md#account-folders) chosen at `new` to the terminals they start, including on reopen.
 
 - [When a job runs on Herdr Core](#when-a-job-runs-on-herdr-core)
 - [The parts of a Core job](#the-parts-of-a-core-job)

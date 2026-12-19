@@ -51,6 +51,7 @@ def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=N
                       '  "pane list") echo \'{"result":{"panes":[{"cwd":"' + str(cwd) + '"}]}}\';;\n'
                       '  "pane get") echo \'{"result":{"pane":{"pane_id":"\'"$3"\'","cwd":"' + str(cwd) + '"' + live + ',"tab_id":"w9:t1"}}}\';;\n'
                       + refuse +
+                      '  "pane split") echo \'{"result":{"pane":{"pane_id":"w9:p3"}}}\';;\n'
                       '  "tab create") echo \'{"result":{"root_pane":{"pane_id":"w9:p2"}}}\';;\n'
                       '  "agent wait") echo \'{"result":{"agent":{"agent_status":"' + status + '"}}}\';;\n'
                       '  *) echo \'{"result":{}}\';;\nesac\n')
@@ -385,7 +386,7 @@ class Fixes(unittest.TestCase):
         ask = repo.parent / 'ask.md'
         ask.write_text('Fix the login bug\n')
         herdr, log = fake_herdr(repo, status, start_error=start_error, screen=screen)
-        extra = dict(env)
+        extra = {'CODEX_HOME': '', 'CLAUDE_CONFIG_DIR': '', **dict(env)}
         # new writes ~/.config/herdr-events/jobs/<workspace>; keep that off a real home
         if 'HOME' not in extra and not os.environ.get('HOME', '').startswith(tempfile.gettempdir()):
             extra['HOME'] = tempfile.mkdtemp()
@@ -395,6 +396,22 @@ class Fixes(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()):  # new's pstack line
             self.code = cli_.new(ask, 'w9', **kw)
         return out.getvalue(), max((root / 'jobs').iterdir(), key=lambda j: j.stat().st_mtime_ns), log.read_text()
+
+    def test_a_profile_goes_on_the_new_shell_even_when_a_pane_was_given(self):
+        from unittest import mock
+        home = tempfile.mkdtemp()
+        env = {'HOME': home, 'CLAUDE_CONFIG_DIR': '~/team home', 'CODEX_HOME': '~/codex'}
+        flags = f'--env CODEX_HOME={home}/codex --env CLAUDE_CONFIG_DIR={home}/team home'
+        _, job, calls = self.run_new('idle', env)
+        self.assertIn(flags, next(c for c in calls.splitlines() if c.startswith('tab create ')))
+        herdr, log = fake_herdr(job_.workdir(job))
+        with mock.patch.dict(os.environ, {'HOME': home, 'HERDR': herdr, 'CLAUDE_CONFIG_DIR': '/different'}):
+            cli_.start(job, 'build-x', 'claude', 'w9:p2', valid_brief(job))
+        self.assertIn(flags, next(c for c in log.read_text().splitlines() if c.startswith('pane split --pane w9:p2 ')))
+        self.assertIn('agent start build-x --kind claude --pane w9:p3 ', log.read_text())
+        _, _, calls = self.run_new('idle', env, pane='w9:p1')
+        self.assertIn(flags, next(c for c in calls.splitlines() if c.startswith('pane split --pane w9:p1 ')))
+        self.assertIn('agent start lead-fix-login-bug --kind claude --pane w9:p3 ', calls)
 
     def test_new_puts_the_job_under_the_jobs_root_and_keeps_the_repo_as_cwd(self):
         from datetime import date

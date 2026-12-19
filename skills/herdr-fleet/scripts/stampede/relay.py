@@ -200,7 +200,7 @@ def session_proof(job, agent, session, remember=True):
     launch = job_.core_entries(job).get(agent, {}).get('launches', {}).get(session)
     if launch and launch.get('proof') == 'ran':
         return 'ran'
-    if agents_.claude_session_file(session):  # every source of evidence before never
+    if agents_.claude_session_file(job, session):  # every source of evidence before never
         if remember:
             handed_.prove(job, agent, session, 'ran')
         return 'ran'

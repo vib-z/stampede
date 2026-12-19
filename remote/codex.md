@@ -1,6 +1,6 @@
 # Codex as the remote
 
-You talk to Codex on your own computer from the ChatGPT phone app. The Codex session runs on the machine, so it needs no SSH: it is the front desk: it writes your ask to a file, creates a workspace for the job and hands the job to its lead in that workspace's root pane (`stampede new --file <ask.md> --pane <id>`, since Codex runs outside Herdr) and stops; it passes your answers on to that lead.
+From the ChatGPT phone app, Codex writes your ask on the connected computer and starts the lead. On the Herdr TUI it passes the workspace's root pane to `stampede new --file <ask.md> --pane <id>`. With [account folders](../docs/CONFIGURE.md#account-folders) the lead starts beside that pane. Codex relays your answers.
 
 ## Do
 - Connect the machine to ChatGPT once, from the ChatGPT desktop app.

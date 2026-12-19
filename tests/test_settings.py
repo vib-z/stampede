@@ -65,7 +65,8 @@ class Settings(unittest.TestCase):
     def test_defaults_are_todays_values(self):
         s = self.load()
         self.assertEqual(s.values, {
-            'backend': 'tui', 'jobs_root': '~/code/herdr-jobs', 'trust_root': '~/code', 'lead.kind': 'claude', 'lead.forbid': [],
+            'backend': 'tui', 'jobs_root': '~/code/herdr-jobs', 'trust_root': '~/code', 'profile.codex': '', 'profile.claude': '',
+            'lead.kind': 'claude', 'lead.forbid': [],
             'lead.claude.model': 'claude-opus-5-5', 'lead.claude.effort': 'xhigh',
             'lead.codex.model': 'gpt-6.3-astra', 'lead.codex.effort': 'xhigh',
             'lead.allow': [], 'dev.pstack': True, 'workers.forbid': [], 'workers.max_effort': '',
@@ -108,7 +109,9 @@ class Settings(unittest.TestCase):
                           'timeouts.hc_call': 'set', 'timeouts.hold_settle': 'default'})
 
     def test_every_environment_name(self):
-        for name, key, text, value in (('FLEET_LEAD_KIND', 'lead.kind', 'codex', 'codex'),
+        for name, key, text, value in (('CODEX_HOME', 'profile.codex', '/work', '/work'),
+                                       ('CLAUDE_CONFIG_DIR', 'profile.claude', '/work', '/work'),
+                                       ('FLEET_LEAD_KIND', 'lead.kind', 'codex', 'codex'),
                                        ('FLEET_ASK_CMD', 'ask.command', 'ask-me now', 'ask-me now'),
                                        ('FLEET_JOBS_ROOT', 'jobs_root', '~/j', '~/j'),
                                        ('FLEET_TRUST_ROOT', 'trust_root', '~/t', '~/t'),
@@ -120,7 +123,7 @@ class Settings(unittest.TestCase):
                 s = self.load({name: text})
                 self.assertEqual((s.get(key), s.source(key)), (value, 'env:' + name))
                 self.assertEqual(self.load({name: ''}).source(key), 'default', 'an empty one means unset')
-        self.assertEqual(set(st.ENV), {'FLEET_LEAD_KIND', 'FLEET_LEAD_FORBID', 'FLEET_LEAD_ALLOW', 'FLEET_ASK_CMD', 'FLEET_JOBS_ROOT', 'FLEET_TRUST_ROOT',
+        self.assertEqual(set(st.ENV), {'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'FLEET_LEAD_KIND', 'FLEET_LEAD_FORBID', 'FLEET_LEAD_ALLOW', 'FLEET_ASK_CMD', 'FLEET_JOBS_ROOT', 'FLEET_TRUST_ROOT',
                                        'STAMPEDE_MAX_HELPERS', 'STAMPEDE_TAB_PANES'})
 
     def test_the_lead_model_and_effort_set_the_pair_of_the_cli_their_model_names(self):
@@ -188,6 +191,14 @@ class Settings(unittest.TestCase):
                          ('~/code/herdr-jobs', st.DEFAULTS['ask.command'], 2))
         self.write('user', 'jobs_root = "~/elsewhere"\n')
         self.assertEqual(self.load().source('jobs_root'), 'user')
+
+    def test_neither_a_repo_nor_a_relative_path_can_select_an_account(self):
+        self.write('repo', '[profile]\ncodex = "/repo"\nclaude = "/repo"\n')
+        found = self.load(sets=['profile.codex=relative', 'profile.claude="/path\\nother"'])
+        self.assertEqual(found.profile_env(), {})
+        self.assertEqual(len(found.problems), 4)
+        self.assertIn('never from a repo', found.problems[0])
+        self.assertIn('absolute path', found.problems[2])
 
     def test_xdg_config_home_moves_the_user_file(self):
         xdg = self.dir / 'xdg'

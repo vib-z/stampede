@@ -312,6 +312,16 @@ class Outcomes(unittest.TestCase):
                     continue
                 command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
                 self.assertIn(f'If this job is coding work (a feature, a fix, a refactor or a code review), load it first with {command} ', brief)
+                if job.lead_kind == 'codex':
+                    home = 'CODEX_HOME=' + str(job.codex_home)
+                    if job.on_rex:
+                        self.assertIn(home, job.rex_block(Job.LEAD)['argv'])
+                    elif job.on_core:
+                        (run,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
+                        self.assertIn(home, run)
+                    else:
+                        self.assertTrue(any('--env ' + home in c for c in job.herdr_calls()
+                                            if c.startswith(('pane split ', 'tab create '))))
                 if job.on_rex and job.lead_kind == 'claude':
                     self.assertIn(f'--model {LEAD_MODEL} --effort low', ' '.join(job.rex_block(Job.LEAD)['argv']))
                     continue

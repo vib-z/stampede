@@ -222,6 +222,7 @@ def launch_env(job, key=None):
     env = ['/usr/bin/env'] + [part for name in (*HERDR_IDS, 'XDG_CONFIG_HOME') for part in ('-u', name)]  # the caller's config, not the core's
     env += ['PATH=' + os.environ.get('PATH', ''), 'STAMPEDE_JOB_KEY=' + (key or job_.core_key(job))]
     env += [name + '=' + os.environ[name] for name in (*CONFIG_KEYS, 'XDG_CONFIG_HOME') if os.environ.get(name)]
+    env += [name + '=' + value for name, value in job_.profile_env(job).items()]
     owner = job_.job_owner(job)
     return env + (['HERDR_EVENTS_OWNER=' + owner] if owner else [])
 

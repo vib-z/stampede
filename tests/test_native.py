@@ -38,6 +38,20 @@ class NativeCase(CoreCase):
 
 
 class New(NativeCase):
+    def test_reopen_looks_for_the_session_in_the_same_profile_it_launches(self):
+        home = self.root / 'team home'
+        with mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': str(home)}):
+            job = self.started()
+        session = self.option(self.runs()[0], '--session-id')
+        folder = home / 'projects/project'
+        folder.mkdir(parents=True)
+        (folder / (session + '.jsonl')).write_text('{}\n')
+        hcapi_.hc('kill', 't1')
+        result = self.cli('reopen', job, env={'CLAUDE_CONFIG_DIR': '/different'})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.option(self.runs()[-1], '--resume'), session)
+        self.assertIn('CLAUDE_CONFIG_DIR=' + str(home), self.runs()[-1])
+
     def test_the_lead_is_a_root_with_the_space_labels_and_no_follower(self):
         job = self.started()
         self.assertEqual(len(self.runs()), 1)
