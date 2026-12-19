@@ -427,6 +427,30 @@ def mcp_skipped(agent):
 STARTED_NOTHING = ('pane_not_at_prompt', 'agent_name_taken', 'pane_not_found')  # Herdr's answers to an agent start that started no agent
 
 
+def shell_env(job):
+    """A profiled TUI lead needs the same owner record when it starts its own helpers."""
+    env = job_.profile_env(job)
+    if env:
+        env['HERDR_EVENTS_DIR'] = str(job_.events_dir().absolute())
+    return env
+
+
+def profile_pane(job, pane, cwd=None):
+    """Herdr takes --env only when it opens a shell. Leave the supplied pane and its environment alone."""
+    profile = shell_env(job)
+    if not profile:
+        return pane
+    if not cwd:
+        anchor = herdrapi_.herdr('pane', 'get', pane)['pane']
+        cwd = anchor.get('foreground_cwd') or anchor['cwd']
+    return herdrapi_.herdr('pane', 'split', '--pane', pane, '--direction', 'right', '--cwd', str(cwd), '--no-focus',
+                            *env_flags(profile))['pane']['pane_id']
+
+
+def env_flags(profile):
+    return [part for name, value in profile.items() for part in ('--env', name + '=' + value)]
+
+
 def launch(agent, kind, pane, args):
     """Start an agent in its pane; True when it is held at a startup dialog. Herdr answers agent_not_ready
     when a dialog is up during start (the name stays usable), or reports blocked once it is up. Herdr may call

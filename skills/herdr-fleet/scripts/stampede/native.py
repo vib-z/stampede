@@ -797,7 +797,7 @@ def reopen(job, fresh=False, prompt=False, rerun=False):
         skips = {}
         for n in order:
             name, session = n['name'], n.get('session') or ''
-            resume = n.get('kind') == 'claude' and not fresh and session and agents_.claude_session_file(session)
+            resume = n.get('kind') == 'claude' and not fresh and session and agents_.claude_session_file(job, session)
             resumes[name] = resume
             skips[name] = agents_.reopen_skip(n, resume, finished, fresh, rerun)
         candidates = list(agents_.reopen_candidates(order, live_nodes, running, resumes, requests, skips, finished))

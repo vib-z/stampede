@@ -38,23 +38,9 @@ def stamp():
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def record_path(job):
-    """Outside the job folder and the repo, which the job's agents write: <HERDR_EVENTS_DIR>/gates/<the job's key>.json."""
-    return job_.events_dir() / 'gates' / (job_.job_key(job) + '.json')
-
-
-def recorded(job):
-    """The job's record as new wrote it, or {} (none, or one naming another folder)."""
-    try:
-        found = json.loads(record_path(job).read_text())
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) and found.get('job') == str(Path(job).absolute()) else {}
-
-
 def of(job):
     """name -> (on, source) for this job, from its record; every gate on for a job without one (made before gates)."""
-    found = recorded(job)
+    found = job_.owner_record(job)
     if not found:
         return {name: (True, 'no record: all on') for name in names()}
     gates, sources = found.get('gates') or {}, found.get('sources') or {}
@@ -70,10 +56,15 @@ def begin(job, settings, repo):
     job = Path(job).absolute()
     gates = {name: settings.get('gates.' + name) for name in names()}
     sources = {name: settings.source('gates.' + name) for name in names()}
-    path = record_path(job)
+    path = job_.record_path(job)
     path.parent.mkdir(parents=True, exist_ok=True)
     branches = default_branch(repo) if gates['push_default_branch'] else {}
-    path.write_text(json.dumps({'job': str(job), 'gates': gates, 'sources': sources, 'default_branch': branches}) + '\n')
+    profile = settings.profile_env()
+    if profile:
+        (job / 'profile').touch()  # a missing owner record must never switch this job to the default account
+    sources.update({key: settings.source(key) for key in settings_.PROFILE.values()})
+    path.write_text(json.dumps({'job': str(job), 'gates': gates, 'sources': sources, 'default_branch': branches,
+                                'profile': profile}) + '\n')
     for name in names():
         if not gates[name]:
             base_.append(job / 'gates.log', f'{stamp()} OFF {name} ({sources[name]})')
@@ -158,6 +149,10 @@ def overlay(settings, job):
     values, sources = dict(settings.values), dict(settings.sources)
     for name, (on, source) in of(job).items():
         values['gates.' + name], sources['gates.' + name] = on, source if source.startswith('no record') else source + ', at new'
+    profile = job_.profile_env(job)
+    saved = job_.owner_record(job).get('sources', {})
+    for name, key in settings_.PROFILE.items():
+        values[key], sources[key] = profile.get(name, ''), saved.get(key, 'default') + ', at new'
     return settings_.Settings(values, sources, settings.problems, settings.files, settings.environment, settings.exported)
 
 
@@ -266,7 +261,7 @@ def ask_line(job, kind, sha, action, pr=None):
 
 def default_branches(job, remote, url=None):
     """The job's record from new, else refs/remotes/<remote>/HEAD (the whole name after the prefix), else main and master."""
-    saved = recorded(job).get('default_branch') or {}
+    saved = job_.owner_record(job).get('default_branch') or {}
     for name in (remote, url):
         if name and isinstance(saved.get(name), str):
             return [saved[name]]

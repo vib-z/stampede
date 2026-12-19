@@ -6,7 +6,7 @@ description: The front door for stampede, from any project chat (Claude desktop,
 # stampede (front door)
 
 Hand a big ask to a lead and relay between owner and lead. Never run the job yourself.
-Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). Go by each line's first word, or `--json` where a command has it.
+See [CLI](../../docs/CLI.md). Read each line's first word, or use `--json`.
 
 ## Steps
 
@@ -17,14 +17,14 @@ Every command's flags, lines and exit codes: [docs/CLI.md](../../docs/CLI.md). G
 5. **Start the lead**, one line of these:
 
 ```bash
-stampede new --file "$ASK"                     # in a Herdr pane of the project's workspace: the owner watches the lead's pane
+stampede new --file "$ASK"                     # inside Herdr, owner watches the lead
 P=$(herdr workspace create --cwd "$R" --label <job> --no-focus | jq -r .result.root_pane.pane_id)
 stampede new --file "$ASK" --pane "$P" --name <job> --front-door            # outside Herdr, on the Herdr TUI
 stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # outside Herdr, on Herdr Core
 ```
 
    - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md): it finds `rex` off PATH too), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
-   - `--lead <kind>` or `--lead-effort <e>` only when the owner asks for one; else the settings decide.
+   - Pass `--lead <kind>` or `--lead-effort <e>` on request. For an account, use [`--set profile.codex=<folder>` or `profile.claude`](../../docs/CONFIGURE.md#account-folders).
    - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
    - `--dashboard` only if the owner asks for a Faceplate board.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).

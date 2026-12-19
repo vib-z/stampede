@@ -91,7 +91,7 @@ def pstack():
         return [check('pstack', 'ok', 'pstack is switched off for coding jobs (dev.pstack = false)')]
     if kind not in pstack_.NAMES:
         return [check('pstack', 'ok', f'pstack is for a Claude or Codex lead; a {kind} lead (lead.kind) runs coding jobs without it')]
-    found = pstack_.find(kind, here)
+    found = pstack_.find(kind, here, loaded.profile_env())
     if found:
         return [check('pstack', 'ok', f'pstack for coding jobs: {found.how}, for a {pstack_.NAMES[kind]} lead')]
     return [check('pstack', 'warn', f'pstack is not installed for a {pstack_.NAMES[kind]} lead, so coding jobs run without it',

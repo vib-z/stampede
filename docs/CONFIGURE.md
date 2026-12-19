@@ -3,6 +3,7 @@
 This page lists every setting, its default and where to change it.
 A setting changes how stampede behaves. Each one has a default, the value it takes when you set nothing, so you need to set none.
 
+- [Account folders](#account-folders)
 - [Effort: the default, and how to change it](#effort-the-default-and-how-to-change-it)
 - [Every key, with its default](#every-key-with-its-default)
 - [Environment only, with defaults](#environment-only-with-defaults)
@@ -31,17 +32,38 @@ stampede new --file ask.md --set helpers.max=6 --set lead.kind=codex
 **What a job remembers.** `stampede new` saves the settings it worked out, with the layer of each value, in `<job>/settings.json`. Every later command of that job reads them there.
 Anything not saved then follows your current config. A later command's own `--set` still wins for that command, and `<job>/max-helpers` for its job.
 
-**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `gates.` key, every `dashboard.` key and every `finish.` key are yours alone to set.
+**User-only settings.** `jobs_root`, `trust_root`, `ask.command`, `lead.allow`, `lead.forbid`, `workers.forbid`, `workers.max_effort`, `backend`, every `profile.` key, every `gates.` key, every `dashboard.` key and every `finish.` key are yours alone to set.
 stampede reads these only from your file, the environment or a flag. It skips each one in a repo's `.stampede.toml`, with a problem line. It never saves them in `settings.json`, because the job's agents can write that file.
 
 **Model lists.** The lists match exact model names. stampede refuses a model in `lead.forbid` even when it is also in `lead.allow`. Use these lists for your own choices, for example to let only Claude Opus 5.5, Claude Fable 5.2, GPT-6.2 Sol and GPT-6.2 Astra lead.
-A job's gates are fixed at `stampede new`, in the owner-side record ([Safety](SAFETY.md)). The lists and the other user-only settings follow your live config at every command.
+A job's gates and account folders are fixed at `stampede new`, in the owner-side record ([Safety](SAFETY.md)). The lists and the other user-only settings follow your live config at every command.
 
 **Reopen checks the rules too.** Before a reopen (plain or `--fresh`) starts anything, stampede checks the recorded model and effort of each agent it would start again against your current `lead.allow`, `lead.forbid`, `workers.forbid` and `workers.max_effort`.
 If either lead list is set, reopen refuses when the job has no recorded lead, and checks the recorded model of a lead it would restart. It does not check agents still running, or plain programs.
 An older TUI `reopen.sh` still works as it was written, without this check. Run `herdr-reopen-snapshot` to write a new one that checks.
 
 **Problems.** `stampede config show` names each problem and exits 1. stampede skips unknown keys, values of the wrong type or outside a key's choices, and files that do not parse. `stampede new` refuses to start a job while there is a config problem (exit 2).
+
+## Account folders
+
+Use a separate sign-in folder for each account. Sign in with the CLI first. For example, if your work account uses `~/.codex-work`, choose it for one Rex job with:
+
+```bash
+stampede new --rex --file ask.md --lead codex --set profile.codex=~/.codex-work
+```
+
+To use that account by default, put these lines in your own `~/.config/stampede/config.toml`. Omit either line to leave that CLI alone.
+
+```toml
+[profile]
+codex = "~/.codex-work"
+claude = "~/.claude-work"
+```
+
+- Give an absolute path or a path starting with `~/`. On the computer that runs `new`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` override the file. A `--set` on `new` wins over both. To pick the usual personal folders explicitly, use `--set profile.codex=~/.codex` and `--set profile.claude=~/.claude`.
+- With no selection, each CLI keeps its usual environment. A selection applies to the lead, workers, reviewers and restarts, including reopen where supported. Each CLI reads its own folder. Other CLIs keep their own sign-ins.
+- Check `stampede config show --job <job>` for the saved paths. The [owner record](SAFETY.md) holds the expanded paths, never sign-in details. The job keeps using those paths if the settings change. Changing the sign-in inside a folder affects every job using it.
+- On the Herdr TUI, a job with an account folder opens a new shell for each agent. Pass the pane to split beside as `--pane`. For a new lead tab, use `--workspace`. Stampede also passes `HERDR_EVENTS_DIR` to each of these shells so helpers can find the owner record. Avoid shell startup commands that overwrite the chosen variables.
 
 ## Effort: the default, and how to change it
 
@@ -75,6 +97,8 @@ A role's effort goes only with its own CLI. With `--kind codex` on a Claude role
 | `backend` | `tui` | | where `stampede new` runs a job given no `--core`, `--rex`, `--pane` or `--workspace`: `tui` (the Herdr TUI; outside a Herdr pane `new` refuses), `core` (Herdr Core), `rex` ([Rex](REX.md), a preview), or `auto` if you ask for it (the TUI inside a Herdr pane, Core anywhere else; never Rex). A flag for another backend wins over it. `stampede config set backend <tui\|core\|rex\|auto>` writes it to your file (user only) |
 | `jobs_root` | `~/code/herdr-jobs` | `FLEET_JOBS_ROOT` | where job folders go: every job folder, on every backend, is `<root>/jobs/<date>-<owner or local>-<slug>`, never in a repo (user only) |
 | `trust_root` | `~/code` | `FLEET_TRUST_ROOT` | the folder your trusted repos sit in. A Core job's repo must sit under it (user only). `herdr-trust` and `herdr-doctor` read only `FLEET_TRUST_ROOT`: if you move the root, export that too |
+| `profile.codex` | `""` | `CODEX_HOME` | [Account folder](#account-folders) for Codex across the job (user only) |
+| `profile.claude` | `""` | `CLAUDE_CONFIG_DIR` | [Account folder](#account-folders) for Claude across the job (user only) |
 | `lead.kind` | `claude` | `FLEET_LEAD_KIND` | the lead's CLI when `stampede new` has no `--lead`: `claude` or `codex` (recommended), or any other agent: on the Herdr TUI one Herdr starts (`herdr agent start --help` lists them), on Herdr Core and Rex one whose CLI is on `PATH`. `--core --relay` takes `claude` or `codex` only, `--fork` `claude` only |
 | `lead.forbid` | `[]` | `FLEET_LEAD_FORBID` (comma-separated) | exact models that may not lead a job. `stampede new` refuses one before it makes anything. Restarting a TUI or Core relay lead with `stampede start` checks the list too (user only) |
 | `lead.allow` | `[]` | `FLEET_LEAD_ALLOW` (comma-separated) | when set, the only exact models that may lead. Checked at `new`, on a lead restart with `start`, and before a reopen starts the lead again (user only) |

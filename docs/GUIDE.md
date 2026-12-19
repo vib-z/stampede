@@ -258,6 +258,7 @@ The agents still work in the repo, and `--add-dir <job>` lets each one write her
 ask.md        your ask, word for word
 settings.json the settings stampede new resolved (not the user-only ones), and the layer that set each; every later
               command of the job reads it (stampede config show --job <job>)
+profile       marks a job with account folders saved in the owner record
 workdir       the repo the agents work in
 lead          the lead's name
 plan.md       the lead's plan
@@ -311,7 +312,7 @@ DELIVERED lead-make-hello-txt-with-hi (inbox file)
 lead-make-hello-txt-with-hi ~/code/herdr-jobs/jobs/2026-10-29-local-make-hello-txt-with-hi
 ```
 
-Inside Herdr, `--workspace` defaults to the current workspace, and the lead gets a new `lead` tab. `--pane <id>` puts it in an empty pane instead, and `--name <slug>` names the job.
+Inside Herdr, `--workspace` defaults to the current workspace, and the lead gets a new `lead` tab. `--name <slug>` names the job. With `--pane <id>` the lead uses that empty pane. If the job has [account folders](CONFIGURE.md#account-folders), it opens a new pane beside it instead.
 A front door outside Herdr has no current workspace: for the Herdr TUI it passes `--workspace` or `--pane`, and for Herdr Core `--core`.
 With none of them, `new` refuses and makes nothing ([skills/stampede](../skills/stampede/SKILL.md)). Here the chat tells you `lead-make-hello-txt-with-hi` and stops.
 

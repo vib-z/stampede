@@ -51,6 +51,7 @@ def fake_herdr(cwd, status='idle', foreground='', start_error=None, wait_error=N
                       '  "pane list") echo \'{"result":{"panes":[{"cwd":"' + str(cwd) + '"}]}}\';;\n'
                       '  "pane get") echo \'{"result":{"pane":{"pane_id":"\'"$3"\'","cwd":"' + str(cwd) + '"' + live + ',"tab_id":"w9:t1"}}}\';;\n'
                       + refuse +
+                      '  "pane split") echo \'{"result":{"pane":{"pane_id":"w9:p3"}}}\';;\n'
                       '  "tab create") echo \'{"result":{"root_pane":{"pane_id":"w9:p2"}}}\';;\n'
                       '  "agent wait") echo \'{"result":{"agent":{"agent_status":"' + status + '"}}}\';;\n'
                       '  *) echo \'{"result":{}}\';;\nesac\n')
@@ -385,7 +386,7 @@ class Fixes(unittest.TestCase):
         ask = repo.parent / 'ask.md'
         ask.write_text('Fix the login bug\n')
         herdr, log = fake_herdr(repo, status, start_error=start_error, screen=screen)
-        extra = dict(env)
+        extra = {'CODEX_HOME': '', 'CLAUDE_CONFIG_DIR': '', **dict(env)}
         # new writes ~/.config/herdr-events/jobs/<workspace>; keep that off a real home
         if 'HOME' not in extra and not os.environ.get('HOME', '').startswith(tempfile.gettempdir()):
             extra['HOME'] = tempfile.mkdtemp()
@@ -395,6 +396,32 @@ class Fixes(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()):  # new's pstack line
             self.code = cli_.new(ask, 'w9', **kw)
         return out.getvalue(), max((root / 'jobs').iterdir(), key=lambda j: j.stat().st_mtime_ns), log.read_text()
+
+    def test_a_profile_goes_on_the_new_shell_even_when_a_pane_was_given(self):
+        from unittest import mock
+        home = tempfile.mkdtemp()
+        events = home + '/custom events'
+        env = {'HOME': home, 'CLAUDE_CONFIG_DIR': '~/team home', 'CODEX_HOME': '~/codex', 'HERDR_EVENTS_DIR': events}
+        flags = f'--env CODEX_HOME={home}/codex --env CLAUDE_CONFIG_DIR={home}/team home --env HERDR_EVENTS_DIR={events}'
+        _, job, calls = self.run_new('idle', env)
+        tab = next(c for c in calls.splitlines() if c.startswith('tab create '))
+        self.assertIn(flags, tab)
+        herdr, log = fake_herdr(job_.workdir(job))
+        shell = {'HERDR_EVENTS_DIR': tab.partition('--env HERDR_EVENTS_DIR=')[2], 'HOME': home, 'HERDR': herdr}
+        with mock.patch.dict(os.environ, {**shell, 'CLAUDE_CONFIG_DIR': '/different'}):
+            cli_.start(job, 'build-x', 'claude', 'w9:p2', valid_brief(job))
+        self.assertIn(flags, next(c for c in log.read_text().splitlines() if c.startswith('pane split --pane w9:p2 ')))
+        self.assertIn('agent start build-x --kind claude --pane w9:p3 ', log.read_text())
+        _, _, calls = self.run_new('idle', env, pane='w9:p1')
+        self.assertIn(flags, next(c for c in calls.splitlines() if c.startswith('pane split --pane w9:p1 ')))
+        self.assertIn('agent start lead-fix-login-bug --kind claude --pane w9:p3 ', calls)
+
+    def test_a_profile_with_a_multiline_events_folder_starts_the_lead(self):
+        home = tempfile.mkdtemp()
+        events = home + '/events\narchive'
+        _, job, calls = self.run_new('idle', {'HOME': home, 'CODEX_HOME': '~/work', 'HERDR_EVENTS_DIR': events})
+        self.assertIn('--env HERDR_EVENTS_DIR=' + events, calls)
+        self.assertTrue((job / 'briefs/lead-fix-login-bug.md').is_file())
 
     def test_new_puts_the_job_under_the_jobs_root_and_keeps_the_repo_as_cwd(self):
         from datetime import date
@@ -492,6 +519,24 @@ class CleanRoomTui(unittest.TestCase):
         with mock.patch.dict(os.environ, {'HERDR': herdr}), contextlib.redirect_stdout(io.StringIO()):
             cli_.start(job, 'design-a', kind, 'w9:p3', str(brief), room=str(room))
         return log.read_text() if log.exists() else ''
+
+    def test_a_refused_room_with_an_account_opens_no_pane(self):
+        from unittest import mock
+        job = job_with([('lead-demo', 'claude')])
+        room = Path(tempfile.mkdtemp()).resolve()
+        herdr, log = fake_herdr(room)
+        with mock.patch.dict(os.environ, {'HERDR': herdr, 'HERDR_EVENTS_DIR': str(job.parent / 'events')}):
+            record = job_.record_path(job)
+            record.parent.mkdir(parents=True)
+            record.write_text(json.dumps({'job': str(job), 'profile': {'CODEX_HOME': '/work'}}))
+            brief = valid_brief(job, 'design-a')
+            with self.assertRaisesRegex(ValueError, 'outside the room'):
+                cli_.start(job, 'design-a', 'claude', 'w9:p2', brief, room=room, reports=['../elsewhere'])
+            (room / 'unrelated').touch()
+            with self.assertRaisesRegex(ValueError, 'not empty'):
+                cli_.start(job, 'design-a', 'claude', 'w9:p2', brief, room=room)
+        self.assertNotIn('pane split', log.read_text() if log.exists() else '')
+        self.assertFalse((job / 'rooms.json').exists())
 
     def test_a_room_agent_starts_in_its_pane_with_its_copy_and_no_job_folder(self):
         job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])

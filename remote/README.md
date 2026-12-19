@@ -4,6 +4,7 @@ A front door is anything that can run a command on the machine where Herdr runs:
 
 ## Do
 - Write the ask word for word to a file, then start the lead.
+- If the owner chooses an account, pass its [folder](../docs/CONFIGURE.md#account-folders) to `new` on the machine running the job. The choice covers the whole job.
 - Tell the owner the lead's name and where its plan will be, then stop.
 - When the owner asked to see the plan first, start with review and use the share-plan skill.
 - Pass on the owner's answers to the lead in their words; never answer for them.

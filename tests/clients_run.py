@@ -191,8 +191,13 @@ class Job:
     def lead_env(self):
         """The lead's environment: its Herdr pane on the TUI; on Core what launch_env gives its terminal."""
         if self.backend == 'tui':
-            return {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
-                    'HERDR_WORKSPACE_ID': self.WS}
+            env = {**self.base, 'HERDR_ENV': '1', 'HERDR_PANE_ID': f'{self.WS}:p1', 'HERDR_TAB_ID': f'{self.WS}:t1',
+                   'HERDR_WORKSPACE_ID': self.WS}
+            if (self.job / 'profile').exists():
+                del env['HERDR_EVENTS_DIR']  # only the front door knew it before Herdr opened the lead's shell
+                shell = next(c for c in self.herdr_calls() if c.startswith(('pane split ', 'tab create ')) and ' --env ' in c)
+                env.update(part.split('=', 1) for part in shell.split(' --env ')[1:])
+            return env
         owner = (self.job / 'owner').read_text().strip() if (self.job / 'owner').is_file() else ''
         mine = {'STAMPEDE_JOB_KEY': self.key, **({'HERDR_EVENTS_OWNER': owner} if owner else {})}
         if self.on_rex:
@@ -319,8 +324,9 @@ class Job:
     def plant_pstack(self):
         """pstack as its plugin is recorded for this job's lead CLI (tests/test_pstack.py covers every other way)."""
         if self.lead_kind == 'codex':
-            (self.home / '.codex').mkdir(parents=True, exist_ok=True)
-            (self.home / '.codex/config.toml').write_text('[plugins."pstack@pstack-claude"]\nenabled = true\n')
+            self.codex_home = self.home / 'work codex'
+            self.codex_home.mkdir(parents=True, exist_ok=True)
+            (self.codex_home / 'config.toml').write_text('[plugins."pstack@pstack-claude"]\nenabled = true\n')
         else:
             (self.home / '.claude/plugins').mkdir(parents=True, exist_ok=True)
             (self.home / '.claude/plugins/installed_plugins.json').write_text(json.dumps(
@@ -356,6 +362,8 @@ class Job:
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
         lead += ('--dashboard',) if dashboard else ()
+        if dashboard and self.lead_kind == 'codex':
+            lead += ('--set', 'profile.codex=~/work codex')
         if self.on_rex:  # every client asks for Rex with --rex, and names the repo
             self.front('new', 'new', '--rex', '--file', ask, '--cwd', self.repo, '--name', self.NAME, *lead)
             return

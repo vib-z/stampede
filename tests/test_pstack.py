@@ -7,7 +7,7 @@ os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release f
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_choices import Choices, LEAD  # noqa: E402  a scratch HOME, repo and fake Herdr Core
-from stampede import pstack as pstack_, settings as settings_, agents as agents_, corebrief as corebrief_, doctor as doctor_  # noqa: E402
+from stampede import pstack as pstack_, gates as gates_, settings as settings_, agents as agents_, corebrief as corebrief_, doctor as doctor_  # noqa: E402
 
 CLAUDE, CODEX = 'pstack@pstack-claude', 'pstack@pstack-claude'
 INSTALL = 'claude plugin marketplace add michael-denyer/pstack-claude && claude plugin install pstack@pstack-claude'
@@ -187,23 +187,17 @@ class Brief(Choices, Homes):
                     self.config('[dev]\npstack = false\n')
                 self.assertEqual(self.brief(), without)
 
-    def test_on_herdr_core_the_caller_s_own_config_folders_are_not_the_lead_s(self):
-        """A Core terminal gets the core's environment, never the caller's CLAUDE_CONFIG_DIR or CODEX_HOME (launch_env passes
-        neither): so a Core job looks in the default folders, and a TUI job, whose lead shares the caller's, in the caller's."""
+    def test_the_brief_follows_the_job_even_when_the_caller_changes_accounts(self):
         elsewhere = self.home / 'elsewhere'
         self.claude_plugin(root=elsewhere / 'claude')
         self.codex_plugin(root=elsewhere / 'codex')
         env = {'CLAUDE_CONFIG_DIR': str(elsewhere / 'claude'), 'CODEX_HOME': str(elsewhere / 'codex')}
-        with mock.patch.dict(os.environ, env):
-            self.assertIn('/pstack:poteto-mode', self.brief(), 'the Herdr TUI: the caller\'s folder')
-            self.assertIn('$pstack:poteto-mode', self.brief(kind='codex'))
-            for backend in ('native', 'core'):
-                with self.subTest(backend=backend):
-                    (self.job_folder / 'backend').write_text(backend + '\n')
-                    self.assertNotIn('poteto-mode', self.brief(key='hc-0123456789ab'))
-                    self.assertNotIn('poteto-mode', self.brief(key='hc-0123456789ab', kind='codex'))
-            self.claude_plugin()  # the default folder, where a Core lead looks
-            self.assertIn('/pstack:poteto-mode', self.brief(key='hc-0123456789ab'))
+        gates_.begin(self.job_folder, settings_.load(env=env), self.repo)
+        for backend in ('tui', 'native', 'core', 'rex'):
+            with self.subTest(backend=backend):
+                (self.job_folder / 'backend').write_text(backend + '\n')
+                self.assertIn('/pstack:poteto-mode', self.brief())
+                self.assertIn('$pstack:poteto-mode', self.brief(kind='codex'))
 
     def test_a_repo_file_switches_it_off_for_every_job_there(self):
         (self.repo / '.stampede.toml').write_text('[dev]\npstack = false\n')
@@ -264,13 +258,12 @@ class New(Choices, Homes):
                 self.assertEqual((code, err), (0, ''))
                 self.assertNotIn('poteto-mode', (self.job / 'briefs' / (LEAD + '.md')).read_text())
 
-    def test_on_core_pstack_only_in_the_caller_s_own_folder_is_missing_for_the_lead(self):
+    def test_the_core_lead_uses_the_same_claude_folder_as_the_pstack_check(self):
         self.claude_plugin(root=self.home / 'mine')
         code, _, err = self.new('--core', env={'CLAUDE_CONFIG_DIR': str(self.home / 'mine')})
-        self.assertEqual((code, err), (0, self.note()))
-        self.assertNotIn('poteto-mode', (self.job / 'briefs' / (LEAD + '.md')).read_text())
-        (lead,) = [run for run in self.calls('run') if self.labels(run).get('stampede.role') == 'lead']
-        self.assertFalse([part for part in lead if part.startswith('CLAUDE_CONFIG_DIR=')], 'and the lead does not get that folder')
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('/pstack:poteto-mode', (self.job / 'briefs' / (LEAD + '.md')).read_text())
+        self.assertIn('CLAUDE_CONFIG_DIR=' + str(self.home / 'mine'), self.lead_run())
 
     def test_a_start_that_failed_says_nothing_about_pstack(self):
         for relay in ((), ('--relay',)):

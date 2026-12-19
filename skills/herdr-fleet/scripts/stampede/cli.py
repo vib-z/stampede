@@ -10,10 +10,8 @@ from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcap
 
 def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yolo_in=None, cwd=None, tab=None, parent=None,
           outlive=False, program=(), room=None):
-    """Start one agent and record it: in an existing pane at its shell prompt, then send its brief pointer (TUI); or in a
-    Herdr Core terminal with its brief pointer as the first prompt (a Core job). A native job: core_native.start.
-    room: a clean-room worker's folder (room.prepare), made only once every other check passed; it gets the room's copy
-    of its brief, the room's REPORT.md unless reports names one, and never the job folder."""
+    """Start one agent and record it in a TUI pane, a Rex pane or a Herdr Core terminal.
+    A clean-room worker gets its brief and report inside the room and never the job folder."""
     from . import handed as handed_, relay as relay_
     brief = str(Path(brief).expanduser()) if brief else brief  # once: every check and read below takes this path
     backend = job_.backend(job)
@@ -62,6 +60,11 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     if kind in ('hermes', 'kimi') and not lead:
         raise ValueError(f'{kind} runs only as a handed agent of a Herdr Core job (start --pane in a job made with new --core), '
                          'whose follower tells its turns; on a Herdr TUI job start it by hand')
+    if room is not None and job_.profile_env(job):  # refuse before opening a shell, then check again on entry
+        tui_.pane_room(pane, room)
+        room_.report_paths(room, reports)
+        room_.checked_brief(job, room, brief)
+    pane = tui_.profile_pane(job, pane)
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal
     before = (room_.of(job, agent), hooks.read_text() if hooks.is_file() else None)
@@ -252,7 +255,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     def made(repo, code=None):
         """new ended well (exit 0), its lead launched: with pstack on and missing, the one line that says so. Never with
         a refusal, which stays one line, nor after a start that failed, whose line says nothing runs."""
-        note = '' if code else pstack_.missing(settings, kind, repo, core or rex)
+        note = '' if code else pstack_.missing(settings, kind, repo)
         if note:
             print(note, file=sys.stderr)
         return code
@@ -297,9 +300,11 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     if info:
+        pane = tui_.profile_pane(job, pane, repo)
         herdrapi_.herdr('tab', 'rename', info['tab_id'], 'lead')
     else:
-        pane = herdrapi_.herdr('tab', 'create', '--workspace', workspace, '--cwd', str(repo), '--label', 'lead', '--no-focus')['root_pane']['pane_id']
+        pane = herdrapi_.herdr('tab', 'create', '--workspace', workspace, '--cwd', str(repo), '--label', 'lead', '--no-focus',
+                               *tui_.env_flags(tui_.shell_env(job)))['root_pane']['pane_id']
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
     brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, dashboard=dashboard))
@@ -540,7 +545,7 @@ def parse_and_run(argv):
     p.add_argument('--dashboard', action='store_true', help='make a Faceplate board for this job and have the lead add relevant panels '
                    '(default: no board). Open it with stampede dashboard <job>')
     p.add_argument('--review', action='store_true', help='the owner sees the plan first: no worker starts before stampede approve')
-    p.add_argument('--pane', help="an existing empty pane for the lead (a fresh workspace's root pane); its tab becomes lead")
+    p.add_argument('--pane', help="the lead's pane (with account folders, split beside it). Its tab becomes lead")
     p.add_argument('--fork', metavar='SESSION_ID', help='start the lead as a fork of this Claude session (the chat that planned the job)')
     p.add_argument('--front-door', action='store_true', help='a chat outside Herdr stays the owner\'s only contact: the lead posts to <job>/outbox '
                    'and the chat reads it with stampede wait (with --core: a native job only, not --relay)')
@@ -558,8 +563,7 @@ def parse_and_run(argv):
                    'cursor, hermes or kimi to Herdr TUI panes with start --pane')
     p.add_argument('--space', help='with --core: the space\'s name (default: the job\'s name)')
     p.add_argument('--max-helpers', type=int, help='with --core: helpers running at once (default: the setting helpers.max, 12)')
-    p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='a setting for this job, above every '
-                   'other layer, such as helpers.max=6 (repeatable; saved in <job>/settings.json; stampede config show lists them)')
+    p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='a setting for this job, such as helpers.max=6 or profile.codex=~/.codex-work (repeatable)')
     p.add_argument('--no-gate', action='append', default=[], metavar='NAME', help='switch this gate off for this job only, as '
                    '--set gates.<name>=false (repeatable; logged in <job>/gates.log): ' + ', '.join(gates_.names()))
     p = start_parser = command('start', 'Start a worker in the job, or restart its lead: its brief pointer is its first message.\n'
@@ -572,8 +576,8 @@ def parse_and_run(argv):
     p.add_argument('agent', help='its name, <role>-<scope> in lowercase, such as build-api')
     p.add_argument('--kind', help='its CLI: claude, codex, cursor, hermes or kimi for a worker (see above for where each runs; a lead: see above); default: the '
                    'setting roles.<role>.kind, the role being the name up to its first -, else roles.default.kind')
-    p.add_argument('--pane', help='the Herdr TUI pane (required on the TUI; in a --core --relay job, the pane a cursor, hermes or kimi '
-                   'agent is handed to)')
+    p.add_argument('--pane', help='the Herdr TUI pane (with account folders, split beside it). In a --core --relay job, the pane a cursor, hermes or kimi '
+                   'agent is handed to')
     p.add_argument('--brief', help='its brief file (a worker\'s needs the sections of skills/herdr-fleet/references/brief.md)')
     p.add_argument('--tab', help='workstream tab (default: lead on Rex, main on native Core)')
     p.add_argument('--parent', help='a native job: the agent it runs under (default: the caller, else the lead)')
@@ -830,7 +834,9 @@ def run(a):
     if a.cmd == 'dashboard':
         return dashboard_.main(a.text, a.json, a.job)
     for pair in getattr(a, 'set', None) or []:
-        settings_.parse_set(pair)  # a bad pair is refused before anything runs
+        key, _ = settings_.parse_set(pair)
+        if a.cmd == 'start' and key in settings_.PROFILE.values():
+            raise ValueError(f'{key} applies to the whole job. Set it at stampede new')
     settings_.SETS[:] = getattr(a, 'set', None) or []
     if a.cmd == 'setup':
         return setup_.main(a)
@@ -953,6 +959,8 @@ def run(a):
         if refusal:
             out_.refuse(refusal)
             return 2
+        for name, value in job_.profile_env(job).items():
+            print(name + '=' + value)
         return 0
     if a.cmd == '_deliver':
         return tui_.deliver(a.job)

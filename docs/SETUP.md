@@ -205,6 +205,8 @@ Without the relay, a missing event plugin is only a warning. So is a missing `FL
 
 ## Your preferences
 
+If you use work and personal accounts on one computer, [set an account folder](CONFIGURE.md#account-folders) in your own config or choose one at `stampede new`. Each folder needs its own sign-in. The setup questions leave these settings alone.
+
 Run this once, after the install:
 
 ```bash
@@ -323,8 +325,7 @@ stampede looks for pstack where each agent program loads it from:
 
 - `poteto-mode` is pstack's entry skill, the one that starts its way of working. Every way of installing pstack brings it.
 - So other installs count too: the plugin from pstack's own home (`pstack@cursor-plugins`), and plain skill folders, such as the ones `npx skills add backnotprop/pstack` makes.
-- `CLAUDE_CONFIG_DIR` and `CODEX_HOME` move the two home folders, as they do for the agent programs.
-- A job on Herdr Core is the exception: a Core terminal gets the core's own environment, never those two variables from your shell. So for a Core job stampede looks in the default folders, `~/.claude` and `~/.codex`, where that lead looks.
+- On every backend, pstack checks the [account folder](CONFIGURE.md#account-folders) for the lead's CLI. `doctor` and `setup` check the default for new jobs. A lead that restarts checks the job's saved choice.
 - pstack for Claude does not reach a Codex lead, nor the other way round: each is checked by itself.
 - A missing pstack never stops a job. `stampede new` prints one line with the install command, and `stampede doctor` shows a `warn`.
 - To stop both lines, switch pstack off: `stampede setup --pstack no`.
