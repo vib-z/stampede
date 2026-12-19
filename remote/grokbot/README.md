@@ -39,6 +39,6 @@ ssh <host> 'stampede setup --json --pstack yes --review each --yes'  # after the
 - One job that is not coding work: add `--set dev.pstack=false` to its `stampede new`.
 
 ## Run
-Give the bot the skill: [skills/grokbot-herdr/SKILL.md](../../skills/grokbot-herdr/SKILL.md) (its Steps are the per-job steps), with [herdr-fleet](../../skills/herdr-fleet/SKILL.md) beside it for the rules after the hand-off.
+Give the bot the skill: [skills/grokbot-herdr/SKILL.md](../../skills/grokbot-herdr/SKILL.md) (its Steps are the per-job steps), with [fleet](../../skills/herdr-fleet/SKILL.md) beside it for the rules after the hand-off.
 
 `<host>` is the SSH alias from [ssh.md](ssh.md). The rules every front door follows: [README.md](../README.md). The gates: [Safety](../../docs/SAFETY.md).

@@ -1,0 +1,40 @@
+# Your stampede jobs as a live Faceplate board (github.com/vib-z/faceplate): the jobs waiting on you, then every
+# recent job with its state and newest line. stampede dashboard opens it. It names no job: it reads
+# `stampede dashboard --json`, which only reads the job folders under your jobs_root. It has no actions: a gate
+# still takes your yes where the job asked it.
+title = "stampede"
+refresh_every = "10s"
+
+[[source]]
+id = "jobs"
+exec = ["stampede", "dashboard", "--json"]
+
+[[panel]]
+id = "needs"
+title = "Waiting on you"
+source = "jobs"
+kind = "needs"
+items = "jobs"
+fields = { label = "name", state = "state", since = "since", question = "question", where = "folder" }
+
+[[panel]]
+id = "jobs"
+title = "Jobs"
+source = "jobs"
+kind = "agents"
+items = "jobs"
+fields = { label = "name", state = "state", since = "since", last = "msg" }
+
+[[panel]]
+title = "Jobs in detail"
+source = "jobs"
+kind = "table"
+size = "full"
+columns = [
+  { path = "jobs[].name", title = "Job" },
+  { path = "jobs[].state", title = "State" },
+  { path = "jobs[].lead", title = "Lead" },
+  { path = "jobs[].backend", title = "Backend" },
+  { path = "jobs[].owner", title = "Started by" },
+  { path = "jobs[].age", title = "Changed" },
+]

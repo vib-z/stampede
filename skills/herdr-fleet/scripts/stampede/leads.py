@@ -8,7 +8,7 @@ import re, shutil
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from . import tui as tui_
+from . import send as send_, tui as tui_
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class Lead:
 
 def styled(row, code):
     """[(character, on)] for one row of a screen read with its styles: each printed character, and whether the text
-    style SGR code (3 italic, 7 inverse) was on for it. tui.cells does the same for dim."""
+    style SGR code (3 italic, 7 inverse) was on for it. send.cells does the same for dim."""
     out, on, at = [], False, 0
     for found in tui_.ESCAPE.finditer(row):
         out += [(char, on) for char in row[at:found.start()] if char != '\r']
@@ -44,7 +44,7 @@ def styled(row, code):
 
 def plain(screen):
     """The screen's rows as plain text, without trailing spaces."""
-    return [''.join(char for char, _ in tui_.cells(row)).rstrip() for row in screen.splitlines()]
+    return [''.join(char for char, _ in send_.cells(row)).rstrip() for row in screen.splitlines()]
 
 
 def hermes_prompt_empty(screen):

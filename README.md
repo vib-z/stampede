@@ -91,10 +91,10 @@ Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
 - [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md): how to run a job on Herdr Core, without Herdr's tabs and panes, or on Rex, a preview. Jobs use them only when you ask.
 - [Safety](docs/SAFETY.md): every step that needs your yes, and what the code holds.
 - [Configure](docs/CONFIGURE.md): every setting and its default, such as effort (how hard an agent thinks): extra high for the lead, medium for the others, and how to change both.
+- [Dashboard](docs/DASHBOARD.md) shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), stampede's companion project. Request a job board with `stampede new --file ask.md --dashboard`.
 - [Troubleshoot](docs/TROUBLESHOOT.md): each message you may see, its fix, and the FAQ.
 - [Reference](docs/REFERENCE.md): every command and script with its exit codes, how the code is laid out, every doc, and the credits.
-- [Status and roadmap](docs/STATUS.md): what works, how it was tested, and what comes next.
-- [For an agent](USING.md): the one page an agent reads before it runs a job.
-- [Changelog](CHANGELOG.md): what each version shipped.
-- [Contributing](CONTRIBUTING.md): how to help, and how to run the tests.
-- [License](LICENSE): MIT. Made by [vib-z](https://github.com/vib-z), who also makes [faceplate](https://github.com/vib-z/faceplate) and [tremor](https://github.com/vib-z/tremor).
+- [Status and roadmap](docs/STATUS.md): what works, how it was tested, and what comes next. An agent reads [USING.md](USING.md) before it runs a job.
+- [Changelog](CHANGELOG.md) and [Contributing](CONTRIBUTING.md): what each version shipped, and how to help and run the tests.
+- [License](LICENSE): MIT. Made by [vib-z](https://github.com/vib-z) ([@vib_z on X](https://x.com/vib_z)).
+- More from the creator: [faceplate](https://github.com/vib-z/faceplate), [tremor](https://github.com/vib-z/tremor) and [herdr-layouts](https://github.com/vib-z/herdr-layouts).

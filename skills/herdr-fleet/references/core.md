@@ -13,7 +13,7 @@ The shape a client reads, the job folder and every command's output are in [docs
 ## Start the job
 
 ```bash
-stampede new --core --file ask.md [--cwd <repo>] [--name <slug>] [--space <name>] [--lead <cli>] [--max-helpers <n>] [--review] [--fork <session id>] [--front-door]
+stampede new --core --file ask.md [--cwd <repo>] [--name <slug>] [--space <name>] [--lead <cli>] [--max-helpers <n>] [--review] [--dashboard] [--fork <session id>] [--front-door]
 ```
 
 - `--cwd` is the repo (default: the git root here). `--space` names the space; the default is the job's slug.

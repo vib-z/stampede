@@ -17,7 +17,7 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 | script | does | exit |
 |---|---|---|
 | `herdr-trust <dir>` | pre-trusts a repo for Claude and Codex | 0, or 2 refused |
-| `herdr-send <agent> <text>` | prompts an agent and confirms it started: `SUBMITTED` or `FAILED`; refuses a pane you have focused before any key. One exception, set by stampede alone: the lead's own inbox and brief pointer go in while you look at its pane, and a draft there fails the send | 0, 1 failed, 2 usage |
+| `herdr-send <agent> <text>` | prompts an agent and confirms it from the status and the screen: `SUBMITTED` once a turn starts or the text leaves the prompt, a late start too. On an unfocused Claude or Codex prompt, text left there gets Enter again (never a slash command), then ctrl+c and `FAILED`. Refuses a pane you have focused before any key. One exception, set by stampede alone: the lead's own inbox and brief pointer go in while you look at its pane, and a draft there fails the send. For Claude and Codex, a missing or blank last screen read there also stops the send | 0, 1 failed, 2 usage |
 | `herdr-reopen-snapshot <ws> <job dir>` | reads the live workspace (read only) and writes `REOPEN.md` and `reopen.sh` in the job folder: the tabs holding the job's agents (from `agents.tsv`), never another's agent. Given a `--relay` job's `<hc-key>`, it writes that job's record from `agents.tsv` and `core.json` | 0, or 1 with the reason |
 | `<job>/reopen.sh` | recreates the workspace and resumes each agent's session; `--fresh` new sessions, `--prompt` re-sends the briefs, `--into <ws>` adds to an open workspace | 0, 2 a workspace with that label is open or policy refuses an agent, 3 a pane's folder is gone, 4 a tab did not open, 5 the new workspace could not be tagged for its bot, 64 usage |
 | `<job>/reopen.sh` (a Core job) | the same as `stampede reopen <job>`: brings back what is not live from `tree.json`, parents first, under the cap | as `stampede reopen` |
@@ -35,15 +35,17 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 README.md  CHANGELOG.md  CONTRIBUTING.md  RELEASING.md  SECURITY.md  LICENSE  VERSION
 AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plugin.toml
 .github/                issue and pull request templates, workflows/ci.yml (macOS and Linux CI)
-skills/herdr-fleet/     the job: SKILL.md, references/ (core.md: a Core job; core-relay.md: the --relay path;
-                        rex.md: a Rex job; clean-room.md: a rethink run in clean rooms), gemini-status/ (the Gemini extension that gives a Gemini lead a status),
+skills/herdr-fleet/     fleet (SKILL.md), agents/openai.yaml (Codex display name),
+                        references/ (core.md for Core, core-relay.md for --relay, rex.md for Rex),
+                        gemini-status/ (the Gemini extension that gives a Gemini lead a status),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
                         the commands, one module per concern: base, job (the job folder), screen (screen brief
                         to text and PNGs), hcapi (Herdr Core),
                         herdrapi (Herdr), agents (per CLI), leads (one row per CLI that can lead: its flags, first prompt,
                         prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
-                        room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check), gates (stampede merge, the
+                        room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check),
+                        dashboard (stampede dashboard: the job folders as rows, or one job's document and its board, in Faceplate or as text), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml
                         (every key and its default), setup (stampede setup), pstack (pstack for coding jobs:
@@ -57,10 +59,13 @@ skills/stampede/        the front door: "use stampede" in any chat starts a lead
 scripts/stampede        the command (also linked as fleet-job); answers --version and update
 scripts/stampede_update.py   the daily release check and stampede update
 scripts/herdr-plugin-event   the Herdr plugin's event hook
+dashboards/stampede.toml     the Faceplate board stampede dashboard opens (docs/DASHBOARD.md)
+dashboards/job.toml          optional job board for stampede new --dashboard or stampede dashboard <job>
 remote/                 front-door guides
 docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TROUBLESHOOT.md, REFERENCE.md,
                         STATUS.md, LINUX.md, RUNS.md, CLIENTS.md, CLI.md (every command), CLI-JSON.md (--json),
-                        CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), superpowers/specs/ (the design),
+                        CORE-NATIVE.md (a Core job's shape), REX.md (a job on Rex), DASHBOARD.md (the Faceplate board),
+                        superpowers/specs/ (the design),
                         superpowers/plans/ (the build plans), images/
 assets/                 the poster, the teaser and the demo GIF
 site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
@@ -82,6 +87,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/SETUP.md](SETUP.md) | the full setup: installer, unattended agents, the event relay, uninstall |
 | [docs/CORE.md](CORE.md) | running a job on Herdr Core: the tree and the roles, one Core job start to finish, reopen and close |
 | [docs/REX.md](REX.md) | running a job on Rex, a preview: when, its parts, one Rex job start to finish, tell, questions and gates, what is not built yet |
+| [docs/DASHBOARD.md](DASHBOARD.md) | `stampede dashboard`: your jobs, and each job, on a live Faceplate board, how stampede and Faceplate work together, the text it prints without Faceplate, its settings and its JSON |
 | [docs/SAFETY.md](SAFETY.md) | every gate that needs your yes, who records it, and what code holds |
 | [docs/CONFIGURE.md](CONFIGURE.md) | the layers, every key with its default, and the environment-only variables |
 | [docs/TROUBLESHOOT.md](TROUBLESHOOT.md) | each message you may see with its fix, and the FAQ |
@@ -90,7 +96,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/LINUX.md](LINUX.md) | stampede on Linux: what was verified and how, the install, the timers, what differs from macOS, the gaps |
 | [USING.md](../USING.md) | the one page an agent reads first to run a job: start it, the commands that follow, the job folder, the gates |
 | [SKILL.md](../SKILL.md) | the skill entry point, routing each role to its skill |
-| [skills/herdr-fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook, with [failure modes](../skills/herdr-fleet/references/failure-modes.md) [a job on Herdr Core](../skills/herdr-fleet/references/core.md), [a job on Rex](../skills/herdr-fleet/references/rex.md), [a rethink run in clean rooms](../skills/herdr-fleet/references/clean-room.md) and [the earlier `--core --relay` path](../skills/herdr-fleet/references/core-relay.md) |
+| [fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for the [Herdr TUI](../skills/herdr-fleet/references/tui.md), [Herdr Core](../skills/herdr-fleet/references/core.md), [Rex](../skills/herdr-fleet/references/rex.md) and [Core relay](../skills/herdr-fleet/references/core-relay.md), with [failure modes](../skills/herdr-fleet/references/failure-modes.md) |
 | [docs/CLI.md](CLI.md) | every command: its flags, the status words it prints, and the exit codes |
 | [docs/CLI-JSON.md](CLI-JSON.md) | `--json`: the one object each command prints, its status values and facts |
 | [docs/CORE-NATIVE.md](CORE-NATIVE.md) | the shape of a Core job: the tree, labels, messages, events, the job folder and the commands, for a client that draws one |
@@ -108,6 +114,8 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 ## Credits and license
 
 Built on [Herdr](https://herdr.dev) and its agent automation, with [Moshi](https://getmoshi.app/docs/herdr) for the phone. A stream of many small, independent coding tasks fits [herdr-projects](https://github.com/eliasstravik/herdr-projects) better. [tests/fixtures/hc-schema-0.1.20.json](../tests/fixtures/hc-schema-0.1.20.json) is the output of `hc schema` from Herdr Core 0.1.20, which names its licence as Apache-2.0; it is kept unchanged, for the tests only.
+
+The dashboard is drawn by [Faceplate](https://github.com/vib-z/faceplate) (MIT), stampede's companion project by the same maker, [vib-z](https://github.com/vib-z). stampede ships a jobs board and a template for a single job. Only `stampede new --dashboard` asks the lead to add panels.
 
 Product marks: [docs/images/logos/SOURCES.md](images/logos/SOURCES.md). The brand kit, in [site/brand](../site/brand/README.md) with its [visual guide](../site/brand/guide.html), holds the Open gate logo, the Star link, the painterly grounds and the brand guide.
 

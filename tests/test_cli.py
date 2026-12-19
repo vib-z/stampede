@@ -15,7 +15,7 @@ from test_fleet_job import fake_herdr, valid_brief  # noqa: E402
 from quiet import quiet  # noqa: E402
 
 ORDER = ('new', 'start', 'tell', 'ask', 'post', 'wait', 'next', 'tree', 'approve', 'approve-gate', 'gate-ok', 'cancel', 'merge',
-         'finish', 'snapshot', 'reopen', 'close', 'setup', 'config', 'doctor', 'check', 'update')
+         'finish', 'snapshot', 'reopen', 'close', 'dashboard', 'setup', 'config', 'doctor', 'check', 'update')
 HIDDEN = ('hook', 'prepush', '_reopen', '_deliver', '_wake', '_ask', '_rex-event', '_rex-watch')
 
 
@@ -68,7 +68,10 @@ class Cli(unittest.TestCase):
         start = self.stampede('start', '--help').stdout
         for kind in ('claude', 'codex', 'cursor', 'hermes', 'kimi'):
             self.assertIn(kind, start)
-        self.assertIn('nothing is handed to a Herdr\n', self.stampede('new', '--help').stdout.replace('                        ', ''))
+        new = self.stampede('new', '--help').stdout
+        self.assertIn('nothing is handed to a Herdr\n', new.replace('                        ', ''))
+        self.assertIn('stampede new --file ask.md --dashboard', new)
+        self.assertIn('Faceplate', new)
 
     def test_a_missing_job_folder_or_a_folder_with_no_lead_is_named_before_anything_else(self):
         plain = self.home / 'plain'
