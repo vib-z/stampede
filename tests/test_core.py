@@ -151,32 +151,42 @@ class CoreCase(unittest.TestCase):
 
 
 class FakeCoreState(CoreCase):
-    """The helpers above against the fake core, which a detached call a test starts (a prompt check's `hc wait`) can be
-    calling at the same moment."""
-
     @contextlib.contextmanager
     def during_a_call(self):
-        """The body starts once a fake `hc run`, in a thread, holds state.lock with the state it loaded. The call keeps
-        the lock 0.3 s more before it writes that state back: a change made then without the lock is lost."""
+        """Keep the fake's loaded state pending until a helper contends for its lock."""
         spec = importlib.util.spec_from_file_location('fake_hc', FAKE_HC)
         hc = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hc)
-        loaded, command = threading.Event(), hc.command
+        loaded, release = threading.Event(), threading.Event()
+        command, flock = hc.command, fcntl.flock
 
         def held(state, argv):
             command(state, argv)
             loaded.set()
-            time.sleep(0.3)
+            release.wait(20)
+
+        def acquire(lock, flags):
+            try:
+                flock(lock, flags | fcntl.LOCK_NB)
+            except BlockingIOError:
+                release.set()
+                flock(lock, flags)
 
         def call():
             with contextlib.redirect_stdout(io.StringIO()):
                 hc.main(['run', '--bg', '--no-parent', '--cwd', '/tmp', '--', 'x'])
+
         hc.command = held
         fake = threading.Thread(target=call)
         fake.start()
-        self.assertTrue(loaded.wait(20), 'the call never loaded the state')
-        yield
-        fake.join(20)
+        try:
+            self.assertTrue(loaded.wait(20), 'the call never loaded the state')
+            with mock.patch.object(fcntl, 'flock', acquire):
+                yield
+            self.assertTrue(release.is_set(), 'the helper did not wait for the fake Core lock')
+        finally:
+            release.set()
+            fake.join(20)
         self.assertFalse(fake.is_alive(), 'the call never wrote the state back')
 
     def test_a_change_made_while_a_fake_call_runs_is_kept(self):
