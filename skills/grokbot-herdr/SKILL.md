@@ -1,11 +1,11 @@
 ---
 name: grokbot-herdr
-description: "FIRST skill to read whenever a Grok Bot, or any bot outside Herdr, needs Herdr on the owner's machine: connect over SSH, health check, a tagged workspace, a safe stampede start, then act only on the events that come back. Hands off to herdr and fleet."
+description: "Read first when Grok Bot or another bot outside Herdr needs Herdr on the owner's machine. Connect over SSH, check health, tag the workspace, start stampede safely and act only on returned events. Hands off to herdr and fleet."
 ---
 
 # grokbot-herdr: a bot's way into Herdr
 
-For: a bot on its own computer, OUTSIDE Herdr, that starts and relays a stampede job on the owner's machine over SSH.
+Start and relay jobs over SSH from a bot outside Herdr.
 Use before any Herdr work; then [fleet](../herdr-fleet/SKILL.md)'s external-caller rules, `herdr` and moshi-best-practices.
 Every `stampede` command and its output: [docs/CLI.md](../../docs/CLI.md). An event's line may say `fleet-job`: the same command.
 

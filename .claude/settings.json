@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/**/.env*)",
+      "Read(/**/secrets/**)",
+      "Read(/**/secrets.*)",
+      "Read(/**/.secrets*)",
+      "Read(/**/.secrets/**)",
+      "Read(/**/credentials*.json)",
+      "Read(/**/*.pem)",
+      "Read(/**/*.key)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -f*)",
+      "Bash(git clean -df*)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push *--delete *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh release delete *)",
+      "Bash(gh repo deploy-key delete *)",
+      "Bash(gh workflow run pages.yml *)",
+      "Bash(gh release create *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(./install.sh *)",
+      "Bash(bash install.sh *)",
+      "Bash(stampede update *)",
+      "Bash(gh pr merge *)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-stop.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
