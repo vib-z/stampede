@@ -1,6 +1,6 @@
 """Herdr Core support in fleet-job: the job key, the launch environment, new, start and tell on Core, gates, reopen.
 Every Core call goes to tests/fake_hc.py through HC; nothing here starts a program or touches a real core."""
-import contextlib, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, fcntl, hashlib, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -56,24 +56,38 @@ class CoreCase(unittest.TestCase):
             os.environ.pop(name, None)
 
     # the fake core
-    def state(self):
-        path = self.core / 'state.json'
+    @contextlib.contextmanager
+    def core_file(self, session=''):
+        """The fake core's state file, under the fake's own lock: every fake call reads the whole file and writes it back
+        under that lock, so a test that changes it while a detached call runs (a prompt check's `hc wait`) would
+        otherwise have its change written over."""
+        with (self.core / session / 'state.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield self.core / session / 'state.json'
+
+    def state(self, path=None):
+        if path is None:
+            with self.core_file() as path:
+                return self.state(path)
         return json.loads(path.read_text()) if path.is_file() else {'next': 1, 'terminals': {}}
 
     def shape(self, **fields):
-        (self.core / 'state.json').write_text(json.dumps({**self.state(), **fields}))
+        with self.core_file() as path:
+            path.write_text(json.dumps({**self.state(path), **fields}))
 
     def terminal(self, address, **fields):
-        state = self.state()
-        state['terminals'][address].update(fields)
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            state = self.state(path)
+            state['terminals'][address].update(fields)
+            path.write_text(json.dumps(state))
 
     def add_terminal(self, address, **fields):
-        state = self.state()
-        state['terminals'][address] = {'address': address, 'state': 'live', 'turn': 0, 'labels': {}, 'sent': [],
-                                       'status': {'state': 'idle'}, 'status_ms': 1, **fields}   # at rest since long ago
-        state['next'] = max(state['next'], int(address[1:]) + 1)
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            state = self.state(path)
+            state['terminals'][address] = {'address': address, 'state': 'live', 'turn': 0, 'labels': {}, 'sent': [],
+                                           'status': {'state': 'idle'}, 'status_ms': 1, **fields}   # at rest since long ago
+            state['next'] = max(state['next'], int(address[1:]) + 1)
+            path.write_text(json.dumps(state))
 
     def calls(self, verb=None):
         path = self.core / 'calls'
@@ -134,6 +148,58 @@ class CoreCase(unittest.TestCase):
     def entries(self, job):
         path = job / 'core.json'
         return json.loads(path.read_text()) if path.is_file() else {}
+
+
+class FakeCoreState(CoreCase):
+    @contextlib.contextmanager
+    def during_a_call(self):
+        """Keep the fake's loaded state pending until a helper contends for its lock."""
+        spec = importlib.util.spec_from_file_location('fake_hc', FAKE_HC)
+        hc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hc)
+        loaded, release = threading.Event(), threading.Event()
+        command, flock = hc.command, fcntl.flock
+
+        def held(state, argv):
+            command(state, argv)
+            loaded.set()
+            release.wait(20)
+
+        def acquire(lock, flags):
+            try:
+                flock(lock, flags | fcntl.LOCK_NB)
+            except BlockingIOError:
+                release.set()
+                flock(lock, flags)
+
+        def call():
+            with contextlib.redirect_stdout(io.StringIO()):
+                hc.main(['run', '--bg', '--no-parent', '--cwd', '/tmp', '--', 'x'])
+
+        hc.command = held
+        fake = threading.Thread(target=call)
+        fake.start()
+        try:
+            self.assertTrue(loaded.wait(20), 'the call never loaded the state')
+            with mock.patch.object(fcntl, 'flock', acquire):
+                yield
+            self.assertTrue(release.is_set(), 'the helper did not wait for the fake Core lock')
+        finally:
+            release.set()
+            fake.join(20)
+        self.assertFalse(fake.is_alive(), 'the call never wrote the state back')
+
+    def test_a_change_made_while_a_fake_call_runs_is_kept(self):
+        self.add_terminal('t1')
+        with self.during_a_call():
+            self.terminal('t1', status={'state': 'done'})
+        with self.during_a_call():
+            self.shape(ls_error='unavailable')
+        with self.during_a_call():
+            self.add_terminal('t9')
+        state = self.state()
+        self.assertEqual((sorted(state['terminals']), state['terminals']['t1']['status'], state.get('ls_error')),
+                         (['t1', 't2', 't3', 't4', 't9'], {'state': 'done'}, 'unavailable'))
 
 
 class CoreContract(CoreCase):
@@ -498,7 +564,8 @@ class CoreNew(CoreCase):
 
     def tearDown_job(self):
         shutil.rmtree(self.job, ignore_errors=True)
-        (self.core / 'state.json').unlink(missing_ok=True)
+        with self.core_file() as path:
+            path.unlink(missing_ok=True)
 
     def test_events_name_the_key_and_the_lead_terminal_never_the_callers_pane(self):
         with mock.patch.dict(os.environ, {'HERDR_EVENTS_OWNER': 'alpha'}):
@@ -1070,10 +1137,11 @@ class ReviewEndpoint(CoreCase):
     def test_a_fresh_shell_works_on_the_jobs_own_core(self):
         self.make()
         self.assertEqual(json.loads((self.job / 'endpoint').read_text()), {'session': 'isolated', 'socket': ''})
-        state, _ = self.other('isolated')
-        for address in ('t1', 't2'):
-            state['terminals'][address].update(state='finished', reason='host_shutdown')
-        (self.core / 'isolated/state.json').write_text(json.dumps(state))
+        with self.core_file('isolated') as path:
+            state = self.state(path)
+            for address in ('t1', 't2'):
+                state['terminals'][address].update(state='finished', reason='host_shutdown')
+            path.write_text(json.dumps(state))
         with mock.patch.object(relay_, 'acknowledged', return_value=0):
             code, out = self.quiet(relay_.reopen, self.job, lead_only=True)
         self.assertEqual(code, 0, out)
@@ -1391,9 +1459,10 @@ class ReviewSessionKept(CoreCase):
         self.assertEqual(self.quiet(cli_.start, job, 'build-api', 'claude', None, brief)[0], 0)
         session = job_.agent_rows(job)['build-api']['session']
         self.assertEqual(self.entries(job)['build-api']['launches'][session]['proof'], 'ran')
-        state = self.state()
-        del state['terminals']['t1']  # Core no longer keeps its record (swept after 24 h, or removed)
-        (self.core / 'state.json').write_text(json.dumps(state))
+        with self.core_file() as path:
+            state = self.state(path)
+            del state['terminals']['t1']  # Core no longer keeps its record (swept after 24 h, or removed)
+            path.write_text(json.dumps(state))
         if session_file:
             project = self.root / 'home/.claude/projects/-scratch'
             project.mkdir(parents=True)

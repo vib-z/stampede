@@ -1,6 +1,6 @@
 <h1 align="center">stampede</h1>
 
-<p align="center">Stop driving AI agents turn by turn. Give stampede one big task, and a team of agents does it on your computer while you watch and decide.</p>
+<p align="center">stampede helps AI agents work together on a task on your computer.</p>
 
 <p align="center">
   <a href="https://github.com/vib-z/stampede/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vib-z/stampede/actions/workflows/ci.yml/badge.svg"></a>
@@ -14,40 +14,35 @@
 
 ## What it is
 
-You write what you want once, in your own words, and hand it to stampede.
-One AI agent (a program that writes and runs code for you), called the lead, turns it into a plan, a written brief for each helper, a review and a report.
-It runs Claude Code, Codex and Cursor in [Herdr](https://herdr.dev), an app that shows each agent in its own pane (a box in the window), so you can watch. [Rex](docs/REX.md) works too, as a preview.
-The lead brings in more agents only when that helps, and comes back to you only with real questions. By default, nothing is merged, sent or spent until you say yes.
+Describe the job in a file or ask in a [chat that starts jobs for you](docs/GUIDE.md#front-doors), called a front door.
+One agent, the lead, makes a plan and brings in helpers when the work can be split.
+You can watch Claude Code, Codex and Cursor in separate panes in [Herdr](https://herdr.dev), the default terminal app.
+By default, the lead asks a different AI model to review the work.
+If you started in a chat, you get questions and the final report there.
 
 ## What you need
 
-- A Mac or a Linux computer.
+- A Mac or Linux computer with Python 3.9 or later, git, jq and curl.
 - [Herdr](https://herdr.dev/docs/install/) 0.9.4 or later.
-- [Claude Code](https://code.claude.com/docs/en/setup), signed in: it leads the job by default.
-- Python 3.9 or later.
-- git, jq and curl, three small tools for the terminal.
-- Optional: [Codex](https://developers.openai.com/codex/cli), to work beside the lead or [lead a job](docs/GUIDE.md#use-one-job-start-to-finish). Any agent can lead; Claude and Codex are recommended.
-- Optional: [Rex](docs/REX.md) 0.1.0-preview.25 or later, a terminal app with panes, for jobs (a preview). On Linux, start its server. stampede [finds its CLI](docs/REX.md#the-rex-cli) off `PATH`.
+- [Claude Code](https://code.claude.com/docs/en/setup), signed in. It leads by default.
+- You can also use [Codex](https://developers.openai.com/codex/cli) as a helper or [choose another lead](docs/GUIDE.md#use-one-job-start-to-finish).
+- For the [Rex preview](docs/REX.md), use Rex 0.1.0-preview.25 or later. On Linux, start its server.
 
-Also optional: a [phone bot](docs/GUIDE.md#front-doors) that starts jobs, [Herdr Core](docs/CORE.md), another way to run jobs, and [pstack](docs/GUIDE.md#works-well-with) for coding jobs.
-The versions we tested: [docs/SETUP.md](docs/SETUP.md#what-you-need).
+See the [tested versions](docs/SETUP.md#what-you-need) and optional tools such as [pstack](docs/GUIDE.md#works-well-with) for coding jobs.
 
 ## Install
 
-Open a terminal (the app where you type commands), with Herdr open, and run these lines one at a time:
+Open Herdr and run these lines one at a time in a terminal. The first line shows a preview. Type `y` to install.
 
 ```bash
-herdr plugin install vib-z/stampede    # shows a preview and asks y/N
-export PATH="$HOME/.local/bin:$PATH"   # add this line to your shell profile too
-stampede --version                     # 0.3.1
+herdr plugin install vib-z/stampede
+export PATH="$HOME/.local/bin:$PATH"
+stampede --version  # 0.3.1
 stampede doctor
 ```
 
-The first line installs stampede as a Herdr plugin, an add-on that Herdr installs and manages.
-The `export` line lets your terminal find its commands. To keep it, add it to your shell profile, a settings file your terminal reads when it opens: `~/.zshrc` on a Mac, `~/.bashrc` on Linux.
-`stampede doctor` checks everything. Each line says `ok`, or names a problem and how to fix it.
-To install from a copy of the code instead: `git clone https://github.com/vib-z/stampede.git ~/stampede`, then `~/stampede/install.sh`.
-The full install, updating, and a prompt that has your agent install it for you: [docs/SETUP.md](docs/SETUP.md) and [the website](https://vib-z.github.io/stampede/#start).
+Herdr installs stampede as an add-on. To keep its commands available, add the `export` line to `~/.zshrc` on a Mac or `~/.bashrc` on Linux.
+`stampede doctor` lists any problems and how to fix them. See [Setup](docs/SETUP.md) for other ways to install and update, including [a prompt for your agent](https://vib-z.github.io/stampede/#start).
 
 ## Your first job
 
@@ -56,45 +51,44 @@ The full install, updating, and a prompt that has your agent install it for you:
 3. Write what you want in a file outside the project, such as `~/ask.md`, or [start with a screen recording](docs/GUIDE.md#start-with-a-screen-recording).
 
    ```text
-   Add a page that says hello, with a test.
-   Have a second agent check the work.
+   Add a page that says hello.
+   Test it and have another agent
+   check the work.
    ```
-4. Open Herdr: type `herdr` in a terminal. In its pane, go to your project with `cd ~/code/my-app`.
-5. Start the job:
+4. Type `herdr` in a terminal. In the Herdr pane, go to your project with `cd ~/code/my-app`.
+5. Start the job.
 
    ```bash
    stampede new --file ~/ask.md
    ```
 
-   The last line it prints names the lead and the job's folder. To run the job in [Rex](docs/REX.md) instead, add `--rex`.
-6. A new tab named `lead` appears, with the lead agent in it. Click it to watch. The lead writes a plan, then starts work. Each extra agent it brings in gets a pane of its own.
-7. If the lead needs you, a question appears in its tab. Pick or type your answer there. With [Moshi](remote/moshi.md), a phone app, set up, a Herdr job's questions reach your phone too.
-8. At the end, the lead writes a short report in its tab. Then it asks whether to close the job. By default, nothing closes until you say yes.
-
-The same job, command by command: [the guide](docs/GUIDE.md#use-one-job-start-to-finish). If something goes wrong: [docs/TROUBLESHOOT.md](docs/TROUBLESHOOT.md).
+   The last line names the lead and the job's folder. Add `--rex` to run in [Rex](docs/REX.md).
+   To use your work sign-in for every Codex agent on this job, add `--set profile.codex=~/.codex-work` if that is your [account folder](docs/CONFIGURE.md#account-folders).
+6. Open the `lead` tab to watch the plan and the work. Each helper gets its own pane.
+   With [`start --clean-room`](docs/CLI.md#clean-rooms), a Claude or Codex helper starts in a separate folder with a copy of its brief. It can still read files elsewhere.
+7. Answer questions in the lead's tab. With [Moshi](remote/moshi.md), a Herdr job's questions can reach your phone too.
+   If a chat starts the job with [`--front-door`](docs/GUIDE.md#a-front-door-outside-herdr-the-claude-desktop-app), answer there instead.
+8. Read the final report in the tab or the chat where you started. By default, the panes stay open until you agree to close them.
 
 ## How it keeps you safe
 
-- By default, you give your yes before each of these: a merge (adding the work to your project's main code), a push (an upload) to main or another shared branch,
-  a deploy (putting it live), publishing, sending messages, spending money, and closing panes, tabs or a workspace.
-- A merge takes only the exact version of the code that a reviewer passed.
-- Agents never close anything the job did not start.
-- By default, agents do small steps without asking you each time. Their agent program's own safety checks stay on.
-- Without asking, agents may push the job's own branch (a separate copy of your code) and open a draft pull request (a proposed change, not yet accepted).
+- By default, stampede asks before it merges changes, pushes to a shared branch, deploys, publishes, sends messages, spends money or closes panes.
+- Agents can upload their own branch and open a draft pull request, a proposal for you to review.
+- Only the exact version a reviewer passed can merge. Agents can close only panes their job started.
 
-Every rule, and who records your yes: [docs/SAFETY.md](docs/SAFETY.md).
+[Safety](docs/SAFETY.md) explains who can give approval and how stampede checks it.
 
 ## Read more
 
-- [The guide](docs/GUIDE.md): how a job flows, what stampede works with, one job command by command, and every way to start one.
-- [Setup](docs/SETUP.md): the full install, updating, the one-time settings and uninstalling.
-- [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md): how to run a job on Herdr Core, without Herdr's tabs and panes, or on Rex, a preview. Jobs use them only when you ask.
-- [Safety](docs/SAFETY.md): every step that needs your yes, and what the code holds.
-- [Configure](docs/CONFIGURE.md): every setting and its default, such as effort (how hard an agent thinks): extra high for the lead, medium for the others, and how to change both.
-- [Dashboard](docs/DASHBOARD.md) shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), stampede's companion project. Request a job board with `stampede new --file ask.md --dashboard`.
-- [Troubleshoot](docs/TROUBLESHOOT.md): each message you may see, its fix, and the FAQ.
-- [Reference](docs/REFERENCE.md): every command and script with its exit codes, how the code is laid out, every doc, and the credits.
-- [Status and roadmap](docs/STATUS.md): what works, how it was tested, and what comes next. An agent reads [USING.md](USING.md) before it runs a job.
-- [Changelog](CHANGELOG.md) and [Contributing](CONTRIBUTING.md): what each version shipped, and how to help and run the tests.
+- [The guide](docs/GUIDE.md) walks through one job and the chats and phone bots you can start it from.
+- [Setup](docs/SETUP.md) covers installation, updates and removal.
+- [Herdr Core](docs/CORE.md) and [Rex](docs/REX.md) are other ways to run jobs when you ask for them.
+- [Safety](docs/SAFETY.md) lists the steps that need your approval.
+- [Configure](docs/CONFIGURE.md) explains every setting, including Codex and Claude account folders.
+- [Dashboard](docs/DASHBOARD.md) shows jobs in [Faceplate](https://github.com/vib-z/faceplate). Add `--dashboard` to request a board for one job.
+- [Troubleshoot](docs/TROUBLESHOOT.md) covers common questions and fixes.
+- [Reference](docs/REFERENCE.md) lists the commands, files and credits.
+- [Status and roadmap](docs/STATUS.md) describes what works and what comes next. Agents read [USING.md](USING.md) before a job.
+- [Changelog](CHANGELOG.md) and [Contributing](CONTRIBUTING.md) cover releases and how to help.
 - [License](LICENSE): MIT. Made by [vib-z](https://github.com/vib-z) ([@vib_z on X](https://x.com/vib_z)).
 - More from the creator: [faceplate](https://github.com/vib-z/faceplate), [tremor](https://github.com/vib-z/tremor) and [herdr-layouts](https://github.com/vib-z/herdr-layouts).

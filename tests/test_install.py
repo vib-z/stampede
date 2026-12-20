@@ -28,7 +28,7 @@ class Install(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.home = Path(self.temporary.name).resolve()
         (self.home / '.claude').mkdir()
-        self.env = {**os.environ, 'HOME': str(self.home)}
+        self.env = {**os.environ, 'HOME': str(self.home), 'PATH': '/usr/bin:/bin'}
         self.env.pop('XDG_STATE_HOME', None)
         self.env.pop('XDG_CONFIG_HOME', None)   # CI runners set it: units and settings stay under the test's home
         for name in ('REX', 'REX_BIN_DIR', 'REX_BLOCK', 'REX_SERVER', 'REX_SESSION'):   # a Rex pane's: no Rex CLI here
@@ -138,7 +138,7 @@ class Install(unittest.TestCase):
         self.run_install(env={**self.env, 'REX_BIN_DIR': str(pane)})
         self.assertEqual(settings.read_text(), f"HC=hc\nREX='{pane}/rex'  # the Rex CLI, saved by install.sh\n")
 
-    @unittest.skipIf(shutil.which('rex') or any(os.path.exists(p) for p in ('/usr/local/bin/rex', '/usr/bin/rex')),
+    @unittest.skipIf(shutil.which('rex', path='/usr/bin:/bin') or os.path.exists('/usr/local/bin/rex'),
                      'a Rex CLI is installed here: a lookup finds it')
     def test_no_rex_cli_saves_nothing_and_says_why(self):
         result = self.run_install()
