@@ -123,8 +123,8 @@ That is one request without a token, given 3 s in all (DNS, connect and the repl
 
 ```text
 $ stampede --version
-0.3.0
-stampede 0.3.1 is out, this is 0.3.0: run stampede update
+0.3.1
+stampede 0.3.2 is out, this is 0.3.1: run stampede update
 ```
 
 - In a plugin install the line ends `run herdr plugin update stampede --yes`.
@@ -147,7 +147,7 @@ The job starts on 0.3.1 all the same.
 - Once per release: the tag goes in `${XDG_CACHE_HOME:-~/.cache}/stampede/noted-release`, and the note comes back only for a newer release. A front door passes it to you once ([Update note](../remote/README.md#update-note)).
 
 **`stampede update`** updates only a clean checkout on `main`, and never overwrites a file of yours.
-- It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.0 -> 0.3.1`.
+- It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.1 -> 0.3.2`.
 - It refuses, says why and changes no file when the checkout has local changes or untracked files, is on another branch, or holds an ignored file at a path the update adds.
 - In a Herdr plugin install it changes nothing, and prints `herdr plugin update stampede --yes` to run instead.
 - Your links keep pointing at the same checkout.

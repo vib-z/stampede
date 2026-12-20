@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/vib-z/stampede/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vib-z/stampede/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-black"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-black"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-black"></a>
 </p>
 
@@ -37,7 +37,7 @@ Open Herdr and run these lines one at a time in a terminal. The first line shows
 ```bash
 herdr plugin install vib-z/stampede
 export PATH="$HOME/.local/bin:$PATH"
-stampede --version  # 0.3.1
+stampede --version  # 0.3.2
 stampede doctor
 ```
 
