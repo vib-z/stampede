@@ -3,7 +3,7 @@
 cd -- "${CLAUDE_PROJECT_DIR:?}" || exit 1
 
 exec python3 -I -c '
-import hashlib, json, os, subprocess, sys, tempfile
+import hashlib, json, os, signal, subprocess, sys, tempfile
 from pathlib import Path
 
 event = json.load(sys.stdin)
@@ -28,18 +28,20 @@ if all(slot.exists() for slot in slots):
     sys.exit(0)
 
 with tempfile.TemporaryFile() as log:
-    try:
-        run = subprocess.run(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=log,
-                             stderr=subprocess.STDOUT, timeout=10)
-        if run.returncode == 0:
-            for slot in slots:
-                slot.unlink(missing_ok=True)
-            state.rmdir()
-            sys.exit(0)
-        log.seek(max(0, log.tell() - 2048))
-        error = log.read().decode(errors="replace")
-    except subprocess.TimeoutExpired:
-        error = "Timed out after 10 seconds"
+    with subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=log,
+                          stderr=subprocess.STDOUT, start_new_session=True) as check:
+        try:
+            if check.wait(timeout=10) == 0:
+                for slot in slots:
+                    slot.unlink(missing_ok=True)
+                state.rmdir()
+                sys.exit(0)
+            log.seek(max(0, log.tell() - 2048))
+            error = log.read(2048).decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            # The shape check invokes Git, which must stop with the runner.
+            os.killpg(check.pid, signal.SIGKILL)
+            error = "Timed out after 10 seconds"
 
 for i, slot in enumerate(slots, 1):
     try:
