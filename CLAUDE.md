@@ -1,7 +1,5 @@
-# CLAUDE.md
-
-To run a job with stampede, read [USING.md](USING.md); the rules below are for changing this repo.
-
-Read and follow [AGENTS.md](AGENTS.md): it holds the rules for every agent in this repo, starting with keeping the README current at every step.
+To run a job, start with [USING.md](USING.md).
 
 @AGENTS.md
+
+Claude Code 2.1.353 skills delivered over MCP cannot register local hooks or run inline shell expansions. The checkout's remote Stop hook runs `python3 -B tests/test_shape.py` and requests up to three repairs per turn.
