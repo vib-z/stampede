@@ -328,8 +328,8 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
 
 
 def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server, dashboard=False):
-    """new on Rex (docs/REX.md): the job gets a new Rex session of its own, labelled stampede-<name>, its lead in the
-    tab lead, running in the repo with its brief pointer as its first prompt where its CLI takes one (leads.command),
+    """new on Rex (docs/REX.md): the session takes the job name. Append -<bot slug> for a bot unless already present.
+    The lead runs in the repo in tab lead, with its brief pointer as its first prompt where its CLI takes one (leads.command),
     else typed in once it is idle; nothing is typed into a shell. A lead other than Claude gets each new inbox line typed
     into its pane by the deliverer (tui.deliver). A bot's
     job (HERDR_EVENTS_OWNER, as on Core: there is no workspace to tag) gets the owner tag rex-<key>, which routes its
@@ -351,7 +351,7 @@ def new_rex(ask_file, name, review, fork, repo, front, kind, settings, server, d
         job_.tag_owner(job, rex_.key(job), owner)
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
-    label = 'stampede-' + name
+    label = name if not owner or name.endswith(f'-{owner}') else f'{name}-{owner}'
     brief = job / 'briefs' / (lead + '.md')
     brief.parent.mkdir()
     brief.write_text(agents_.lead_brief(job, lead, owner, review, fork, front=front, kind=kind, rex=label, dashboard=dashboard))

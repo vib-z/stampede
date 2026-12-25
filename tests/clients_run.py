@@ -243,6 +243,10 @@ class Job:
     def rex_shape(self, state):
         (self.rex / 'state.json').write_text(json.dumps(state))
 
+    def rex_label(self):
+        session = self.rex_block(self.LEAD)['session']
+        return self.rex_state()['sessions'][session]['label']
+
     def block_of(self, agent):
         return json.loads((self.job / 'rex.json').read_text())['agents'][agent]['block']
 
