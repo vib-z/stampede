@@ -49,7 +49,7 @@ Other facts the build rests on:
 
 | stampede | Rex | made by |
 |---|---|---|
-| job | one session, labelled `stampede-<job name>` | `new`: `rex new` |
+| job | one session (see the [current label](../../REX.md#the-parts-of-a-rex-job)) | `new`: `rex new` |
 | the lead | the first block, in the tab `lead`, labelled `lead-<name>` | `new` |
 | a workstream | a tab, labelled with its name (`start --tab`, default `main`) | the first `start` in it: `rex run` |
 | a worker | a block in its tab, labelled with its name | `start`: `rex run`, or `rex split` beside the tab's last agent |

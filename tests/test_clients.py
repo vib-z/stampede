@@ -253,7 +253,9 @@ class Outcomes(unittest.TestCase):
                 self.assertTrue(lead[-1].startswith(pointer), 'the brief pointer is the first prompt')
                 lead = ' '.join(lead)
             elif job.on_rex:  # the lead is its block's command, in a session of the job's own
-                self.assertIn(f'in the Rex session stampede-{Job.NAME} (session:', out)
+                label = f'{Job.NAME}-{job.bot}' if job.bot else Job.NAME
+                self.assertEqual(job.rex_label(), label)
+                self.assertIn(f'in the Rex session {label} (session:', out)
                 lead = job.rex_block(Job.LEAD)
                 self.assertEqual((lead['label'], Path(lead['cwd'])), (Job.LEAD, job.repo))
                 self.assertTrue(lead['argv'][-1].startswith(pointer), 'the brief pointer is the first prompt')
@@ -616,7 +618,7 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual(job.relay_log().count('stampede pane=- state=done'), 0 if job.on_rex else 1)
             if job.on_rex:  # finish closes nothing: it says how to close the session
                 close = f'rex -S {job.rex_server()} kill session:' if job.rex_server() else 'env -u REX_SERVER rex kill session:'
-                self.assertIn(f'the Rex session stampede-{Job.NAME} stays open for reading: {close}', self.step(job, 'finish')[1])
+                self.assertIn(f'the Rex session {job.rex_label()} stays open for reading: {close}', self.step(job, 'finish')[1])
         self.outcome('O7', check)
 
     def test_o8_reopen_safe(self):

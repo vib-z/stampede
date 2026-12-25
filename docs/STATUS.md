@@ -1,5 +1,8 @@
 # Status and roadmap
 
+As of 25 Dec 2026, new [Rex sessions](REX.md#the-parts-of-a-rex-job) use the job name. If a bot starts the job, stampede appends its short name once. Existing sessions keep their names.
+Tests with fake Rex cover local jobs, bot jobs, names that already include the suffix, and the labels shown at start and finish. A live check of the new labels remains.
+
 On 19 Dec 2026 the [Core tests](../tests/test_core.py) reproduced a lost update when two calls changed the same fake terminal. The tests now use the fake Core's lock.
 The dashboard and installer tests also pass inside a Rex pane. They set up their own environment so the pane and its Rex command cannot change the result.
 

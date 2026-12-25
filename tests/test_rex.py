@@ -82,7 +82,7 @@ class RexCase(CoreCase):
         """A scratch job folder whose rex.json names a session with the lead and one worker, build-x, in tab main."""
         job = self.root / 'job'
         job.mkdir(exist_ok=True)
-        lead = json.loads(self.fake('new', 'stampede-x', '-c', str(self.repo), '--window', 'lead', '--keep-open', '--json', '--',
+        lead = json.loads(self.fake('new', 'x', '-c', str(self.repo), '--window', 'lead', '--keep-open', '--json', '--',
                                     'claude').stdout)
         session = lead['session_id']
         made = json.loads(self.fake('run', '-s', session, '--label', 'build-x', '-c', str(self.repo), '--focus=false', '--json',
@@ -404,8 +404,8 @@ class New(JobCase):
             self.assertEqual(lines[0], f'on Rex (--rex), repo {self.repo}')
             self.assertEqual(lines[-1], f'lead-{name} {job}')
             self.assertEqual((job / 'backend').read_text(), 'rex\n')
-            (new,) = [c for c in self.rex_calls('new') if c[1] == f'stampede-{name}']
-            self.assertEqual(new[:new.index('--') + 1], ['new', f'stampede-{name}', '-c', str(self.repo), '--window', 'lead',
+            (new,) = [c for c in self.rex_calls('new') if c[1] == name]
+            self.assertEqual(new[:new.index('--') + 1], ['new', name, '-c', str(self.repo), '--window', 'lead',
                                                          '--keep-open', '--json', '--'])
             program = new[new.index('--') + 1:]
             cli = program.index(str(self.bin / 'claude'))
@@ -418,7 +418,7 @@ class New(JobCase):
             record = rex_.load(job)
             block = record['agents'][f'lead-{name}']['block']
             self.assertEqual(self.rex_state()['blocks'][block]['label'], f'lead-{name}')
-            self.assertEqual((record['label'], record['agents'][f'lead-{name}']['tab']), (f'stampede-{name}', 'lead'))
+            self.assertEqual((record['label'], record['agents'][f'lead-{name}']['tab']), (name, 'lead'))
             self.assertEqual(job_.roster(job), ({f'lead-{name}': 'claude'}, f'lead-{name}'))
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
         self.assertTrue(all(c[0] in ('whoami', 'new', 'block', 'do', 'capture') for c in self.rex_calls()), self.rex_calls())
@@ -436,7 +436,7 @@ class New(JobCase):
 
     def test_the_lead_brief_is_in_rex_terms(self):
         brief = (self.made() / 'briefs/lead-demo.md').read_text()
-        for text in ('This job runs on Rex, in the session stampede-demo', 'references/rex.md', '--tab <workstream>',
+        for text in ('This job runs on Rex, in the session demo:', 'references/rex.md', '--tab <workstream>',
                      'has no phone, so fleet-job ask refuses', "Act only on the owner's yes typed in your pane",
                      'which a Rex job started locally cannot get'):
             self.assertIn(text, brief)
@@ -496,7 +496,7 @@ class New(JobCase):
         cli = program.index(str(self.bin / 'claude'))
         self.assertEqual(program[cli + 1:cli + 4], ['--resume', fork, '--fork-session'])
         self.assertIn(f'NO_STATUS lead-demo: no status yet after {rex_.START_WAIT}s, which is no proof of a dialog: it may still be starting, '
-                      'or wait at a startup dialog that reports none (Codex at its trust screen): look at the Rex session stampede-demo, '
+                      'or wait at a startup dialog that reports none (Codex at its trust screen): look at the Rex session demo, '
                       'tab lead', out)
 
     def test_inside_rex_without_the_flag_the_tui_refusal_names_it(self):
@@ -956,12 +956,12 @@ class Owner(JobCase):
         self.assertIn('LEAD_GONE lead-demo', out)
 
     def test_finish_relays_one_done_and_says_how_to_close_the_session(self):
-        for owner in ('', 'alpha'):
-            job = self.made(name='demo' + owner, **({'HERDR_EVENTS_OWNER': owner} if owner else {}))
+        for owner, label in (('', 'demo'), ('alpha', 'demoalpha-alpha')):
+            job = self.made(name='demo' + owner, HERDR_EVENTS_OWNER=owner)
             session = rex_.load(job)['session']
             code, out, err = self.cli('finish', job, 'hello written')
             self.assertEqual(code, 0, err)
-            self.assertIn(f'the Rex session stampede-demo{owner} stays open for reading: env -u REX_SERVER rex kill {session} closes it', out)
+            self.assertIn(f'the Rex session {label} stays open for reading: env -u REX_SERVER rex kill {session} closes it', out)
             self.assertIn(f'FINISHED {job}', out)
             self.assertEqual(self.rex_calls('kill'), [], 'finish closes nothing')
         (done,) = queued(self.root)  # the local job had no default route: logged only
@@ -1203,7 +1203,7 @@ class Heard(JobCase):
         self.assertEqual({k: events[0][k] for k in ('source', 'pane', 'session', 'workspace', 'workspace_label', 'tab', 'agent',
                                                     'app', 'kind', 'job', 'output_tail')},
                          {'source': 'rex', 'pane': self.worker, 'session': self.session, 'workspace': rex_.key(self.made_job),
-                          'workspace_label': 'stampede-demo', 'tab': 'lead', 'agent': 'build-x', 'app': 'codex', 'kind': 'permission',
+                          'workspace_label': 'demo-alpha', 'tab': 'lead', 'agent': 'build-x', 'app': 'codex', 'kind': 'permission',
                           'job': str(self.made_job), 'output_tail': 'line one\nthe last line'})
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'it never types')
         self.assertTrue(all(self.session in c for c in self.rex_calls() if c[0] not in ('new', 'whoami')), 'every call names the session')
@@ -1611,7 +1611,8 @@ class CodexLead(JobCase):
                 (('--front-door',), {}, ('it goes to the front door, which asks the owner', 'Ask the owner with: fleet-job ask')))):
             job = self.made('--lead', 'codex', *flags, name=f'demo{n}', **env)
             brief = (job / f'briefs/lead-demo{n}.md').read_text()
-            for text in (*says, f'This job runs on Rex, in the session stampede-demo{n}',
+            label = f'demo{n}-grokbot' if 'HERDR_EVENTS_OWNER' in env else f'demo{n}'
+            for text in (*says, f'This job runs on Rex, in the session {label}:',
                          f'fleet-job types each new line of {job / "inbox.log"}', 'marked as from fleet-job, once you are idle',
                          "so a yes typed here, an agent's word or a relayed yes never counts"):
                 self.assertIn(text, brief, (n, text))
@@ -1719,7 +1720,7 @@ class CodexLead(JobCase):
             text = brief.read_text()
             self.assertIn(says, text, kind)
             self.assertNotIn(never, text, kind)
-            self.assertIn('This job runs on Rex, in the session stampede-demo', text, kind)
+            self.assertIn('This job runs on Rex, in the session demo:', text, kind)
             self.assertEqual(job_.roster(job)[0]['lead-demo'], kind)
 
 

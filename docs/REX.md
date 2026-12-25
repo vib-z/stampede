@@ -34,9 +34,12 @@ It works from a plain terminal (with the Rex app open) and from inside a Rex pan
 
 ## The parts of a Rex job
 
+The session takes the job name. If a bot starts the job, stampede adds a dash and the bot's short name from `HERDR_EVENTS_OWNER` unless the name already ends with that suffix.
+For example, the bot `alpha` starts a session named `build-alpha` for either `build` or `build-alpha`. A local job named `build` stays `build`.
+
 | stampede | Rex | made by |
 |---|---|---|
-| the job | one session, labelled `stampede-<job name>` | `stampede new --rex` |
+| the job | one session named `<job name>` locally or `<job name>-<bot>` for a bot | `stampede new --rex` |
 | the lead | the first pane, in the tab `lead`, labelled `lead-<name>` | `new` |
 | a workstream | a tab, labelled with its name (`start --tab` for a separate workstream or after four agents) | the first `start` in it |
 | a worker | a pane in the lead tab by default, labelled with the worker's name | `start`: a new tab, or a split of the tab's largest agent pane, to its right when it is wide, else below it, so four make a two by two grid ([`helpers.layout`](CONFIGURE.md): `columns` or `rows` split the tab's last agent; when Rex does not show the layout, right of the tab's newest agent); a name whose pane is still there is refused |
@@ -126,13 +129,13 @@ Tested: the unit tests and the cross-client suite, against the fake Rex; and rea
 
 ## One Rex job, start to finish
 
-A real run, 2 Dec 2026, in a scratch repo, from a Claude chat in a Rex pane that relays the owner's answers (so `--front-door`). `$J` is the job folder `new` prints; ids and paths are cropped.
+A real run, 2 Dec 2026, in a scratch repo, from a Claude chat in a Rex pane that relays the owner's answers (so `--front-door`). `$J` is the job folder `new` prints. IDs and paths are cropped. The example uses the current session name and close command.
 
 ```text
 $ stampede new --rex --front-door --file ask.md --cwd <repo> --name rex-live-in --lead-effort medium
 on Rex (--rex), repo <repo>
 hook pre-push installed in <repo>/.git/hooks/pre-push: a job's agent cannot push to the default branch without the gate
-in the Rex session stampede-rex-live-in (session:01a238e5-...): open it in the Rex app to watch
+in the Rex session rex-live-in (session:01a238e5-...): open it in the Rex app to watch
 lead-rex-live-in $J
 $ stampede wait $J                      # the front door, in the background: each item the lead posts
 # 001 post
@@ -175,7 +178,7 @@ The lead finished; nothing was pushed:
 
 ```text
 $ fleet-job finish $J "Both workers wrote their files; committed 6790bae on local branch scratch-hello; push gate answered NO, nothing pushed."
-the Rex session stampede-rex-live-in stays open for reading: rex kill session:01a238e5-... closes it
+the Rex session rex-live-in stays open for reading: rex -S <server> kill session:01a238e5-... closes it
 FINISHED $J
 ```
 
@@ -277,11 +280,11 @@ For every lead but the first kind, `new` and `start` print one line that says wh
 - **`wait` and the watcher** do not take a lead with no status for gone or blocked: `LEAD_GONE` comes only once its pane is gone or Rex heard its program exit.
 - **A restarted lead.** Once its old pane is closed, `stampede start <job> <lead> --kind <kind> --brief <job>/briefs/<lead>.md` starts it on any CLI, and rewrites its brief for that CLI.
 
-A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6, a Claude Code 2.1.352 worker), with `--front-door`, paths shortened. Hermes reports its status and has a prompt reader, so it is typed by the first rule and `new` prints no line on what it cannot see:
+A live run on 18 Dec 2026 (Rex 1.0.2, Hermes 1.0.6, a Claude Code 2.1.352 worker), with `--front-door`. This example shortens paths and uses the current session name. Hermes reports its status and has a prompt reader, so it is typed by the first rule and `new` prints no line on what it cannot see:
 
 ```text
 $ stampede new --rex --lead hermes --front-door --name merged-hermes --file ask.md --cwd repo3
-in the Rex session stampede-merged-hermes (session:...): open it in the Rex app to watch
+in the Rex session merged-hermes (session:...): open it in the Rex app to watch
 lead-merged-hermes $J
 $ stampede tell $J lead "build-rex, idle tell: reply only with the word one."     # then two more: with a draft in its prompt, and while it works
 DELIVERED lead-merged-hermes (inbox file; typed into its pane once it is idle)
