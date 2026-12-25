@@ -423,6 +423,17 @@ class New(JobCase):
         self.assertEqual(self.rex_calls('send') + self.rex_calls('send-key'), [], 'nothing is typed')
         self.assertTrue(all(c[0] in ('whoami', 'new', 'block', 'do', 'capture') for c in self.rex_calls()), self.rex_calls())
 
+    def test_session_label_appends_only_a_missing_bot_suffix(self):
+        for name, owner, label in (('hello', '', 'hello'),
+                                   ('build', 'alpha', 'build-alpha'),
+                                   ('check-alpha', 'alpha', 'check-alpha'),
+                                   ('prealpha', 'alpha', 'prealpha-alpha')):
+            with self.subTest(name=name, owner=owner):
+                job = self.made(name=name, HERDR_EVENTS_OWNER=owner)
+                record = rex_.load(job)
+                self.assertEqual(self.rex_state()['sessions'][record['session']]['label'], label)
+                self.assertEqual(record['label'], label)
+
     def test_the_lead_brief_is_in_rex_terms(self):
         brief = (self.made() / 'briefs/lead-demo.md').read_text()
         for text in ('This job runs on Rex, in the session stampede-demo', 'references/rex.md', '--tab <workstream>',
