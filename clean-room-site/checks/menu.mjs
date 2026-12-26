@@ -16,7 +16,7 @@ const look = () => {
 const calm = async (page) => { for (let n = 0; n < 60 && await page.evaluate(() => document.querySelector('.top').getAnimations({ subtree: true }).some((a) => ['running', 'pending'].includes(a.playState))); n++) await page.waitForTimeout(40); };
 async function open(browser, url, [width, height, kind, hand], more = {}) {
   const touch = hand === 'finger', script = kind !== 'no JavaScript', context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: kind === 'still' ? 'reduce' : 'no-preference', javaScriptEnabled: script, ...more }), page = await context.newPage(); context.setDefaultTimeout(20000); await guard(context, url); await go(page, url); if (script) await settled(page); else await page.waitForLoadState('networkidle'); await page.waitForTimeout(400);
-  const press = async (sel) => { if (hand === 'finger') await page.tap(sel); else if (hand === 'mouse') await page.click(sel, { delay: 40 }); else { let n = 0; while (n++ < 45 && !(await page.evaluate((s) => document.activeElement === document.querySelector(s), sel))) await page.keyboard.press('Tab'); if (n > 45) throw new Error(`the Tab key does not reach ${sel}`); await page.keyboard.press(sel === '.more' ? 'Space' : 'Enter'); } };
+  const press = async (sel, key = sel === '.more' ? 'Space' : 'Enter') => { if (hand === 'finger') await page.tap(sel); else if (hand === 'mouse') await page.click(sel, { delay: 40 }); else { let n = 0; while (n++ < 45 && !(await page.evaluate((s) => document.activeElement === document.querySelector(s), sel))) await page.keyboard.press('Tab'); if (n > 45) throw new Error(`the Tab key does not reach ${sel}`); await page.keyboard.press(key); } };
   return { context, page, script, touch, press, at: { size: `${width}x${height} ${kind}, ${hand}` }, now: (wait = 320) => page.waitForTimeout(wait).then(() => calm(page)).then(() => page.evaluate(look)) };
 }
 
@@ -34,6 +34,18 @@ async function ways(browser, url, say, how) {
     const want = { 'Which apps': '#who', 'How it works': '#ask', 'What you do': '#stop', 'Get Stampede': '#start', logo: '#top' }[is]; if (want && s.hash !== want) say('a pick in the menu leads nowhere', { ...at, by: is, address: s.hash }); if (script && ALL.includes(is)) back(s, is);
   }
   await context.close(); return n;
+}
+// ---- from the menu down to the foot of the page, with the Tab key only ----
+// Without JavaScript a pick with a key does not close the browser's empty box. Nothing of that may show further down, and the reader has to reach both links in the foot, and see them there. For less motion too, because then the page behind the menu goes away without a delay
+async function walk(browser, url, say, how, less) {
+  const { context, page, press, at, now } = await open(browser, url, [...how, 'keyboard'], less && { reducedMotion: 'reduce' }), got = [], want = await page.evaluate(() => [...document.querySelectorAll('.foot a')].map((a) => a.textContent)); if (less) at.motion = 'less'; if (!want.length) say('there is no link in the foot', at);
+  await press('.more', 'Enter'); if (!(await now()).open) say('one press does not open the menu', at); await press(SEL['Which apps']);
+  for (let key = 0; key < 20 && got.length < want.length; key++) {
+    if (key) await page.keyboard.press('Tab'); const s = await now(); if (s.open || !s.page) { say('the menu comes back while the keyboard goes down the page', { ...at, key, on: s.on || 'nothing' }); break; }   // now() waits until the menu has finished moving
+    const link = await page.evaluate(() => { const a = document.activeElement, [r] = a.getClientRects(); return a.closest('.foot') && { is: a.textContent, seen: r.top >= 60 && r.bottom <= innerHeight && a.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)) }; });
+    if (link) { got.push(link.is); if (!link.seen) say('the keyboard is on a link in the foot, but the reader cannot see it', { ...at, link: link.is }); }
+  }
+  for (const link of want) if (!got.includes(link)) say('the keyboard does not reach a link in the foot', { ...at, link }); await context.close(); return got.length;
 }
 // ---- every look of a stripe ----
 async function looks(browser, url, say, how, reader = 'as it is') {
@@ -112,10 +124,11 @@ async function fits(browser, url, say, [width, height], reader) {
 
 export async function checkMenu(browser, url, dist, { only } = {}) {
   const problems = [], say = (rule, more) => problems.push({ rule, ...more }), on = (name) => !only || only.test(name), sum = (l) => l.reduce((a, b) => a + (b || 0), 0), out = {};
-  const got = { ways: [], behind: [], half: [], looks: [], wider: [], fits: [] }, FINGER = [390, 844, 'still', 'finger'], MOUSE = [390, 844, 'still', 'mouse'], BIG = [1000, 760, 'still', 'mouse'], LOW = [640, 400, 'still', 'mouse'], add = (kind, name, job) => on(`${kind} ${name}`.trim()) && jobs.push([`${kind} ${name}`, async () => got[kind].push(await job())]), jobs = [];
-  for (const w of [WAYS[0], WAYS[6]]) add('half', 'way ' + w.join(' '), () => half(browser, url, say, w)); for (const w of WAYS) add('ways', w.join(' '), () => ways(browser, url, say, w)); for (const w of [WAYS[0], WAYS[2], WAYS[5], WAYS[6], WAYS[7]]) add('behind', w.join(' '), () => behind(browser, url, say, w));
+  const got = { ways: [], walk: [], behind: [], half: [], looks: [], wider: [], fits: [] }, FINGER = [390, 844, 'still', 'finger'], MOUSE = [390, 844, 'still', 'mouse'], BIG = [1000, 760, 'still', 'mouse'], LOW = [640, 400, 'still', 'mouse'], add = (kind, name, job) => on(`${kind} ${name}`.trim()) && jobs.push([`${kind} ${name}`, async () => got[kind].push(await job())]), jobs = [];
+  for (const w of [WAYS[0], WAYS[6]]) add('half', 'way ' + w.join(' '), () => half(browser, url, say, w)); for (const w of WAYS) add('ways', w.join(' '), () => ways(browser, url, say, w)); for (const w of [[320, 640], [390, 844], [640, 400], [1000, 760]]) for (const less of [false, true]) add('walk', `${w.join(' ')} no JavaScript${less ? ', less motion' : ''}`, () => walk(browser, url, say, [...w, 'no JavaScript'], less)); for (const w of [[390, 844, 'moving'], [1000, 760, 'still']]) add('walk', w.join(' '), () => walk(browser, url, say, w));
+  for (const w of [WAYS[0], WAYS[2], WAYS[5], WAYS[6], WAYS[7]]) add('behind', w.join(' '), () => behind(browser, url, say, w));
   for (const [w, r = ''] of [[FINGER], [BIG], [LOW], [MOUSE, 'high contrast, black'], [MOUSE, 'high contrast, white']]) add('looks', [...w, r].join(' ').trim(), () => looks(browser, url, say, w, r || undefined)); for (const k of ['moving', 'still', 'no JavaScript']) add('wider', k, () => wider(browser, url, say, k)); for (const s of FITS) for (const r of Object.keys(READERS)) add('fits', `${s.join(' ')} ${r}`, () => fits(browser, url, say, s, r));
   await few(jobs.map(([of, job]) => () => job().catch((e) => say('this part of the check could not go on', { of, why: String(e.message || e).split('\n')[0] }))), 5);   // what was found before still counts
-  Object.assign(out, { presses: sum(got.ways), behind: sum(got.behind), opensIn: Math.max(0, ...got.half) + ' ms', looks: sum(got.looks), widened: sum(got.wider), fits: sum(got.fits) });
+  Object.assign(out, { presses: sum(got.ways), linksInTheFootReached: sum(got.walk), behind: sum(got.behind), opensIn: Math.max(0, ...got.half) + ' ms', looks: sum(got.looks), widened: sum(got.wider), fits: sum(got.fits) });
   return { name: 'The menu', pass: !problems.length, ...out, problems };
 }

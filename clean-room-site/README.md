@@ -67,14 +67,14 @@ That takes about 15 minutes, and needs Google Chrome and a real graphics chip. I
 | AI apps | one of the eight pictures is missing, small, late, changed or without its name, or a helper's box names an app that cannot be a helper |
 | Links out | a star or the Stompy button does not open its exact address in a new tab at the first press |
 | The bar | something in it overlaps, is cut off, moves or is under 44 pixels at any width from 320 to 1920, two of its looks are the same, or it names the wrong part of the page |
-| The menu | it does not open or close by finger, mouse and keyboard, takes over 0.3 seconds, or lets go of the page behind it |
+| The menu | it does not open or close by finger, mouse and keyboard, takes over 0.3 seconds, lets go of the page behind it, or comes back over the last links when JavaScript is off |
 | The line to copy | the clipboard does not hold exactly that line |
 | The switch | it does not lead to the other version and back, it is there without an address, or a wrong address does not stop the build |
 | Contrast | letters are too close in brightness to the picture behind them, at any point of the scroll |
 | Speed | Lighthouse gives under 90 for performance or under 95 for accessibility, the main content takes over 2.5 seconds, the page jumps while it loads, or the first load is over 1 MB |
 | Smoothness | the scroll runs under 58 frames a second on a wide screen, or under 50 on a phone screen with a slowed processor |
 
-`npm run check:broken` tests the tests. It breaks a copy of the page in 111 ways, and each one has to be found.
+`npm run check:broken` tests the tests. It breaks a copy of the page in 112 ways, and each one has to be found.
 
 ## Before it goes live
 

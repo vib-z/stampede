@@ -13,8 +13,9 @@ const UPRIGHT = '(max-width: 700px) and (orientation: portrait)';
 export const SHAPES = { tall: UPRIGHT, short: UPRIGHT + ' and (min-aspect-ratio: 13/25)', low: '(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)' };
 // In which windows the links of the bar are a menu. The switch takes room too, so with it that is sooner
 const MENU = (v1) => `(max-width: ${v1 ? 1279 : 1063}px)`;
-// The page while the menu is open. The script says so with a class. Without the script the browser's own popover does, and after a key press on a link the reader is in the page itself, so then the menu counts as closed
-const OPEN = ':is(.open, :has(#menu:popover-open):not(:has(main:focus-within)))';
+// The page while the menu is open. The script says so with a class. Without the script the browser's own popover does, but a pick with a key does not close that. So then the menu counts as closed while the keyboard is anywhere on the page below the bar.
+// The rule asks if the keyboard is in the bar, and not if it is in one part of the page: on its way from one part to the next, there is a moment when neither of them has it
+const OPEN = ':is(.open, :has(#menu:popover-open):is(:not(:focus-within), :has(.skip:focus, .top:focus-within)))';
 // The lower edge of a stripe in the menu, from right to left. It hangs down at the right, where the eye is. The numbers go from 0, all the way up, to 1, all the way down
 const WAVE = () => { const p = [.62, .5, .3, .12, .06, .18, .46, .8, .98, .96, .72, .4]; return Array.from({ length: 41 }, (_, k) => { const x = 1 - k / 40, t = x * 9 + 1, i = Math.min(9, Math.floor(t)), f = t - i, [a, b, c, d] = [p[i - 1], p[i], p[i + 1], p[i + 2]], y = .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3); return `${+(x * 100).toFixed(2)}% calc(100% - ${+(1 - y).toFixed(3)} * var(--wave))`; }).join(', '); };
 

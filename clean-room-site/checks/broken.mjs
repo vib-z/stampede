@@ -118,6 +118,7 @@ const CASES = [
   ['the menu needs JavaScript', menu('^ways 390 844 no JavaScript'), 'one press does not open the menu', html([' popovertarget="menu"', ''])],
   ['Escape does not close the menu', menu('^ways 390 844 moving finger$'), 'the menu does not close.*"by":"Escape"', html(['<div id="menu" popover>', '<div id="menu" popover="manual">'])],
   ['without JavaScript a pick leaves the menu open', menu('^ways 390 844 no JavaScript finger$'), 'the menu does not close.*"by":"Which apps"', html(['<div id="menu" popover></div>', '<div id="menu" popover>'], [/<\/nav>(\s*<a class="get")/, '</nav></div>$1'])],
+  ['without JavaScript the menu comes back over the foot of the page', menu('^walk 390 844 no JavaScript$'), 'the keyboard does not reach a link in the foot.*"link":"Herdr"', { 'style.css': [[/:is\(:not\(:focus-within\),:has\(\.skip:focus,\.top:focus-within\)\)/g, ':not(:has(main:focus-within))']] }],
   ['the button does not close the menu', menu('^ways 1000 760 moving mouse$'), 'the menu does not close.*"by":"the button"', html([' popovertarget="menu"', ' popovertarget="menu" popovertargetaction="show"'])],
   ['after a pick the keyboard is somewhere on the page', menu('^ways 390 844 moving finger$'), 'the keyboard is not on the button', js([/setTimeout\((\w+)\),(\w+)\.hash&&/, 'setTimeout(()=>0),$2.hash&&'])],
   ['the open menu has a button that says Menu', menu('^ways 390 844 still finger$'), 'the button does not say what it is', css('.says b{visibility:visible!important}.says b+b{visibility:hidden!important}')],
