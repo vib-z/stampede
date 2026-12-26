@@ -1,0 +1,19 @@
+/* Without scripts the pill is a plain bar with links. startPill() adds data-live. */
+.pill { --h: 48px; position: fixed; z-index: 20; inset: max(10px, env(safe-area-inset-top)) 0 auto; display: grid; justify-items: center; pointer-events: none; -webkit-tap-highlight-color: transparent; color: var(--pill-ink, #fff); font-size: 15px; line-height: 20px; }
+.pill-skin { position: relative; box-sizing: border-box; display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); width: calc(100% - 20px); pointer-events: auto; }
+.pill-bar { position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center; height: var(--h); border-radius: 24px; background: var(--pill-ground, #000); white-space: nowrap; }
+.pill-bar > button { all: unset; box-sizing: border-box; cursor: pointer; }
+.pill :focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: 12px; }
+.pill:not([data-live]) .pill-card { display: none; }
+.pill [role=status] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.pill[data-live] { filter: drop-shadow(0 0 .5px rgb(255 255 255 / .45)) drop-shadow(0 8px 22px rgb(0 0 0 / .22)); }
+.pill[data-live] .pill-skin { user-select: none; touch-action: pan-y; }
+/* Larger than the box, so there is something to show when the shape is pulled past it. */
+.pill[data-live] .pill-skin::before { content: ''; position: absolute; z-index: -1; inset: 0 -60px; background: var(--pill-ground, #000); }
+/* All cards share one cell, so the box is as large as the largest, and each keeps its own height. */
+.pill-card { grid-area: 2 / 1; align-self: start; box-sizing: border-box; padding: 4px 20px 20px; visibility: hidden; opacity: 0; scale: .95; filter: blur(5px); transform-origin: 50% 0; transition: opacity .13s, scale .3s, filter .13s, visibility 0s .13s; }
+/* These follow their button in the page, so they lie below the bar instead of in the cell. pill.js gives the box its height. */
+.pill-bar > .pill-card { position: absolute; inset: 100% 0 auto; white-space: normal; }
+.pill-card[data-on] { visibility: visible; opacity: 1; scale: 1; filter: none; transition: opacity .24s .07s, scale .4s .05s cubic-bezier(.2, 1.2, .4, 1), filter .24s .07s, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .pill-card, .pill-card[data-on] { scale: 1; filter: none; transition-duration: .01s; transition-delay: 0s; } }

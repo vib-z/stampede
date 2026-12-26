@@ -1,0 +1,66 @@
+/* No scripts, or reduced motion: scenes flow in the order of the page and show their end. */
+[data-sc-act] { height: auto !important; }
+[data-sc-act] [data-sc-stage] { position: relative; height: auto; min-height: 100svh; overflow: visible; }
+[data-sc-cue], [data-sc-in], .sc-split__i { opacity: 1 !important; transform: none !important; }
+[data-sc-act] { --sc-p: 1 !important; }
+[data-sc-pan], [data-sc-parallax] { transform: none !important; translate: none !important; }
+[data-sc-reveal] { clip-path: none !important; }
+[data-sc-act=pan] [data-sc-stage] { overflow: visible; }
+.scene-panes { overflow: visible; }
+#ask, #gate { scroll-margin-top: 0; }
+.scene-ask, .scene-panes { padding-bottom: 12svh; }
+.rail { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); width: 100%; }
+.rail > *, .rail .words { width: auto; margin: 0; }
+.rail .words { grid-column: 1 / -1; }
+.rail .words:first-child, .fine p { transition: none; }
+.commits { gap: 0; }
+.commit.refused { grid-area: 2 / 1; }
+.commit code { font-size: min(17vw, 20svh); }
+
+@media print {
+  /* Paper: black words on white, in the order of the page. Nothing that only works on a screen. */
+  @page { margin: 14mm; }
+  :root, :root[data-ink] { --ink: #000; --ink-soft: #333; --line: #999; --side: 0px; color-scheme: light; }
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+  .ground, .pill, .skip, .opening, .hand button, .hand::before, .hand::after, .scene-star, [data-open-gate], [data-answer=again], .scene-report canvas, .says-end .note { display: none !important; }
+  .page :is(section, [data-sc-stage]) { position: relative; height: auto !important; min-height: 0 !important; padding: 0; overflow: visible; }
+  .page section[data-at] { padding-bottom: 10mm; }
+  [data-sc-stagger] > *, [data-sc-kinetic] *, [data-sc-parallax], [data-sc-pan], .rail .words:first-child, .fine p { opacity: 1 !important; transform: none !important; }
+  body { font-size: 11pt; }
+  h1 { font-size: 44pt; }
+  h2, .asked, .says-end h2, .says h2, .scene-install h2 { font-size: 28pt; }
+  .tag { font-size: 14pt; }
+  .waits { margin-top: 4mm; }
+  .waits li { font-size: 16pt; }
+  .commit code { font-size: 36pt; }
+  h1, h2, h3 { break-after: avoid; break-inside: avoid; }
+  section[data-phase=run] { break-before: page; }
+  .page .scene-review { display: block; }
+  .scene-review .note { margin-top: 3mm; }
+  .pane, .command, .scene-ask, .scene-review, .scene-gate, .scene-list, .scene-report, .hand, .stompy, .agents, li, footer { break-inside: avoid; }
+  .command, .hand, .pane, .agents i { min-height: 0; background: none; color: #000; border: 1px solid #999; }
+  .command, .hand { padding: 10px 20px; }
+  .stompy { margin-top: 4mm; padding: 10px 20px; border: 1px solid #999; }
+  .stompy p { margin-top: 1mm; font-size: 11pt; }
+  .stompy img { width: 24px; height: 24px; }
+  .stompy a { min-height: 0; }
+  .scene-install :is(.lede, .hand) { margin-top: 4mm; }
+  .scene-install .note { margin-top: 0; }
+  .stompy a::after { content: ': ' attr(href); font-weight: 400; }
+  .hand-foot { color: #333; margin-top: 2mm; }
+  .rail { grid-template-columns: 1fr 1fr; padding: 0; gap: 6mm; }
+  .pane h3 { border-color: #999; }
+  .pane h3 span { color: #333; }
+  .pane img { filter: brightness(0); }
+  .pane { font-size: 10pt; line-height: 1.4; }
+  .hero .hand { display: none; }
+  .scene-install { display: block; }
+  .agents { margin-top: 5mm; }
+  .agents ul { display: flex; flex-wrap: wrap; gap: 3mm 6mm; }
+  .agents li { font-size: 11pt; }
+  .commit { padding: 3mm 0; background: none; color: #000; }
+  .gate { --wide: 20px; position: static; display: block; width: 70mm; margin: 0 auto 6mm; translate: none; }
+  .says { position: static; }
+  footer { padding-block: 4mm 0; }
+  :root[data-ink] footer img { filter: none; }
+}

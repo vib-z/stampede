@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" data-ink="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>stampede: let them run, they stop for your yes</title>
+<meta name="description" content="stampede turns one ask into a team of AI agents on your computer. By default nothing is merged, deployed or sent until you say yes.">
+<meta name="theme-color" content="#dfe4e4">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="scrollcraft.css" onerror="window.lost = true">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pill.css">
+<link rel="stylesheet" href="stampede.css">
+<noscript><style>[data-sc-cue], [data-sc-in], [data-sc-stagger] > * { opacity: 1 !important; transform: none !important; } .needs-scripts { display: none !important; } .scene-report { min-height: 0 !important; } .track, .site { margin-left: auto !important; } .site + .track { margin-left: 4px !important; } @media (max-width: 1199px) { .site + .track { margin-left: auto !important; } } @media (max-width: 1023px) { .pill { position: absolute; } .pill-bar { flex-wrap: wrap; height: auto; } .pill nav { order: 1; width: 100%; justify-content: space-between; } .pill nav a { padding-inline: 4px; } .hero { padding-top: 122px !important; } } @media (max-width: 420px) { .home { margin-right: 0; } .star-bar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }</style><link rel="stylesheet" href="still.css"></noscript>
+<script>
+  // A reload and "back" bring the visitor to where they were. If the address names a part, Safari goes to that part instead, as soon as
+  // anything changes while the page loads. So the address does without its part until the page is there.
+  {
+    const { hash, href, pathname, search } = location;
+    if (hash && performance.getEntriesByType('navigation')[0].type !== 'navigate') {
+      history.replaceState(history.state, '', pathname + search);
+      addEventListener('DOMContentLoaded', () => setTimeout(() => { if (!location.hash) history.replaceState(history.state, '', href); }));
+    }
+  }
+  // A phone that changes its network loses the files that are on the way, and the scenes would stay empty.
+  // At this event every file has come or failed. If one is missing, the page shows what it shows without scripts.
+  addEventListener('DOMContentLoaded', () => {
+    if (window.runs && !window.lost) return;
+    for (const rules of document.querySelectorAll('noscript')) rules.outerHTML = rules.textContent;
+    seat(true);
+  });
+</script>
+<link rel="stylesheet" href="still.css" media="print, (prefers-reduced-motion: reduce), (max-width: 560px) and (max-height: 340px)">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Go to the content</a>
+<div class="ground" aria-hidden="true" style="--top:#dfe4e4;--mid:#eceae3;--low:#ddd6c6"><canvas></canvas></div>
+<script>/* A reload in the middle starts in the air it left, not in that of the first scene. */ try { const was = JSON.parse(sessionStorage.air || 0); if (was && performance.getEntriesByType('navigation')[0].type !== 'navigate') { document.documentElement.dataset.ink = was.ink; document.querySelector('.ground').style.cssText = was.air; } } catch {}</script>
+
+<header class="pill">
+  <div class="pill-skin">
+    <div class="pill-bar">
+      <a class="home" href="#main" aria-label="stampede, to the top"><span class="herd"><svg viewBox="0 0 310 137" width="36" height="16" aria-hidden="true"><rect x="56" y="43" width="50" height="51" rx="4"/><rect x="130" y="43" width="50" height="51" rx="4"/><rect x="204" y="43" width="50" height="51" rx="4"/></svg></span><span class="name">stampede</span></a>
+      <nav aria-label="Main"><a href="#ask"><span>The ask</span></a><a href="#run"><span>The run</span></a><a href="#gate"><span>Your yes</span></a><a href="#install"><span>Set up</span></a></nav>
+      <button type="button" class="job needs-scripts" aria-expanded="false" aria-controls="pill-job pill-gate pill-done"><i class="lamp"></i><span data-state>Example job</span></button>
+      <!-- What the status opens stands right behind it, so the keyboard comes to it next and never twice. -->
+      <div class="pill-card" id="pill-job" data-card="job" role="group" aria-label="The example job">
+        <ul class="crew">
+          <li><b>lead</b><span data-crew="lead">Claude Code, plans the job</span></li>
+          <li><b>claude-w</b><span data-crew="claude">Claude Code, builds</span></li>
+          <li><b>claude-t</b><span data-crew="tests">Claude Code, writes the tests</span></li>
+          <li><b>codex-w</b><span data-crew="codex">Codex, reviews</span></li>
+        </ul>
+      </div>
+      <div class="pill-card" id="pill-gate" data-card="gate" role="group" aria-labelledby="gate-ask">
+        <p id="gate-ask" class="ask">Merge the pricing page into main?</p>
+        <p class="small">The lead asks. Codex passed commit <code>4e1b0c2</code>. This is the example job, so nothing real is merged.</p>
+        <p class="answers"><button type="button" data-answer="yes">Yes, merge it</button> <button type="button" data-answer="no">Not yet</button></p>
+      </div>
+      <div class="pill-card" id="pill-done" data-card="done"><p class="ask">Merged at <code>4e1b0c2</code>.</p><p class="small">That exact commit and no other.</p></div>
+      <span class="pill-end needs-scripts" data-now>0%</span>
+      <span class="site">Site</span>
+      <!-- The address of v2 stands here and nowhere else. To change it: V2_URL=https://example.com/v2/ node versions.mjs -->
+      <div class="track"><b aria-current="page"><span class="unseen">This is </span>v1</b><a href="../v2/" data-v2 aria-label="v2, the other version of this site">v2</a><svg class="left" viewBox="0 0 71 137" aria-hidden="true"><use href="#side"/></svg><svg class="right" viewBox="0 0 71 137" aria-hidden="true"><use href="#side"/></svg></div>
+      <a class="star-bar" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" data-star><svg viewBox="0 0 100 98" aria-hidden="true"><use href="#a-star"/></svg><span>Star<span class="more-words"> on GitHub</span><span class="unseen"> (opens a new tab)</span></span></a>
+      <button type="button" class="more needs-scripts" aria-expanded="false" aria-controls="pill-menu" aria-label="Menu"><i></i><i></i></button>
+    </div>
+    <div class="pill-card" id="pill-menu" data-card="menu"></div>
+    <div class="pill-card" data-card="star"><p class="ask"><span class="wide">On GitHub, the star is at the top right.</span><span class="slim">On GitHub, the star is under the name.</span></p><p class="small">That press is yours. No agent makes it for you.</p></div>
+    <!-- The two sides of the mark. They stand around the herd, or around the section that you read: nav.js. -->
+    <svg class="hold left" viewBox="0 0 71 137" aria-hidden="true"><use href="#side"/></svg><svg class="hold right" viewBox="0 0 71 137" aria-hidden="true"><use href="#side"/></svg>
+  </div>
+  <span role="status"></span>
+</header>
+<script>
+  /* In a narrow window the sections and the star have their seats in the menu. They are the same elements, so nothing stands twice. */
+  const narrow = matchMedia('(max-width: 1023px)');
+  function seat(plain) {
+    const part = (s) => document.querySelector(`.pill ${s}`), focus = document.activeElement;
+    if (narrow.matches && plain !== true) part('#pill-menu').append(part('nav'), part('.star-bar'));
+    else { part('.job').before(part('nav')); part('.more').before(part('.star-bar')); }
+    if (document.activeElement === focus) return;
+    focus.focus({ preventScroll: true });
+    if (document.activeElement !== focus) part('.more').focus({ preventScroll: true });
+  }
+  seat();
+  narrow.addEventListener('change', seat);
+  /* After a reload in the middle the bar says at once what it said before. */
+  try { const was = JSON.parse(sessionStorage.air || 0).pill; if (was && performance.getEntriesByType('navigation')[0].type !== 'navigate') { const pill = document.querySelector('.pill'); pill.dataset.phase = was.phase; if (was.here) pill.dataset.here = was.here; document.documentElement.toggleAttribute('data-waits', was.waits); pill.querySelector('[data-state]').textContent = was.says; pill.querySelector('[data-now]').textContent = was.now; } } catch {}
+</script>
+
+<div class="page">
+<main id="main" tabindex="-1">
+
+  <section data-at="0" data-state="Example job" data-phase="idle" class="part hero">
+    <h1>Let them run. <br>They stop for your yes.</h1>
+    <p class="lede">stampede turns one ask into a team of AI agents on your computer. By default nothing is merged, deployed or sent until you say yes.</p>
+    <div class="hand">
+      <p class="hand-text"><code>Set up stampede on this computer. Read https://raw.<wbr class="tight">githubusercontent.com/<wbr>vib-z/<wbr>stampede/<wbr>main/<wbr>docs/<wbr>SETUP.md and follow it. Ask me which project to trust, and stop before the first job.</code></p>
+      <p class="hand-foot"><span data-next>Mac or Linux, not Windows</span><button type="button" class="needs-scripts" data-copy>Copy</button></p>
+    </div>
+  </section>
+
+  <section id="ask" tabindex="-1" data-at="0.12" data-state="One ask" data-phase="ask" data-sc-act="pin" data-sc-span="1.9" style="height:190vh">
+    <div data-sc-stage class="sc-stage part scene-ask">
+      <h2 class="tag" data-sc-cue="0 1.2 0.06 0.01">An example job. You write one file, and this is all of it.</h2>
+      <p class="asked" data-sc-cue="0 1.2 0.6 0.01" data-sc-kinetic="words">Add a pricing page with three plans. Test it and have another agent check the work.</p>
+      <p class="command quiet" data-sc-cue="0.66 1.2 0.26 0.01" data-sc-rise="0.6"><code>stampede new --file ~/ask.md</code></p>
+    </div>
+  </section>
+
+  <section id="run" tabindex="-1" data-at="0.42" data-state="4 agents at work" data-phase="run" data-sc-act="pan" data-sc-span="3.2" style="height:320vh">
+    <div data-sc-stage class="sc-stage scene-panes">
+      <div class="rail" data-sc-pan="0">
+        <div class="words">
+          <h2>One leads. <br>Three help.</h2>
+          <p>The lead is one agent. It writes the plan and brings in helpers when the work can be split. Each one gets a brief and a pane you can watch in Herdr.</p>
+        </div>
+        <article class="pane" style="--from:-.06">
+          <h3><img src="logos/claude.svg" width="18" height="18" alt=""> lead <span>Claude Code</span></h3>
+          <ol><li>Reads <code>ask.md</code></li><li>Writes <code>plan.md</code> with one gate</li><li>Starts three helpers</li><li class="talk">Tells claude-t: the middle plan</li></ol>
+        </article>
+        <article class="pane" style="--from:.1">
+          <h3><img src="logos/claude.svg" width="18" height="18" alt=""> claude-w <span>builds</span></h3>
+          <ol><li>Gets a brief: the three plans</li><li>Works on the job's own branch</li><li>Opens a draft pull request</li><li>Reports to the lead</li></ol>
+        </article>
+        <article class="pane" style="--from:.3">
+          <h3><img src="logos/claude.svg" width="18" height="18" alt=""> claude-t <span>tests</span></h3>
+          <ol><li>Gets a brief: test the plans</li><li class="talk">Asks: which plan is the default?</li><li>Goes on with the answer</li><li>Reports to the lead</li></ol>
+        </article>
+        <article class="pane" style="--from:.5">
+          <h3><img src="logos/codex-mark.svg" width="18" height="18" alt=""> codex-w <span>reviews</span></h3>
+          <ol><li>Runs on another model</li><li>Reads one exact commit</li><li class="good"><code>Status: PASS</code></li><li><code>Reviewed: 4e1b0c2</code></li></ol>
+        </article>
+        <div class="words last">
+          <h2>You carry nothing between them.</h2>
+          <p>A report or a question wakes the lead. You can look in, or be somewhere else.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-at="0.55" data-state="In review" data-phase="review" data-sc-act="pin" data-sc-span="2.1" style="height:210vh">
+    <div data-sc-stage class="sc-stage scene-review">
+      <div class="part">
+        <h2>It merges what was reviewed. Nothing newer.</h2>
+      </div>
+      <div class="commits">
+        <p class="commit passed"><code>4e1b0c2</code><span>Passed by a second model. It can merge once you say yes.</span></p>
+        <p class="commit refused" data-sc-reveal="left" data-sc-reveal-at="0.22 0.68"><code>b81d09a</code><span>One small commit later. Refused until it has its own review.</span></p>
+      </div>
+      <p class="part note">Two example commits. The rule is real: a merge names the exact version that passed.</p>
+    </div>
+  </section>
+
+  <section id="gate" tabindex="-1" data-at="0.7" data-phase="gate" data-sc-act="pin" data-sc-span="3" style="height:300vh">
+    <div data-sc-stage class="sc-stage scene-gate">
+      <svg class="gate" viewBox="0 0 310 137" aria-hidden="true">
+        <defs><g id="open-gate"><g class="cells"><path class="c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/></g><path id="side" d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/><path d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/></g><path id="a-star" d="M50 0L66.1 31.3L100.3 37.3L76.1 62.7L81.1 97.7L50 82L18.9 97.7L23.9 62.7L-0.3 37.3L33.9 31.3Z"/></defs>
+        <g class="cells"><path class="c1" d="M56 47Q56 43 60 43L102 43Q106 43 106 47L106 90Q106 94 102 94L60 94Q56 94 56 90Z"/><path class="c2" d="M130 47Q130 43 134 43L176 43Q180 43 180 47L180 90Q180 94 176 94L134 94Q130 94 130 90Z"/><path class="c3" d="M204 47Q204 43 208 43L250 43Q254 43 254 47L254 90Q254 94 250 94L208 94Q204 94 204 90Z"/></g>
+        <path class="left" d="M0 4Q0 0 4 0L67 0Q71 0 71 4L71 20Q71 24 67 24L31 24L31 113L67 113Q71 113 71 117L71 133Q71 137 67 137L4 137Q0 137 0 133Z"/>
+        <path class="right" d="M310 4Q310 0 306 0L243 0Q239 0 239 4L239 20Q239 24 243 24L279 24L279 113L243 113Q239 113 239 117L239 133Q239 137 243 137L306 137Q310 137 310 133Z"/>
+      </svg>
+      <div class="says" data-sc-cue="0.1 1.2 0.13 0.01">
+        <div data-when="wait"><h2>Everything stops here.</h2><p>This is a gate. The job waits for one person: you.</p></div>
+        <div data-when="yes" hidden><h2>And they run.</h2><p>Your yes counts for this one action, at this one commit. <button type="button" class="plain" data-answer="again">Close the gate again</button></p></div>
+        <div data-when="no" hidden><h2>Then it waits.</h2><p>The pull request stays open. An agent's own word never counts as your yes. <button type="button" class="plain" data-open-gate>Answer the gate</button></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-at="0.82" data-phase="gate" class="part scene-list">
+    <h2 class="tag">By default, each of these waits for your yes.</h2>
+    <ul class="waits">
+      <li>Merge</li><li>Push <span>to a shared branch</span></li><li>Deploy</li><li>Publish</li><li>Send <span>a message</span></li><li>Spend</li><li>Close <span>a pane</span></li>
+    </ul>
+    <div class="fine" data-sc-in>
+      <p>Two things need no ask: pushing the job's own branch, and opening a draft pull request.</p>
+      <p>The gates guard against a forgetful agent, not a hostile one. <a href="https://github.com/vib-z/stampede/blob/main/docs/SAFETY.md">Read how each yes is checked</a>.</p>
+    </div>
+  </section>
+
+  <section id="report" data-at="1" data-phase="end" data-sc-act="pin" data-sc-span="2.3" style="height:230vh">
+    <div data-sc-stage class="sc-stage part scene-report">
+      <canvas aria-hidden="true"></canvas>
+      <div class="says-end" data-sc-cue="0.5 1.2 0.2 0.01">
+        <div data-when="wait no"><h2>The report is in. <br>The merge still waits.</h2><p>The pull request is ready, and nothing went into main. <button type="button" class="plain needs-scripts" data-open-gate>Answer the gate</button></p></div>
+        <div data-when="yes" hidden><h2>The report is in. <br>The page is merged.</h2><p>You read it where you started: in the lead's tab, or in the chat that sent the job.</p></div>
+        <p class="note needs-scripts">Drawn with <span data-dots>768</span> dots. Think of each as a small step an agent took alone. One question was yours.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" tabindex="-1" data-at="1" data-phase="end" class="part scene-install">
+    <h2>Give it one job.</h2>
+    <p class="lede">Paste this to the agent you already use. It sets stampede up on your Mac or Linux computer, and asks you before it trusts a project.</p>
+    <div class="hand">
+      <p class="hand-text"><code>Set up stampede on this computer. Read https://raw.<wbr class="tight">githubusercontent.com/<wbr>vib-z/<wbr>stampede/<wbr>main/<wbr>docs/<wbr>SETUP.md and follow it. Ask me which project to trust, and stop before the first job.</code></p>
+      <p class="hand-foot"><span data-next>Mac or Linux, not Windows</span><button type="button" class="needs-scripts" data-copy>Copy</button></p>
+    </div>
+    <div class="stompy">
+      <img src="logos/grokbot.svg" width="44" height="44" alt="" loading="lazy">
+      <h3>Do you use Grok Bot?</h3>
+      <p>Stompy is a bot that sets everything up on your Mac, from start to end.</p>
+      <p><a href="https://x.ai/bot/_mNMq-0M5aA02AQMNOHTy" target="_blank" rel="noopener">Meet Stompy on x.ai<span class="unseen"> (opens a new tab)</span></a></p>
+    </div>
+    <p class="note"><a href="https://github.com/vib-z/stampede#install">Or set it up by hand</a></p>
+    <div class="agents">
+      <h3>Any of these can lead a job</h3>
+      <ul>
+        <li><i><svg class="crab" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/><path class="odd" d="M4.487 17H6v3H4.487zM15 17h1.513v3H15z"/><path class="even" d="M7.488 17H9v3H7.488zM18 17h1.513v3H18z"/></svg></i>Claude Code</li>
+        <li><i><img src="logos/codex-mark.svg" width="28" height="28" alt="" loading="lazy"></i>Codex</li>
+        <li><i><img src="logos/hermes.webp" width="40" height="40" alt="" loading="lazy"></i>Hermes</li>
+        <li><i><img src="logos/grokbot.svg" width="28" height="28" alt="" loading="lazy"></i>Grok</li>
+        <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.4h18v2.8h-3.4v8.3h2.2v2.8h-5V8.2h-4.4v11.1H7.6V8.2H5.4v2.2H3z"/></svg></i>Pi</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="star" data-at="1" data-phase="end" class="part scene-star">
+    <canvas class="needs-scripts" aria-hidden="true"></canvas>
+    <div class="ask-star">
+      <h2>One more yes?</h2>
+      <p>Nothing waits for this one. stampede is free, and a star helps the next person find it.</p>
+      <p><a class="star-big" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" data-star><span><svg viewBox="0 0 100 98" aria-hidden="true"><use href="#a-star"/></svg>Star it on GitHub<span class="unseen"> (opens a new tab)</span></span></a></p>
+      <p class="after-star"><span class="wide">On GitHub, the star is at the top right.</span><span class="slim">On GitHub, the star is under the name.</span></p>
+    </div>
+  </section>
+</main>
+<footer class="part">
+  <img src="lockup-light.svg" width="183" height="24" alt="stampede" loading="lazy">
+  <p>Version 0.3.2. MIT licence. Made by <a href="https://github.com/vib-z">vib-z</a>. Agent names and logos belong to their owners.</p>
+  <p><a href="https://github.com/vib-z/stampede">GitHub</a> <a href="https://github.com/vib-z/stampede/blob/main/docs/GUIDE.md">Guide</a> <a href="https://github.com/vib-z/stampede/blob/main/docs/SAFETY.md">Safety</a> <a href="https://github.com/vib-z/stampede/blob/main/docs/SETUP.md">Setup</a></p>
+</footer>
+</div>
+<script src="scrollcraft.js" onerror="window.lost = true"></script>
+</body>
+</html>

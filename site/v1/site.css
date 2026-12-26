@@ -1,0 +1,43 @@
+/* What the modules need. Looks and layout belong in the site's own stylesheet. */
+
+/* The ground. Its CSS gradient is the first paint, the fallback without WebGL, and the page without scripts:
+   write the first section's colours into the HTML as --top, --mid and --low. */
+.ground { position: fixed; z-index: -1; inset: 0 0 auto; height: 100lvh; background: linear-gradient(var(--top), var(--mid) 50%, var(--low)); view-transition-name: ground; }
+.ground canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .7s; }
+.ground[data-on] canvas { opacity: 1; }
+/* A background here would cover the ground while pages change. */
+html, body { background: none; }
+
+/* The ink. The dial sets data-ink. Everything on the ground takes its colour from these. */
+:root { --ink: #0e1c22; --ink-soft: rgb(14 28 34 / .82); color-scheme: light; }
+:root[data-ink=light] { --ink: #fff; --ink-soft: rgb(255 255 255 / .86); color-scheme: dark; }
+/* ScrollCraft colours the body from its own names. This stylesheet has to come after scrollcraft.css. */
+:root { --sc-ink: var(--ink); --sc-ink-soft: var(--ink-soft); --sc-accent: var(--ink); --sc-canvas: transparent; }
+body { margin: 0; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.skip { position: fixed; z-index: 30; top: 8px; left: 8px; padding: 10px 16px; background: #000; color: #fff; translate: 0 -200%; }
+.skip:focus { translate: 0; }
+
+/* The opening. The cover is gone unless the animation shows it, so a failed animation can never hide the page. */
+.opening { position: fixed; z-index: 40; inset: 0; pointer-events: none; visibility: hidden; background: var(--cover, #0e1c22); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-opening] .opening { animation: opening .9s cubic-bezier(.75, 0, .2, 1) backwards; }
+}
+@keyframes opening { from { visibility: visible; clip-path: inset(0); } to { visibility: visible; clip-path: inset(0 0 100%); } }
+
+/* Page changes. Each page is a normal page and the browser fades between them. The browser's picture of the root
+   is opaque and would cover the ground, so it is left out. The script in the head names the words instead. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.pill { view-transition-name: pill; }
+::view-transition { pointer-events: none; }
+::view-transition-group(root) { display: none; }
+/* The old picture of the ground stays until the new canvas has drawn. */
+::view-transition-old(ground) { animation: none; }
+::view-transition-new(ground) { animation: fade-in .3s .3s both; }
+::view-transition-old(leaving) { animation: fade-out .18s ease-in both; }
+::view-transition-new(arriving) { animation: fade-in .45s .12s cubic-bezier(.16, 1, .3, 1) both, rise .45s .12s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise { from { translate: 0 20px; } }

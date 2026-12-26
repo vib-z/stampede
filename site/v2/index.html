@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stampede: one job in, a team of AI helpers does it</title>
+<meta name="description" content="Give Stampede one job, and a team of AI helpers does it. It asks before it publishes anything, sends a message or spends money. Free software for Mac and Linux.">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Give Stampede one job, and a team of AI helpers does it.">
+<meta property="og:description" content="It asks before it publishes anything, sends a message or spends money. Free software for Mac and Linux.">
+<meta property="og:image" content="share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An amber eye looks out of bold black and white stripes, next to the first line of the page.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/scrollcraft.css">
+<link rel="stylesheet" href="style.css">
+<script>
+// The moving version needs three things: a reader who is fine with motion, enough height, and WebGL.
+// Without any one of them the page stays as it is written below, with still pictures.
+(function (w, d, m) {
+  if (!m || m('(prefers-reduced-motion: reduce)').matches || m('(forced-colors: active)').matches || !m('(min-height: 500px)').matches) return;
+  var c = d.createElement('canvas'), g = c.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
+  if (!g) return;
+  w.stage = { canvas: c, gl: g }; d.documentElement.className = 'live';
+  setTimeout(function () { if (!w.stage.on) d.documentElement.className = ''; }, 8000);
+})(window, document, window.matchMedia);
+</script>
+</head>
+<body>
+<a class="skip" href="#start">Skip the story</a>
+<header class="top">
+  <svg class="eyes" width="0" height="0" aria-hidden="true" focusable="false"><path id="rim" d="M-1 0L-0.917 -0.133L-0.833 -0.24L-0.75 -0.332L-0.667 -0.41L-0.583 -0.476L-0.5 -0.532L-0.417 -0.577L-0.333 -0.612L-0.25 -0.638L-0.167 -0.654L-0.083 -0.661L0 -0.66L0.083 -0.65L0.167 -0.632L0.25 -0.606L0.333 -0.572L0.417 -0.531L0.5 -0.481L0.583 -0.424L0.667 -0.359L0.75 -0.285L0.833 -0.203L0.917 -0.111L1 0L1 0L0.917 0.087L0.833 0.168L0.75 0.241L0.667 0.305L0.583 0.36L0.5 0.407L0.417 0.446L0.333 0.477L0.25 0.499L0.167 0.514L0.083 0.521L0 0.52L-0.083 0.512L-0.167 0.497L-0.25 0.475L-0.333 0.446L-0.417 0.41L-0.5 0.368L-0.583 0.32L-0.667 0.266L-0.75 0.207L-0.833 0.142L-0.917 0.073L-1 0Z"/><clipPath id="inside"><use href="#rim"/></clipPath><clipPath id="outside"><use href="#rim" transform="scale(1.05)"/></clipPath><g id="ball" clip-path="url(#inside)"><path fill="#ffb547" d="M-1.1-1h2.2v2h-2.2z"/><path fill="#b28138" d="M0.7 0L1.19 -0.156L1.19 0.156ZM0.68 0.168L1.193 0.134L1.118 0.436ZM0.62 0.325L1.126 0.415L0.981 0.691ZM0.524 0.464L0.994 0.673L0.787 0.905ZM0.398 0.576L0.804 0.891L0.548 1.068ZM0.248 0.655L0.567 1.057L0.276 1.168ZM0.084 0.695L0.298 1.162L-0.011 1.2ZM-0.084 0.695L0.011 1.2L-0.298 1.162ZM-0.248 0.655L-0.276 1.168L-0.567 1.057ZM-0.398 0.576L-0.548 1.068L-0.804 0.891ZM-0.524 0.464L-0.787 0.905L-0.994 0.673ZM-0.62 0.325L-0.981 0.691L-1.126 0.415ZM-0.68 0.168L-1.118 0.436L-1.193 0.134ZM-0.7 0L-1.19 0.156L-1.19 -0.156ZM-0.68 -0.168L-1.193 -0.134L-1.118 -0.436ZM-0.62 -0.325L-1.126 -0.415L-0.981 -0.691ZM-0.524 -0.464L-0.994 -0.673L-0.787 -0.905ZM-0.398 -0.576L-0.804 -0.891L-0.548 -1.068ZM-0.248 -0.655L-0.567 -1.057L-0.276 -1.168ZM-0.084 -0.695L-0.298 -1.162L0.011 -1.2ZM0.084 -0.695L-0.011 -1.2L0.298 -1.162ZM0.248 -0.655L0.276 -1.168L0.567 -1.057ZM0.398 -0.576L0.548 -1.068L0.804 -0.891ZM0.524 -0.464L0.787 -0.905L0.994 -0.673ZM0.62 -0.325L0.981 -0.691L1.126 -0.415ZM0.68 -0.168L1.118 -0.436L1.193 -0.134Z"/><rect x="-.52" y="-.31" width="1.04" height=".62" rx=".2" fill="#0a0a0a"/></g><path id="lid" d="M-1.3-1.2H1.3V.1Q0 1.12-1.3 .1Z"/><path id="crease" d="M-1 0L-0.917 -0.156L-0.833 -0.288L-0.75 -0.402L-0.667 -0.5L-0.583 -0.584L-0.5 -0.655L-0.417 -0.714L-0.333 -0.762L-0.25 -0.799L-0.167 -0.825L-0.083 -0.841L0 -0.846L0.083 -0.841L0.167 -0.825L0.25 -0.799L0.333 -0.762L0.417 -0.714L0.5 -0.655L0.583 -0.584L0.667 -0.5L0.75 -0.402L0.833 -0.288L0.917 -0.156L1 0L1 0L0.917 -0.141L0.833 -0.261L0.75 -0.364L0.667 -0.453L0.583 -0.529L0.5 -0.594L0.417 -0.648L0.333 -0.691L0.25 -0.725L0.167 -0.748L0.083 -0.762L0 -0.767L-0.083 -0.762L-0.167 -0.748L-0.25 -0.725L-0.333 -0.691L-0.417 -0.648L-0.5 -0.594L-0.583 -0.529L-0.667 -0.453L-0.75 -0.364L-0.833 -0.261L-0.917 -0.141L-1 0Z"/><path id="lashes" d="M-0.86 0.27L-0.774 0.339L-0.688 0.402L-0.602 0.459L-0.516 0.51L-0.43 0.554L-0.344 0.592L-0.258 0.622L-0.172 0.646L-0.086 0.662L0 0.67L0.086 0.671L0.172 0.663L0.258 0.647L0.344 0.623L0.43 0.59L0.516 0.549L0.602 0.498L0.688 0.439L0.774 0.371L0.86 0.293M-0.6 0.46L-0.686 0.618M0 0.67L0 0.85M0.6 0.5L0.686 0.658"/></svg>
+  <a class="logo" href="#top"><picture><source media="(max-width: 759px) and (forced-colors: active) and (prefers-color-scheme: light)" srcset="assets/mark-on-light.svg" width="54" height="24"><source media="(max-width: 759px)" srcset="assets/mark-on-dark.svg" width="54" height="24"><source media="(forced-colors: active) and (prefers-color-scheme: light)" srcset="assets/logo-on-light.svg"><img src="assets/logo-on-dark.svg" width="184" height="24" alt="Stampede"></picture><picture class="lit"><source media="(max-width: 759px)" srcset="assets/mark-on-light.svg" width="54" height="24"><img src="assets/logo-on-light.svg" width="184" height="24" alt=""></picture></a>
+  <button class="more" type="button" popovertarget="menu"><span class="says"><b>Menu</b><b>Close</b></span><span class="spots"><i></i><i></i><i></i></span></button>
+  <div id="menu" popover></div>
+  <nav class="links" aria-label="Parts of this page">
+    <a href="#who"><b>Which apps</b><svg class="eye" viewBox="-1.1 -.86 2.2 1.72" aria-hidden="true" focusable="false"><use href="#ball"/><g clip-path="url(#outside)"><use class="lid" href="#lid"/></g><use class="crease" href="#crease"/><use class="lashes" href="#lashes"/></svg></a>
+    <a href="#ask"><b>How it works</b><svg class="eye" viewBox="-1.1 -.86 2.2 1.72" aria-hidden="true" focusable="false"><use href="#ball"/><g clip-path="url(#outside)"><use class="lid" href="#lid"/></g><use class="crease" href="#crease"/><use class="lashes" href="#lashes"/></svg></a>
+    <a href="#stop"><b>What you do</b><svg class="eye" viewBox="-1.1 -.86 2.2 1.72" aria-hidden="true" focusable="false"><use href="#ball"/><g clip-path="url(#outside)"><use class="lid" href="#lid"/></g><use class="crease" href="#crease"/><use class="lashes" href="#lashes"/></svg></a>
+    <a class="hub" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" title="Star Stampede on GitHub, in a new tab"><b><svg class="cat" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg>GitHub</b> <span class="give"><svg class="shape" viewBox="-1 -1 2 2" aria-hidden="true" focusable="false"><path d="M0 -1L0.294 -0.405L0.951 -0.309L0.476 0.155L0.588 0.809L0 0.5L-0.588 0.809L-0.476 0.155L-0.951 -0.309L-0.294 -0.405Z"/></svg><b>Star</b></span></a>
+  </nav>
+  <nav class="switch" aria-label="Two versions of this website"><span><i>Website</i><i>Site</i></span><a href="../v1/" title="Go to version 1 of this website"><svg class="eye" viewBox="-1.1 -.86 2.2 1.72" aria-hidden="true" focusable="false"><use href="#ball"/><g clip-path="url(#outside)"><use class="lid" href="#lid"/></g><use class="crease" href="#crease"/><use class="lashes" href="#lashes"/></svg><b>v1</b></a><div aria-current="page"><svg class="eye" viewBox="-1.1 -.86 2.2 1.72" aria-hidden="true" focusable="false"><use href="#ball"/><g clip-path="url(#outside)"><use class="lid" href="#lid"/></g><use class="crease" href="#crease"/><use class="lashes" href="#lashes"/></svg><b>v2</b></div></nav>
+  <a class="get" href="#start"><b>Get<span> Stampede</span></b></a>
+</header>
+<main id="top" tabindex="-1">
+<div class="story" id="story" data-sc-act="pin" data-sc-span="10.8">
+<div class="stage" data-sc-stage>
+  <section class="beat open" id="open">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/open-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait) and (min-aspect-ratio: 13/25)" srcset="stills/open-short.webp" width="1170" height="1725"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/open-tall.webp" width="1170" height="2340"><img src="stills/open-wide.webp" width="2160" height="1350" alt="An amber eye looks out of bold black and white stripes." loading="lazy" decoding="async" fetchpriority="high"></picture>
+    <div class="say"><h1>Give Stampede one job, and a&nbsp;team of AI helpers does it.</h1>
+    <p>It is free software for your computer.</p></div>
+  </section>
+  <section class="beat who" id="who" tabindex="-1">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/who-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/who-tall.webp" width="1170" height="2340"><img src="stills/who-wide.webp" width="2160" height="1350" alt="Eight striped blocks shoot out of the eye. Each one carries an AI app." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>It is for anyone who uses an AI&nbsp;app like&nbsp;these.</h2>
+    <p>There, an AI works on your project, such as a website.</p></div>
+    <ul class="apps">
+      <li class="ink"><img src="assets/apps/claude.svg" width="24" height="24" alt=""><span>Claude Code</span></li>
+      <li><img src="assets/apps/hermes.svg" width="24" height="24" alt=""><span>Hermes</span></li>
+      <li class="ink"><img src="assets/apps/codex.svg" width="24" height="24" alt=""><span>Codex</span></li>
+      <li><img src="assets/apps/pi.svg" width="24" height="24" alt=""><span>Pi</span></li>
+      <li><img src="assets/apps/kimi.svg" width="24" height="24" alt=""><span>Kimi</span></li>
+      <li class="ink"><img src="assets/apps/gemini.svg" width="24" height="24" alt=""><span>Gemini</span></li>
+      <li><img src="assets/apps/opencode.svg" width="24" height="24" alt=""><span>OpenCode</span></li>
+      <li class="ink"><img src="assets/apps/grok.svg" width="24" height="24" alt=""><span>Grok</span></li>
+    </ul>
+  </section>
+  <section class="beat ask dark" id="ask" tabindex="-1">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/ask-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/ask-tall.webp" width="1170" height="2340"><img src="stills/ask-wide.webp" width="2160" height="1350" alt="A zebra takes a sheet of paper in its mouth." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>You ask once, in everyday words.</h2></div>
+    <p class="sheet" data-sheet="ask"><small>Example</small> Add a page with our three prices.</p>
+  </section>
+  <section class="beat lead" id="lead">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/lead-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/lead-tall.webp" width="1170" height="2340"><img src="stills/lead-wide.webp" width="2160" height="1350" alt="The zebra runs with the paper, and more zebras join in behind it." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>One AI takes charge and makes a plan.</h2>
+    <p>It brings in helpers only when several can work at once.</p></div>
+    <p class="tag" data-tag="lead"><img src="assets/apps/claude.svg" width="24" height="24" alt=""><span>Claude Code</span></p>
+  </section>
+  <section class="beat boxes" id="boxes">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/boxes-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/boxes-tall.webp" width="1170" height="2340"><img src="stills/boxes-wide.webp" width="2160" height="1350" alt="Four boxes. A zebra runs in each one." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>The helpers work at the same&nbsp;time, each in a box you can watch.</h2></div>
+    <ul class="jobs">
+      <li><small>Example</small><span class="app"><img src="assets/apps/claude.svg" width="24" height="24" alt="">Claude Code</span> Writes the words</li>
+      <li><span class="app"><img src="assets/apps/claude.svg" width="24" height="24" alt="">Claude Code</span> Builds the page</li>
+      <li><span class="app"><img src="assets/apps/codex.svg" width="24" height="24" alt="">Codex</span> Draws the pictures</li>
+      <li><span class="app"><img src="assets/apps/codex.svg" width="24" height="24" alt="">Codex</span> Updates the menu</li>
+    </ul>
+  </section>
+  <section class="beat question" id="question">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/question-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/question-tall.webp" width="1170" height="2340"><img src="stills/question-wide.webp" width="2160" height="1350" alt="One box has turned amber. Its zebra has stopped, looks at you and holds up a question. The others run on." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>When you <span class="nb">need to decide,</span> <span class="nb">it asks you.</span></h2>
+    <p>Other work carries on.</p></div>
+    <p class="sheet" data-sheet="question">Which price comes first?</p>
+  </section>
+  <section class="beat check dark" id="check">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/check-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/check-tall.webp" width="1170" height="2340"><img src="stills/check-wide.webp" width="2160" height="1350" alt="A chequered zebra leans over a finished page. Each part it has checked turns green." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>A different AI checks the work.</h2>
+    <p>Claude Code and Codex check each other’s work, unless you change that.</p></div>
+    <p class="tag" data-tag="check"><img src="assets/apps/codex.svg" width="24" height="24" alt=""><span>Codex</span></p>
+    <span class="tag" data-tag="made"><img src="assets/apps/claude.svg" width="24" height="24" alt=""></span>
+  </section>
+  <section class="beat stop" id="stop" tabindex="-1">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/stop-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/stop-tall.webp" width="1170" height="2340"><img src="stills/stop-wide.webp" width="2160" height="1350" alt="A whole herd of zebras has stopped at a road crossing. All of them look at you." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2><span class="when">Before it changes your project’s main version,</span> <span class="then">it stops and waits for your yes.</span></h2>
+    <p>The main version is the finished one you keep.</p></div>
+    <div class="press"><button class="yes" type="button" aria-pressed="false" disabled>Yes</button></div>
+    <p class="went" hidden><span>You said yes.</span> <span>The work goes on.</span></p>
+  </section>
+  <section class="beat first dark" id="first">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/first-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/first-tall.webp" width="1170" height="2340"><img src="stills/first-wide.webp" width="2160" height="1350" alt="The crossing, seen from above. Its five white bars carry the five things below." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>Stampede asks first before it:</h2></div>
+    <ul class="bars"><li><h3>changes your project’s main version</h3></li><li><h3>publishes anything for others</h3></li><li><h3>sends an email or message</h3></li><li><h3>pays for anything</h3></li><li><h3>closes the helpers’ boxes</h3></li></ul>
+    <p class="note">You can change this.</p>
+  </section>
+  <section class="beat report" id="report">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/report-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/report-tall.webp" width="1170" height="2340"><img src="stills/report-wide.webp" width="2160" height="1350" alt="The first zebra comes back with one sheet of paper." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>You get one report at the end.</h2></div>
+    <p class="sheet" data-sheet="report">Your prices page is ready.</p>
+  </section>
+  <section class="beat end dark" id="end">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/end-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/end-tall.webp" width="1170" height="2340"><img src="stills/end-wide.webp" width="2160" height="1350" alt="The amber eye fills the page." loading="lazy" decoding="async"></picture>
+    <a class="pupil" href="#start"><span>Get Stampede</span></a>
+  </section>
+</div>
+</div>
+<section class="start" id="start" tabindex="-1">
+  <h2>Pick one way to set it&nbsp;up.</h2>
+  <div class="ways">
+    <div class="way line"><h3>Paste this line into your AI&nbsp;app.</h3>
+    <code translate="no">Read https://github.com/<wbr><span class="nb">vib-z/</span><wbr>stampede and set up Stampede on this computer. Ask me before you install anything.</code><button type="button" class="copy">Copy</button>
+    <p class="next">Put it where you type.</p></div>
+    <div class="need"><p>You need a Mac or Linux computer, and <a href="https://code.claude.com/docs/en/setup">Claude&nbsp;Code</a>, signed in. It takes charge, unless you pick another app.</p>
+    <p>You sign in, say yes, and do two last steps it shows&nbsp;you.</p>
+    <p><a class="hand" href="https://github.com/vib-z/stampede#install">Do it by hand</a></p></div>
+    <div class="way bot"><h3>Do you use Grok&nbsp;Bot?</h3>
+    <p>A chat app from the makers of Grok.</p>
+    <a class="stomp" href="https://x.ai/bot/_mNMq-0M5aA02AQMNOHTy" target="_blank" rel="noopener" title="Stompy’s page, in a new tab"><svg class="leg" viewBox="50 -110 350 570" aria-hidden="true" focusable="false"><path fill="#0a0a0a" stroke="#0a0a0a" stroke-width="7" d="M477.5 -132.1L466.1 -128L450.8 -123.4L434.2 -118.5L416.5 -113.1L399.1 -107.2L379 -100.1L359 -91.7L341.5 -83.1L324.8 -74.1L309.6 -65.1L293.9 -55.4L278.6 -45.4L263.8 -35.1L249.5 -24.6L235.4 -13.9L221.4 -2.6L207.3 9.2L193.3 21.8L179.4 35.1L165.7 49.6L153.4 64.2L141.1 80.2L130.3 96.3L119.5 114.2L110.7 132L102.3 152.3L95.9 174.4L92.9 193.7L91.3 212.7L90.8 230.3L90.6 246.5L90.4 265L91.4 283.6L92.9 300.7L94 316.2L94 335.1L92.8 351.7L90.9 359.7L90.1 367.6L87.8 383.8L168.2 400.2L173.2 386.3L177 363.5L173.2 340.7L167.8 326.5L165.9 314.6L166.1 299L167.5 285.2L170.2 272.9L174.2 260.7L179.4 246.4L185 233.6L191 222.6L197.8 212.5L204.2 206.4L211.9 200.2L221.3 192.9L230.6 187.2L241.3 181L251.7 175.9L263.1 170.5L274.1 166.3L285.8 162.3L298.1 158.3L310.8 154.6L323.9 150.9L337.3 147.3L350.8 144L363.9 141.1L377 138.5L389.9 136.3L403.5 134L416 132.6L428 131.5L437.8 131.5L447.9 131.9L461 131.9L473.9 132.2L487.9 132.5L503.3 132.6L522.5 132.1Z"/><path fill="#fff" d="M522.5 132.1L509.4 106.3L492.1 80.7L479.5 55.5L470.4 30.4L464.8 5.2L462.8 -20.6L464.6 -47.2L470 -75L478 -104.2L477.5 -132.1L431.8 -117.7L418.6 -87.8L409.8 -59.7L405.8 -33.3L405.6 -8.3L409.4 15.5L416.5 38.4L426.4 61.1L439.2 83.9L454.1 107.5L471.4 132.2ZM432 131.3L413.9 110.1L397 90.3L382.1 71L370 51.5L360.6 31.3L354.3 10L351.2 -12.9L351.4 -37.7L355.6 -64.7L365.1 -94.4L309.5 -65.1L304 -37.2L302.5 -12.1L304.2 10.5L308.6 31.3L315.9 50.3L325.8 68.1L338.3 85.1L353.5 101.7L370.8 118.5L389.8 136.3ZM349.6 144.3L330.6 129.5L313.1 115.4L298.6 100.9L286.1 86.2L276.1 70.4L268.5 53.4L263.1 34.8L260.6 14.1L260 -8.7L262.8 -34.4L223.3 -4L221.6 19.9L223.3 40.7L227.1 59.4L232.9 76.2L241 91.1L251.2 104.7L263.2 117.4L277.4 129.6L294 141.6L311.6 154.5ZM279.5 164.6L262.6 154.2L247.6 144.1L233.7 134.4L221.4 124.2L210.7 113.1L201.7 100.5L194.7 86.1L189.7 69.4L187.3 49.9L186.9 27.9L154.9 62.2L157.8 81.9L162.7 98.6L169 113.1L176.7 125.5L185.9 135.9L196.6 144.9L208.6 152.9L222.1 160.3L237.4 167.2L253.9 174.6ZM230.7 187.2L215.4 181.9L201.1 177.2L188.2 172.1L176.6 166.2L165.9 159.5L156.4 151.3L148 141L140.8 128.6L134.7 114L130.3 96.2L111.2 130.8L117.1 146.6L124.5 158.9L132.6 169.2L141.5 177.2L151.4 182.9L162.1 187.2L173.3 190.8L185.4 193.7L198.7 196.1L212.8 199.2ZM199.3 211.4L186.6 210.4L174.4 210.5L163.1 210.1L152.5 208.9L142.4 206.7L132.7 203L123.4 197.5L114.4 189.9L105.7 180.1L98 166.4L92.3 198.7L101.2 208.9L110.1 216.4L118.9 222.1L127.9 226L136.9 228.6L146.3 229.9L156.1 229.8L166.4 228.9L177.5 227L189.4 225.2ZM181 242.4L170.2 245.8L160.2 248.3L150.7 249.7L141.8 250.1L133.2 249.2L124.7 247.1L116.4 243.8L108.1 239.1L99.6 233L90.8 225.3L90.6 246.6L98.7 253.6L106.6 259.5L114.5 263.8L122.4 266.6L130.4 268L138.5 268.2L146.7 267.6L155.3 266.2L164.4 264.1L174.1 260.9ZM169.5 275.3L160.9 278.5L152.6 281.6L144.7 283.8L137 285.2L129.4 285.6L121.8 284.9L114.2 283.1L106.5 280L98.6 275.5L90.5 269L91.8 289.6L99.7 294.5L107.4 298.1L114.9 300.6L122.2 302L129.6 302.3L136.8 301.6L144.1 299.9L151.5 297.4L159.1 293.9L166.9 289.5ZM165.9 304.5L158.7 309.2L151.5 312.9L144.3 315.6L137.2 317.3L130 317.9L122.8 317.6L115.6 316.3L108.3 314.1L100.9 310.9L93.4 306.7L94 323.4L101.3 328.5L108.7 331.7L116.2 333.6L123.7 334.3L131.3 333.8L138.7 332.4L145.8 330.1L152.8 327.1L159.5 323.4L166.2 319.7ZM169.4 331L163.3 336.3L156.6 341L149.3 344.9L141.5 347.5L133.4 349L125.2 349.6L117 349L108.9 347.8L101.2 345.4L93.7 341.4L91.9 356L99.8 358.7L108.1 360L116.5 363.1L124.9 365.4L133.4 367.1L142 367.6L150.8 366.6L159.7 363.9L168.3 357.2L175.7 349.7ZM175.9 374.6L166 380.2L156.4 383.1L147.3 384.2L138.6 384.1L130.3 382.6L122.3 380L114.4 376.5L106.6 371.9L98.7 366.7L90.6 361.9L89 376.5L95.9 385.2L103.9 387.1L111.9 388.7L120 390.4L128 392L136 393.6L144.1 395.3L152.1 396.9L160.2 398.3L169.5 397Z"/><path fill="#fff" stroke="#0a0a0a" stroke-width="7" d="M85 390H171L188 449Q190 457 181 457H66Q55 457 58 446Z"/></svg><span>Add Stompy</span></a>
+    <p class="next">Then press Add to Grok&nbsp;Bot.</p></div>
+    <div class="need"><p>Stompy sets Stampede up on your Mac. You sign in, connect Grok&nbsp;Bot to your Mac, and say yes.</p>
+    <p>Then ask for jobs from your phone.</p></div>
+  </div>
+  <p class="told" role="status" aria-live="polite"></p>
+</section>
+<section class="star" id="star">
+  <div class="beat face dark">
+    <picture class="pic"><source media="(max-height: 499px) and (min-width: 740px) and (min-aspect-ratio: 19/10)" srcset="stills/star-low.webp" width="2160" height="998"><source media="(max-width: 700px) and (orientation: portrait)" srcset="stills/star-tall.webp" width="1170" height="2340"><img src="stills/star-wide.webp" width="2160" height="1350" alt="A zebra squints at the amber star on its own forehead." loading="lazy" decoding="async"></picture>
+    <div class="say"><h2>Like Stampede? Give it a&nbsp;star.</h2>
+    <p>This opens Stampede’s GitHub page. Sign in, and press Star near the&nbsp;top.</p>
+    <p>Stars help people find&nbsp;it.</p></div>
+    <a class="big" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" aria-label="Star Stampede on GitHub, in a new tab"><svg class="shape" viewBox="-1 -1 2 2" aria-hidden="true" focusable="false"><path d="M0 -1L0.294 -0.405L0.951 -0.309L0.476 0.155L0.588 0.809L0 0.5L-0.588 0.809L-0.476 0.155L-0.951 -0.309L-0.294 -0.405Z"/></svg></a>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path fill="#0a0a0a" d="M0-20Q50 156 100-20V8Q50 192 0 8Z"/><path fill="#fff" d="M0 0Q50 178 100 0V8Q50 192 0 8Z"/><path fill="#ffb547" d="M0 8Q50 192 100 8V101H0Z"/></svg>
+  <p>Stampede is new, and may change. It needs <a href="https://herdr.dev">Herdr</a>, the app that shows the boxes. The pasted line installs it&nbsp;too. Small jobs need only one&nbsp;AI.</p>
+  <p>App names and pictures belong to their owners.</p>
+  <p>By <span class="nb">vib-z,</span> free under the MIT licence. <a href="https://github.com/vib-z/stampede">Project page</a></p>
+</footer>
+<div class="lids" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#fff" d="M0 0H100V52Q50 92 0 52Z"/><path fill="#0a0a0a" d="M0 0H100V50.6Q50 89 0 50.6Z"/></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#0a0a0a" d="M0 100V51Q50 91 100 51V100Z"/></svg></div>
+<!-- Scroll engine: ScrollCraft by Nate Herk, nateherkai/scroll-craft, MIT licence. See licences.txt. -->
+<script src="vendor/scrollcraft.js" defer onerror="document.documentElement.className=''"></script>
+<script src="app.js" defer onerror="document.documentElement.className=''"></script>
+</body>
+</html>
