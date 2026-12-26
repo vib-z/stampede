@@ -1,7 +1,8 @@
 // With JavaScript off, every word, every line to copy and every link of the page is there, and every picture loads.
+// Two things need the script, so they are not there without it: the copy buttons, and the answer to a press on Yes.
 import { readPage } from './words.mjs';
 export async function checkNoScript(browser, url) {
-  const problems = [], want = readPage().filter((b) => !b.skip && b.tag !== 'alt' && b.text !== 'Copy'); let seen = 0, pictures = 0;
+  const problems = [], want = readPage().filter((b) => !b.skip && b.tag !== 'alt' && b.text !== 'Copy' && !b.later); let seen = 0, pictures = 0;
   await Promise.all([[1440, 900], [390, 844]].map(async ([width, height]) => {
     const context = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: false, isMobile: width < 700 }), page = await context.newPage(); await page.goto(url, { waitUntil: 'load' });
     for (let i = 0; i < 40; i++) { await page.mouse.wheel(0, 600); await page.waitForTimeout(25); } await page.waitForLoadState('networkidle');

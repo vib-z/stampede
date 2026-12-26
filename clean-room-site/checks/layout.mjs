@@ -1,6 +1,7 @@
-// No sideways scroll, and no text that is cut off, lies over other text or sits under the header. Live, still, and with a reader's own wide spacing, at nine sizes. 375x553 and 390x664 are two iPhones with Safari's bars showing.
+// No sideways scroll, and no text that is cut off, lies over other text or sits under the header. Live, still, and with a reader's own wide spacing.
+// 375x553 and 390x664 are two iPhones with Safari's bars showing. The last five are low windows: a small laptop with the page made bigger, or a phone on its side.
 import { MOMENTS, SPACING, live, settled, toMoment } from './browser.mjs';
-const SIZES = [[320, 640], [375, 553], [390, 664], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [1280, 640]];
+const SIZES = [[320, 640], [375, 553], [390, 664], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [1280, 640], [640, 400], [720, 450], [667, 375], [844, 390], [512, 320]];
 // Every line of text that can be seen now: whose it is and where it is
 const read = (whole) => {
   const lines = [], shown = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .5) return false; } return true; };
@@ -8,7 +9,7 @@ const read = (whole) => {
   while (walk.nextNode()) {
     const t = walk.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('script,style,.told,.skip') || !shown(e)) continue;
     const block = e.closest('h1,h2,h3,p,li,button,code,a.btn,a.pupil,small') || e; if (!owners.has(block)) owners.set(block, id++);
-    const clip = getComputedStyle(e.closest('.jobs li,.bars li,.press,.note,.sheet,.stop h2 span,.say') || e).clipPath; if (/inset\((?:[^)]*\b100%|0px 100%)/.test(clip)) continue;
+    const clip = getComputedStyle(e.closest('.jobs li,.bars li,.press,.note,.sheet,.stop h2 span,.stop p,.say') || e).clipPath; if (/inset\((?:[^)]*\b100%|0px 100%)/.test(clip)) continue;
     const r = document.createRange(); r.selectNodeContents(t);
     for (const q of r.getClientRects()) if (q.width > 1) lines.push({ id: owners.get(block), text: t.data.trim().slice(0, 40), fixed: !!e.closest('.top'), story: !!e.closest('.story'), x0: q.left, x1: q.right, y0: q.top + (whole ? scrollY : 0), y1: q.bottom + (whole ? scrollY : 0), px: parseFloat(getComputedStyle(e).fontSize), cut: (() => { for (let n = e; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (s.overflowX === 'visible') continue; if (n.scrollWidth > n.clientWidth + 1 && !n.matches('.stage,.beat')) return true; const b = n.getBoundingClientRect(), k = (q.bottom - q.top) * .25; if (q.top < b.top - k || q.bottom > b.bottom + k || q.left < b.left - 2 || q.right > b.right + 2) return true; } return false; })() });
   }

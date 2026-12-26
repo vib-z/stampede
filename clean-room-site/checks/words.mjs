@@ -15,7 +15,7 @@ export function readPage(html = fs.readFileSync(PAGE, 'utf8')) {
     let [, , , tag, attrs, inner] = m;
     if (/class="told"/.test(attrs)) continue;
     // a list row that holds other blocks is read piece by piece
-    const put = (t, h) => { const text = plain(h); if (text) blocks.push({ part, tag: t, text, link: /href="(http[^"]*)"/.exec(h)?.[1] || (t === 'a' && /href="(http[^"]*)"/.exec(attrs)?.[1]) || undefined, skip: /class="skip"/.test(attrs) || undefined, jump: /href="#get"/.test(attrs) || undefined }); };
+    const put = (t, h) => { const text = plain(h); if (text) blocks.push({ part, tag: t, text, link: /href="(http[^"]*)"/.exec(h)?.[1] || (t === 'a' && /href="(http[^"]*)"/.exec(attrs)?.[1]) || undefined, skip: /class="skip"/.test(attrs) || undefined, jump: /href="#get"/.test(attrs) || undefined, later: /class="went"/.test(attrs) || undefined }); };   // later: it only shows after a press, but it counts
     if (/<(?:h[1-6]|p|div|code|button)\b/.test(inner)) { for (const n of inner.matchAll(/<(h[1-6]|p|code|button)\b[^>]*>([\s\S]*?)<\/\1>/g)) put(n[1], n[2]); continue; }
     const small = /<small>([\s\S]*?)<\/small>/.exec(inner); if (small) { put('small', small[1]); inner = inner.replace(small[0], ''); }
     put(tag, inner);

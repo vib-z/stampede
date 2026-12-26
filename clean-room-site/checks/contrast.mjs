@@ -22,7 +22,7 @@ const weigh = async ({ gone, pink, full, lines }) => {
   }
   return out;
 };
-const EDGES = [.63, .77, 1.03, 1.55, 2.07, 2.88, 3.07, 3.88, 4.85, 5.02, 5.65, 5.75, 6.65, 6.75, 7.25, 8.35, 8.45, 8.55, 8.65, 9.33, 9.45, 10.05, 10.47];   // where words come and go
+const EDGES = [.63, .77, 1.03, 1.55, 2.07, 2.79, 2.97, 3.79, 3.97, 4.85, 5.03, 5.61, 5.79, 6.61, 6.79, 7.29, 8.19, 8.35, 8.45, 8.59, 8.66, 9.27, 9.45, 10.04, 10.49];   // where words come and go
 export async function checkContrast(browser, url, { step = .15, only, moments } = {}) {
   const problems = []; let looked = 0, letters = 0, lowest = 99, lowestAt = '';
   const lab = await (await browser.newContext()).newPage(); await lab.goto(url + 'licences.txt').catch(() => {});
@@ -42,7 +42,7 @@ export async function checkContrast(browser, url, { step = .15, only, moments } 
   const more = [[375, 553], [390, 664], [320, 640], [430, 932], [820, 1180], [1024, 768], [1280, 640], [1920, 1080]];
   const sizes = [[1440, 900], [390, 844]].filter((s) => !only || s.join('x') === only);
   await Promise.all(sizes.flatMap(([width, height]) => {
-    const all = moments || MOMENTS.concat(EDGES, Array.from({ length: Math.floor(11.15 / step) + 1 }, (_, i) => +(i * step).toFixed(2))); const lanes = 6, phone = width < 700;
+    const all = moments || MOMENTS.concat(EDGES, Array.from({ length: Math.floor(10.85 / step) + 1 }, (_, i) => +(i * step).toFixed(2))); const lanes = 6, phone = width < 700;
     return [...Array.from({ length: lanes }, (_, k) => async () => {
       const page = await open(width, height), mine = all.filter((_, i) => i % lanes === k), order = [...all].sort((a, b) => a - b), from = Math.ceil(order.length * k / lanes), run = order.slice(from, Math.ceil(order.length * (k + 1) / lanes)); if (!page) return;
       for (const T of mine) { await rest(page, T); await shoot(page, `${width} live`, 'moment ' + T, T === .45 || MOMENTS.includes(T)); }
@@ -56,6 +56,18 @@ export async function checkContrast(browser, url, { step = .15, only, moments } 
       for (let y = 0; y < end; y += height - 80) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(120); await page.evaluate(() => Promise.all([...document.images].filter((i) => i.getClientRects().length && i.getBoundingClientRect().top < innerHeight * 1.5).map((i) => i.decode().catch(() => 0)))); await shoot(page, `${width} ${kind}`, 'y ' + y); }
       await context.close();
     })].map((f) => f());
+  }));
+  // the still version in low windows and on a phone with Safari's bars showing
+  if (!moments && !only) await Promise.all([[640, 400], [667, 375], [844, 390], [512, 320], [390, 664]].map(async ([width, height]) => {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', deviceScaleFactor: 1 }), page = await context.newPage(); await page.goto(url); await settled(page); const end = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < end; y += height - 80) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(120); await page.evaluate(() => Promise.all([...document.images].filter((i) => i.getClientRects().length && Math.abs(i.getBoundingClientRect().top) < innerHeight * 2).map((i) => i.decode().catch(() => 0)))); await shoot(page, `${width}x${height} still`, 'y ' + y); }
+    await context.close();
+  }));
+  // the answer to a yes, while the herd runs past below it
+  if (!moments && !only) await Promise.all([[1440, 900], [390, 844], [320, 640], [1280, 640], [375, 553]].map(async ([width, height]) => {
+    const page = await open(width, height); if (!page) return; await rest(page, 7.85); await page.evaluate(() => document.querySelector('.yes').click()); let t = 0;
+    for (const ms of [320, 480, 800, 1300, 2000, 2700, 4200]) { while (t < ms) { await page.evaluate(() => window.tick(16)); t += 16; } await shoot(page, `${width}x${height} after a yes`, ms + ' ms'); }
+    await page.context().close();
   }));
   if (!moments) await Promise.all(more.filter((s) => !only || s.join('x') === only || only === 'more').map(async ([width, height]) => {
     const page = await open(width, height); if (!page) return;

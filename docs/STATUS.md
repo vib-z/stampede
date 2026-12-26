@@ -70,7 +70,7 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
 - **The site** is live at https://vib-z.github.io/stampede/ and mirrored on Vercel at https://stampede-xi.vercel.app/.
   - The [Product Hunt discussion link](../site/README.md#product-hunt-discussion) is off. Both states were checked locally on desktop and mobile layouts. Turn it on after verifying the public post.
 - **A redesign of the site** is in [clean-room-site/](../clean-room-site/README.md). It was built from scratch and is not live.
-  - Tested on 26 Dec 2026 on one Mac with an M5 Pro chip. Its own check passed. In Chrome it scrolled at 60 frames a second on a wide screen, and on a phone-sized screen with the processor slowed four times. The first load was 108 KB.
+  - Tested on 26 Dec 2026 on one Mac with an M5 Pro chip. Its own check passed. In Chrome it scrolled at 60 frames a second on a wide screen, and on a phone-sized screen with the processor slowed four times. The first load was 109 KB.
   - Not tested: a real phone and a real screen reader.
   - Planned, if the owner picks it: a build step in the Pages workflow, and the full web address of the share picture.
 

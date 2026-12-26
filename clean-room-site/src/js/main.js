@@ -1,6 +1,6 @@
 // Stampede. ScrollCraft pins the story and says how far the reader is. This file draws that moment,
 // and keeps every word on its own ground. Nothing here moves the page by itself.
-import { Show, CUTS, DARK, NEEDS, setPace, slats, toT, toP } from './scenes.js';
+import { Show, CUTS, NEEDS, due, gone, setPace, slats, toT, toP } from './scenes.js';
 import { clamp, mix, seg, out3 } from './gl.js';
 
 const root = document.documentElement, pick = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
@@ -21,18 +21,22 @@ for (const b of all('.copy')) {
 }
 
 // ---- yes ----
-const yes = { button: pick('.yes'), on: false, change() {} };
-yes.set = (on) => { yes.on = on; yes.button.setAttribute('aria-pressed', on); told.textContent = on ? 'You said yes. The work goes on.' : ''; yes.change(); };
+const yes = { button: pick('.yes'), went: pick('.went'), on: false, change() {} };
+yes.set = (on) => {
+  yes.on = on; yes.button.setAttribute('aria-pressed', on); yes.went.hidden = !on; pick('#stop').classList.toggle('said', on); told.textContent = on ? yes.went.textContent : ''; yes.change();
+  if (on && !root.classList.contains('live')) scrollBy({ top: Math.min(0, yes.went.firstElementChild.getBoundingClientRect().top - 72), behavior: 'instant' });   // when the header would cover the answer
+  clearTimeout(yes.told); yes.told = setTimeout(() => { told.textContent = ''; }, 2600);
+};
 yes.button.disabled = false; yes.button.addEventListener('click', () => yes.set(!yes.on));
 
-// ---- a reader with spacing or a font of their own, or whose browser translates the page, gets a roomy page that stands still ----
-const title = pick('h1'), original = title.textContent; let change = (f) => f();
+// ---- a reader with spacing or a font of their own, whose browser translates the page, or with a window too small for words on pictures, gets a roomy page that stands still ----
+const title = pick('h1'), original = title.textContent, tiny = matchMedia('(max-width: 579px) and (orientation: landscape)'); let change = (f) => f();
 function roomy() {
-  const css = getComputedStyle(title), part = (name) => (parseFloat(css[name]) || 0) / parseFloat(css.fontSize), on = part('letterSpacing') > .02 || part('wordSpacing') > .05 || part('lineHeight') > 1.2 || !/^"?Geist/.test(css.fontFamily) || title.textContent !== original;
+  const css = getComputedStyle(title), part = (name) => (parseFloat(css[name]) || 0) / parseFloat(css.fontSize), on = part('letterSpacing') > .02 || part('wordSpacing') > .05 || part('lineHeight') > 1.2 || !/^"?Geist/.test(css.fontFamily) || title.textContent !== original || tiny.matches;
   if (on !== root.classList.contains('roomy')) change(() => root.classList.toggle('roomy', on));
 }
 roomy(); new ResizeObserver(roomy).observe(pick('.skip'));   // new spacing or a new font also changes the size of these few words
-new MutationObserver(roomy).observe(title, { childList: true, characterData: true, subtree: true });
+new MutationObserver(roomy).observe(title, { childList: true, characterData: true, subtree: true }); tiny.addEventListener('change', roomy);
 
 if (window.stage && window.ScrollCraft) live(window.stage);
 
@@ -42,26 +46,27 @@ function live({ canvas, gl }) {
   story.before(canvas);
 
   const show = new Show(gl), s = { T: 0, run: 0, dt: 0, drift: 0, open: 0, grow: 0, blink: 0, yes: 0, hot: 0, ptr: { x: 0, y: 0, on: 0, tx: 0, ty: 0, to: 0 }, rects: {}, low: {} };
-  let W = 0, H = 0, L = 0, D = 0, sharp = 1, lift = 0, act, engine;
+  let W = 0, H = 0, L = 0, D = 0, sharp = 1, act, engine;
 
   // ---- the parts that carry words ----
   const parts = [];
   const part = (sel, from, to, o = {}) => { const el = pick(sel); parts.push({ el, from, to, ...o, css: {} }); return parts[parts.length - 1]; };
   const say = {
-    open: part('.open .say', -1, .86), who: part('.who .say', .94, 1.68), ask: part('.ask .say', 2.0, CUTS.lead.to, { wipe: 2.14, cutOut: 'lead' }),
-    lead: part('.lead .say', CUTS.lead.from, CUTS.boxes.to, { cutIn: 'lead', cutOut: 'boxes' }), boxes: part('.boxes .say', CUTS.boxes.from, 4.98, { cutIn: 'boxes' }),
-    question: part('.question .say', 4.94, CUTS.check.to, { wipe: 5.06, cutOut: 'check' }), check: part('.check .say', CUTS.check.from, CUTS.stop.to, { cutIn: 'check', cutOut: 'stop' }),
-    when: part('.stop .when', CUTS.stop.from, 8.24, { cutIn: 'stop', leave: 8.14 }), then: part('.stop .then', 7.18, 8.24, { wipe: 7.32, leave: 8.14 }), press: part('.press', 7.30, 8.24, { wipe: 7.40, leave: 8.14 }),
-    first: part('.first .say', 8.52, CUTS.report.to, { wipe: 8.66, cutOut: 'report' }), bars: part('.bars', 8.30, CUTS.report.to, { cutOut: 'report' }), note: part('.first .note', 8.62, CUTS.report.to, { wipe: 8.70, cutOut: 'report' }),
-    report: part('.report .say', CUTS.report.from, 10.08, { cutIn: 'report', leave: 10.0 }), jobs: part('.jobs', CUTS.boxes.from, 4.62, { cutIn: 'boxes' }),
+    open: part('.open .say', -1, .86), who: part('.who .say', .94, 1.68), ask: part('.ask .say', 2.0, gone('lead'), { wipe: 2.14, cutOut: 'lead' }),
+    lead: part('.lead .say', due('lead'), gone('boxes'), { cutIn: 'lead', cutOut: 'boxes' }), boxes: part('.boxes .say', due('boxes'), 4.96, { cutIn: 'boxes' }), jobs: part('.jobs', due('boxes'), 4.62, { cutIn: 'boxes' }),
+    question: part('.question .say', 4.98, gone('check'), { wipe: 5.08, cutOut: 'check' }), check: part('.check .say', due('check'), gone('stop'), { cutIn: 'check', cutOut: 'stop' }),
+    when: part('.stop .when', due('stop'), 8.24, { cutIn: 'stop', leave: 8.14, asks: true }), then: part('.stop .then', 7.18, 8.24, { wipe: 7.32, leave: 8.14, asks: true }), main: part('.stop .say p', 7.24, 8.24, { wipe: 7.36, leave: 8.14, asks: true }),
+    press: part('.press', 7.30, 8.24, { wipe: 7.40, leave: 8.14 }), went: part('.went', 6.9, 8.24, { leave: 8.14, answers: true }),
+    first: part('.first .say', 8.52, gone('report'), { wipe: 8.66, cutOut: 'report' }), bars: part('.bars', 8.30, gone('report'), { cutOut: 'report' }), note: part('.first .note', 8.62, gone('report'), { wipe: 8.70, cutOut: 'report' }),
+    report: part('.report .say', due('report'), 10.08, { cutIn: 'report', leave: 10.0 }),
   };
   const jobs = all('.jobs li'), bars = all('.bars li'), sheets = all('.sheet').map((el) => ({ el, id: el.dataset.sheet, mark: el.querySelector('small') })), kept = new Map();
   const set = (el, name, value) => { let c = kept.get(el); if (!c) kept.set(el, c = {}); if (c[name] !== value) { c[name] = value; el.style.setProperty(name, value); } };
   const mask = (el, value) => { set(el, '-webkit-mask-image', value); set(el, 'mask-image', value); };
 
-  // The stripes of a cut, seen from inside one element
-  function stripes(name, r, inside) {
-    const c = CUTS[name], cut = slats(c, seg(c.from, c.to, s.T), W, H), si = Math.sin(cut.r), co = Math.cos(cut.r), turn = cut.r - (r.a || 0);
+  // The stripes of a cut, seen from inside one element. Words go before the picture does, and come after it
+  function stripes(name, r, inside, pace) {
+    const c = CUTS[name], cut = slats(c, pace ?? (inside ? seg(due(name), c.to, s.T) : seg(c.from, gone(name), s.T)), W, H), si = Math.sin(cut.r), co = Math.cos(cut.r), turn = cut.r - (r.a || 0);
     const long = Math.abs(r.w * Math.sin(turn)) + Math.abs(r.h * Math.cos(turn)), cx = r.cx ?? r.x + r.w / 2, cy = r.cy ?? r.y + r.h / 2;
     const shift = (W / 2 - cx) * si - (H / 2 - cy) * co + long / 2 - cut.long / 2, hair = inside ? 1.3 : -1.3;   // a letter never touches the other ground
     const A = inside ? 'transparent' : '#000', B = inside ? '#000' : 'transparent', list = [], stops = []; let at = -1e4;
@@ -75,7 +80,7 @@ function live({ canvas, gl }) {
   // The story is as long as the whole page allows: about 14 screens from top to bottom.
   // On an upright screen each idea stays for 405 pixels or more, so that one flick does not skip it.
   function room() {
-    const h = innerHeight, rest = (document.documentElement.scrollHeight - story.offsetHeight + lift) / h, least = box.clientWidth / box.clientHeight < .9 ? 405 : 0;
+    const h = innerHeight, rest = (document.documentElement.scrollHeight - story.offsetHeight) / h, least = box.clientWidth / box.clientHeight < .9 ? 405 : 0;
     const span = +clamp(Math.max(13.9 - rest, least && 1 + NEEDS(least) / h), 9.6, 12.4).toFixed(2); setPace((span - 1) * h, least); return span;
   }
   function lines(el) {                       // the room that the words really take
@@ -92,13 +97,11 @@ function live({ canvas, gl }) {
       const [x0, y0, x1, y1] = lines(say[id].el), px = (tall ? 22 : 52) * u, py = (tall ? 26 : 44) * u;
       s.rects[id] = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 + px, (y1 - y0) / 2 + py];
     }
-    for (const id of ['ask', 'lead', 'question', 'report']) s.low[id] = lines(say[id].el)[3];
+    for (const id of ['ask', 'lead', 'question', 'stop', 'report']) s.low[id] = lines(pick(`.${id} .say`))[3];
     for (const p of sheets) p.size = p.mark && parseFloat(getComputedStyle(p.mark).fontSize);
     for (const el of bars) set(el, 'transform', 'none');
     say.bars.rest = bars.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; });
     const span = room(); if (act && Math.abs(act.span - span) > .04) { act.span = span; root.style.setProperty('--span', span); engine.layout(); }
-    // the next part comes up as soon as the eye has gone dark
-    if (act) { lift = Math.round((1 - toP(DARK)) * (act.height - innerHeight)); root.style.setProperty('--lift', lift + 'px'); }
     return parts.every((p) => p.box.h < H - 70);
   }
 
@@ -110,7 +113,8 @@ function live({ canvas, gl }) {
       if (!on) continue;
       const cin = p.cutIn && T < CUTS[p.cutIn].to, cout = p.cutOut && T > CUTS[p.cutOut].from;
       mask(p.el, cin ? stripes(p.cutIn, p.box, true) : cout ? stripes(p.cutOut, p.box, false) : 'none');
-      const a = p.leave ? seg(p.leave, p.to, T) : 0, b = p.wipe ? seg(p.from, p.wipe, T) : 1;
+      // after a yes the question goes, and then the answer comes in its place
+      const a = Math.max(p.leave ? seg(p.leave, p.to, T) : 0, p.asks ? seg(0, .05, s.yes) : 0), b = p.answers ? seg(.07, .14, s.yes) : p.wipe ? seg(p.from, p.wipe, T) : 1;
       p.clip = a > 0 || b < 1 ? `inset(-9px ${((1 - b) * 100).toFixed(1)}% -9px ${(a * 100).toFixed(1)}%)` : 'none';
     }
     for (const id of ['open', 'who']) {
@@ -119,7 +123,7 @@ function live({ canvas, gl }) {
       const y = c[2] < 1 ? (1 - c[2] * .9) * 50 : -4;
       p.clip = c[0] <= 0 && c[1] >= 1 ? 'none' : c[1] <= c[0] ? 'inset(0 100% 0 0)' : `inset(${y.toFixed(1)}% ${Math.max(x1, -40).toFixed(1)}px ${y.toFixed(1)}% ${Math.max(x0, -40).toFixed(1)}px)`;
     }
-    if (T > 4.4 && T < 5 && show.rects) {
+    if (T > 4.4 && T < 4.98 && show.rects) {
       const p = say.boxes, y = show.rects[0][1]; p.clip = y < p.box.y + p.box.h ? `inset(0 0 ${(p.box.y + p.box.h - y).toFixed(1)}px 0)` : 'none';
       const k = out3(seg(4.44, 4.62, T)); jobs.forEach((el) => set(el, 'clip-path', k > 0 ? `inset(0 0 0 ${(k * 100).toFixed(1)}%)` : 'none'));
     } else jobs.forEach((el) => set(el, 'clip-path', 'none'));
@@ -130,8 +134,9 @@ function live({ canvas, gl }) {
       if (mark) set(mark, 'opacity', q.k * size < 14 ? '0' : '1');                 // no text under 14px, not even while the sheet shrinks
       set(el, 'width', (q.w / q.k).toFixed(1) + 'px'); set(el, 'height', (q.h / q.k).toFixed(1) + 'px');
       set(el, 'transform', `translate(${(q.x - q.w / q.k / 2).toFixed(2)}px,${q.y.toFixed(2)}px) rotate(${q.a.toFixed(4)}rad)${q.k === 1 ? '' : ` scale(${q.k.toFixed(4)})`}`);
-      const c = { ask: '', question: 'check', report: 'report' }[id];
-      mask(el, c && T > CUTS[c].from && T < CUTS[c].to ? stripes(c, { w: q.w, h: q.h, a: q.a, cx: q.x - q.h / 2 * Math.sin(q.a), cy: q.y + q.h / 2 * Math.cos(q.a) }, c === 'report') : 'none');
+      set(el, 'clip-path', q.from > 0 || q.to < 1 ? `inset(0 ${((1 - q.to) * 100).toFixed(1)}% 0 ${(q.from * 100).toFixed(1)}%)` : 'none');
+      const c = { question: 'check', report: 'report' }[id];
+      mask(el, c && T > CUTS[c].from && T < CUTS[c].to ? stripes(c, { w: q.w, h: q.h, a: q.a, cx: q.x - q.h / 2 * Math.sin(q.a), cy: q.y + q.h / 2 * Math.cos(q.a) }, c === 'report', seg(CUTS[c].from, CUTS[c].to, T)) : 'none');
     }
     // the five questions are painted on the five bars of the crossing
     if (T > 8.2 && T < 8.7) for (const el of bars) if (!show.bars.some((b) => bars[b.i] === el)) set(el, 'clip-path', 'inset(0 100% 0 0)');
@@ -140,11 +145,11 @@ function live({ canvas, gl }) {
       set(el, 'transform', q.every((p, i) => Math.hypot(p[0] - rest[i][0], p[1] - rest[i][1]) < .8) ? 'none' : onto(q, r.w, r.h));
       set(el, 'clip-path', b.on < 1 ? `inset(0 ${((1 - b.on) * 100).toFixed(1)}% 0 0)` : 'none');
     }
-    // the button in the eye
-    const k = show.pupil, on = T > 10.44 && T < 10.94; set(pupil, 'opacity', on ? '1' : '0'); set(pupil, 'pointer-events', on ? 'auto' : 'none');
-    if (k && T > 10.2 && T < 11.1) {
+    // the button in the eye. Its words go before the first words of the next part come up
+    const k = show.pupil, on = T > 10.44 && s.next < 36; set(pupil, 'opacity', on ? '1' : '0'); set(pupil, 'pointer-events', on ? 'auto' : 'none');
+    if (k && T > 10.2 && s.next < 60) {
       set(pupil, 'width', k.w.toFixed(1) + 'px'); set(pupil, 'height', k.h.toFixed(1) + 'px'); set(pupil, 'transform', `translate(${(k.x - k.w / 2).toFixed(1)}px,${(k.y - k.h / 2).toFixed(1)}px)`);
-      set(pupilText, 'scale', (1 + s.hot * .06).toFixed(3)); const a = seg(10.44, 10.54, T), b = seg(10.88, 10.94, T);
+      set(pupilText, 'scale', (1 + s.hot * .06).toFixed(3)); const a = seg(10.44, 10.54, T), b = seg(4, 36, s.next);
       set(pupilText, 'clip-path', a < 1 ? `inset(-20% ${((1 - a) * 100).toFixed(1)}% -20% 0)` : b > 0 ? `inset(-20% 0 -20% ${(b * 100).toFixed(1)}%)` : 'none');
     }
   }
@@ -176,8 +181,8 @@ function live({ canvas, gl }) {
     if (yes.on && (s.T < 6.9 || s.T > 9.6)) yes.set(false);
     // if the machine cannot keep up, draw a little coarser. A new size empties the canvas, so this comes before the drawing
     if (frames > 40 && gap < 200) { slow = slow * .95 + gap * .05; if (slow > 25 && sharp > .5) { sharp *= .8; slow = 12; measure(); } }
-    // past the story the page covers the picture, so there is nothing to draw
-    s.past = act.top + act.height - lift - scrollY;
+    // where the story ends the page moves on, and the eye goes up with it. Once it is off the screen there is nothing to draw
+    s.past = act.top + act.height - scrollY; s.rise = Math.max(0, H - s.past); s.next = Math.max(0, innerHeight - s.past);
     if (s.past > -2) { show.draw(s); words(); }
     if (!root.classList.contains('drawn')) { root.classList.add('drawn'); window.stage.on = true; }
     frames++;
@@ -189,9 +194,9 @@ function live({ canvas, gl }) {
   // ---- the reader's hand ----
   yes.change = wake;
   for (const [ev, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) pupil.addEventListener(ev, () => { hot = v; wake(); });
-  let gone; const point = (e) => {
+  let rests; const point = (e) => {
     const p = s.ptr; p.tx = e.clientX; p.ty = e.clientY; if (!p.to && p.on < .05) { p.x = p.tx; p.y = p.ty; } p.to = 1; wake();
-    clearTimeout(gone); if (e.pointerType !== 'mouse') gone = setTimeout(() => { p.to = 0; wake(); }, 1400);
+    clearTimeout(rests); if (e.pointerType !== 'mouse') rests = setTimeout(() => { p.to = 0; wake(); }, 1400);
   };
   addEventListener('pointermove', point, { passive: true }); addEventListener('pointerdown', point, { passive: true });
   document.addEventListener('pointerleave', () => { s.ptr.to = 0; wake(); });
@@ -210,14 +215,17 @@ function live({ canvas, gl }) {
     const y = pick('#get').getBoundingClientRect().top; if (y < innerHeight * .6) return y;
     return Object.keys(SPOTS).find((id) => pick('#' + id).getBoundingClientRect().bottom > innerHeight * .5) || 'end';
   }
+  let here = 'open';                         // while the page stands still. A phone that is turned gets its new layout before we hear of it
+  addEventListener('scroll', () => { if (!alive()) here = spot(); }, { passive: true });
   function back(p) {
+    here = p;
     const top = typeof p === 'number' ? scrollY + pick('#get').getBoundingClientRect().top - p : alive() ? at(SPOTS[p]) : p === 'open' ? 0 : scrollY + pick('#' + p).getBoundingClientRect().top - 60;
     scrollTo({ top, behavior: 'instant' });
   }
   function still() { window.stage.on = true; root.classList.remove('live'); kept.forEach((_, el) => el.removeAttribute('style')); kept.clear(); }
   const fit = () => change(() => {});
   change = (f) => {
-    const was = alive(), p = spot(); f(); const ok = !rules.some((r) => r.matches) && !root.classList.contains('roomy') && !gl.isContextLost();
+    const was = alive(), p = was ? spot() : here; f(); const ok = !rules.some((r) => r.matches) && !root.classList.contains('roomy') && !gl.isContextLost();
     root.classList.toggle('live', ok); if (!ok || !measure()) still(); else { engine.layout(); wake(); }
     if (was !== alive()) back(p);
   };

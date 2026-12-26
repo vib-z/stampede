@@ -8,6 +8,8 @@ import { checkEngine } from './engine.mjs';
 import { checkConsole } from './console.mjs';
 import { checkLayout } from './layout.mjs';
 import { checkAccess } from './access.mjs';
+import { checkFirst } from './first.mjs';
+import { checkSingle } from './single.mjs';
 import { checkNoScript } from './nojs.mjs';
 import { checkContrast } from './contrast.mjs';
 import { checkSpeed } from './speed.mjs';
@@ -24,7 +26,8 @@ const run = async (name, check) => {
 const apart = async (name, check) => run(name, async () => { const browser = await start(); try { return await check(browser, site.url); } finally { await browser.close(); } });
 
 await run('Files', checkFiles); await run('Words', checkWords); await run('Engine', checkEngine);
-await Promise.all([apart('Console', checkConsole), apart('Layout', checkLayout), apart('Access', checkAccess), apart('No JavaScript', checkNoScript)]);
+await Promise.all([apart('Console', checkConsole), apart('Layout', checkLayout), apart('Access', checkAccess), apart('No JavaScript', checkNoScript), apart('First screen', checkFirst)]);
+await apart('One thing at a time', checkSingle);
 await apart('Contrast', checkContrast);
 await run('Speed', () => checkSpeed(site.url));
 await apart('Smoothness', checkSmooth);

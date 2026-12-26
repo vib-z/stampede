@@ -1,10 +1,10 @@
-// axe at the top, in the middle and at the end, with motion on and with reduced motion, wide and on a phone. Then our own rules on headings, focus and touch.
+// axe at the top, in the middle and at the end, with motion on and with reduced motion, on a wide screen, on a phone and in a low window. Then our own rules on headings, focus and touch.
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import { ownClock, settled } from './browser.mjs';
 const axe = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 // Every stop of the Tab key is on screen, and its ring can really be seen, at phone width too, for people who zoom in. Two pictures, with the ring and without it:
 // they differ by 3 to 1 on as many pixels as a line of 2 pixels around the thing, and going outward from its edge there is a line that was not there before.
-async function tabs(browser, url, width, reducedMotion, name) {
-  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, reducedMotion }), page = await context.newPage(), problems = []; await ownClock(page); await page.goto(url); await settled(page); let stops = 0;
+async function tabs(browser, url, width, height, reducedMotion, name) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion }), page = await context.newPage(), problems = []; await ownClock(page); await page.goto(url); await settled(page); let stops = 0;
   for (; stops < 30; stops++) {
     await page.keyboard.press('Tab'); await page.evaluate(() => window.tick(200, 40));
     const f = await page.evaluate(async () => {
@@ -33,9 +33,9 @@ async function tabs(browser, url, width, reducedMotion, name) {
 }
 export async function checkAccess(browser, url) {
   const problems = [], stops = {}; let runs = 0;
-  await Promise.all([1440, 390].flatMap((width) => ['no-preference', 'reduce'].map(async (reducedMotion) => {
-    const phone = width < 700, context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, reducedMotion, isMobile: phone, hasTouch: phone }), page = await context.newPage(); await page.goto(url); await settled(page); await page.evaluate(axe);
-    const name = `${width} wide, ${reducedMotion === 'reduce' ? 'reduced motion' : 'motion on'}`, tab = tabs(browser, url, width, reducedMotion, name);
+  await Promise.all([[1440, 900], [390, 844], [640, 400]].flatMap(([width, height]) => ['no-preference', 'reduce'].map(async (reducedMotion) => {
+    const phone = width < 400, context = await browser.newContext({ viewport: { width, height }, reducedMotion, isMobile: phone, hasTouch: phone }), page = await context.newPage(); await page.goto(url); await settled(page); await page.evaluate(axe);
+    const name = `${width} wide, ${reducedMotion === 'reduce' ? 'reduced motion' : 'motion on'}`, tab = tabs(browser, url, width, height, reducedMotion, name);
     for (const [spot, k] of [['top', 0], ['a quarter', .25], ['middle', .5], ['three quarters', .75], ['end', 1]]) {
       await page.evaluate((k) => scrollTo({ top: k * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' }), k); await page.waitForTimeout(700);
       const found = await page.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })); runs++;

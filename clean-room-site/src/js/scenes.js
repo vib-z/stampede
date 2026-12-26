@@ -3,8 +3,9 @@ import { C, TAU, clamp, mix, smooth, seg, out3, inOut, blend, perspective, mul, 
 import { Field } from './field.js';
 import { Herd, headPoint, eyeOn, place } from './herd.js';
 
-export const LENGTH = 11.2, DARK = 10.98;          // the end, and where the foot of the page has gone dark
-// Stripe wipes. While one runs, both pictures are on screen and each word stays on its own ground.
+export const LENGTH = 10.88;                       // the end. From here the page scrolls on, and the eye goes up with it
+// Stripe wipes. While one runs, both pictures are on screen, but only one set of words: the old words go in the first
+// third of it, the new ones come in the last third, and in between the stripes have the screen to themselves.
 export const CUTS = {
   lead: { from: 2.74, to: 3.02, turn: 68, n: 6 },
   boxes: { from: 3.74, to: 4.02, turn: 180, n: 5 },
@@ -12,8 +13,9 @@ export const CUTS = {
   stop: { from: 6.56, to: 6.84, turn: 24, n: 6 },
   report: { from: 9.22, to: 9.50, turn: 292, n: 6 },
 };
+export const gone = (cut) => CUTS[cut].from + .09, due = (cut) => CUTS[cut].to - .09;
 // How much scrolling each stretch of the story gets: up to which T, its share, and a 1 where there is something to read.
-const PACE = [[.56, .56, 1], [1.14, .58], [1.46, .66, 1], [2.14, .62], [2.74, .70, 1], [3.02, .28], [3.74, .74, 1], [4.02, .28], [4.44, .62, 1], [5.06, .57], [5.56, .60, 1], [5.84, .28], [6.56, .74, 1], [6.84, .28], [7.40, .60], [8.14, .74, 1], [8.70, .57], [9.22, .62, 1], [9.50, .28], [10.0, .68, 1], [10.54, .50], [10.88, .50, 1], [LENGTH, .40]];
+const PACE = [[.56, .56, 1], [1.14, .58], [1.46, .66, 1], [2.14, .62], [2.74, .70, 1], [3.02, .28], [3.74, .74, 1], [4.02, .28], [4.44, .62, 1], [5.06, .57], [5.56, .60, 1], [5.84, .28], [6.56, .74, 1], [6.84, .28], [7.40, .60], [8.14, .74, 1], [8.70, .57], [9.22, .62, 1], [9.50, .28], [10.0, .68, 1], [10.54, .50], [LENGTH, .50, 1]];
 const total = (list) => list.reduce((sum, p) => sum + p[1], 0), READ = PACE.filter((p) => p[2]), MOVE = PACE.filter((p) => !p[2]);
 let pace = PACE, all = total(PACE);
 export const NEEDS = (least) => READ.length * least + total(MOVE) * 300;       // pixels of scrolling, when no idea may get less than this
@@ -129,8 +131,10 @@ export class Show {
     const strip = (p, col) => { for (let i = 0; i < 8; i++) this.flat.poly([p[i], p[i + 1], p[16 - i], p[17 - i]], col); };
     if (e > 0) strip(shape(e), o.line || C.ink);
     strip(shape(0), o.col || C.white); this.flat.flush();
-    if (!(o.show ?? 1)) [[.80, .26], [.62, .47], [.72, .68]].forEach(([k, t]) => this.flat.poly([P(-w * .40, h * t), P(-w * .40 + w * k, h * t), P(-w * .40 + w * k, h * (t + .11)), P(-w * .40, h * (t + .11))], C.ink)), this.flat.flush();
-    this.sheets[id] = { x, y, w, h, a, k: o.k || 1, show: o.show ?? 1 };
+    // The words show from one edge to the other, in parts of the width. Where they do not, black lines stand for the writing
+    const [from, to] = o.words || [0, 1];
+    for (const [k, t] of [[.80, .26], [.62, .47], [.72, .68]]) for (const [p, q] of [[.10, Math.min(.10 + k, from)], [Math.max(.10, to), .10 + k]]) if (q > p) this.flat.poly([P(w * (p - .5), h * t), P(w * (q - .5), h * t), P(w * (q - .5), h * (t + .11)), P(w * (p - .5), h * (t + .11))], C.ink);
+    this.flat.flush(); this.sheets[id] = { x, y, w, h, a, k: o.k || 1, show: to > from, from, to };
   }
 
   // ---- 1. The stripes open an eye, and it looks at you ------------------------------------------
@@ -245,7 +249,7 @@ export class Show {
     if (T > 1.98) {
       const swing = run * (.20 + .10 * Math.sin(st * TAU)), up = 1 - out3(seg(2.10, 2.34, T)), px = at.mx, py = at.my;
       const k = mix(1, far.unit / A.unit * (tall ? 1.3 : 1.12), wide);
-      this.paper('ask', px + up * W * .02, py + up * (H - py + A.h * .4) - 3 * u, A.w * k, A.h * k, swing + up * .22 + (tall ? 0 : -.02), { k, bend: run * 1.2 + up, edge: light ? 5 * u : 0, show: wide > .3 ? 0 : 1 });
+      this.paper('ask', px + up * W * .02, py + up * (H - py + A.h * .4) - 3 * u, A.w * k, A.h * k, swing + up * .22 + (tall ? 0 : -.02), { k, bend: run * 1.2 + up, edge: light ? 5 * u : 0, words: [seg(CUTS.lead.from, gone('lead'), T), 1] });
     }
     this.hero(q, x, y, unit, this.look({ grow }), { ...more, gaze: s.ptr.on ? this.gaze(...(seen || this.eyeSpot(q, x, y, unit).slice(0, 2)), mix(Math.min(W, H) * .5, H * .6, back), gaze) : gaze, open: Math.min(s.open, 1 - s.blink) });
   }
@@ -288,7 +292,7 @@ export class Show {
       this.eyes(q, vp, this.look(), { open: 1 - s.blink, gaze: [mix(0, clamp((s.ptr.x - W * .5) / W * 2, -1, 1), s.ptr.on), mix(-.1, clamp((H * .4 - s.ptr.y) / H * 2, -1, 1), s.ptr.on)] });
       if (big > .02) {
         const P = toPage(vp, M[0], M[1], M[2], W, L), z = mix(.3, 1, big);
-        this.paper('question', P[0], P[1] - 2 * u, (tall ? 262 : 392) * u * z, (tall ? 104 : 172) * u * z, .02, { k: z, show: big > .5 ? 1 : 0 });
+        this.paper('question', P[0], P[1] - 2 * u, (tall ? 262 : 392) * u * z, (tall ? 104 : 172) * u * z, .02, { k: z, words: [seg(CUTS.check.from, gone('check'), T), seg(4.90, 5.0, T)] });
       }
     }
     gl.disable(gl.SCISSOR_TEST);
@@ -343,7 +347,9 @@ export class Show {
     const bz = [e0[0] - a0[0], e0[1] - a0[1], e0[2] + push - a0[2]], bl = Math.hypot(...bz), Z = bz.map((v) => v / bl), X = [1, 0, 0], Y = [0, Z[2], -Z[1]];
     const q0 = quat.of(X, Y, Z), q1 = quat.of([0, 0, 1], [1, 0, 0], [0, 1, 0]), q = quat.slerp(q0, q1, d);
     const e = [mix(0, xc, d), Math.exp(mix(Math.log(e0[1]), Math.log(high), smooth(0, .9, d))), mix(e0[2] + push, zc, d)];
-    const vp = mul(perspective(fov, W / L, .1, 260), quat.view(q, e));
+    // the herd stands below the words. When they need more room it gets a little smaller, and the crossing stays where it is
+    const top = (tall ? .352 : .316) * H, less = 1 - Math.max(0, (s.low?.stop ?? 0) + 14 * u - top) / (H - top) * (1 - d);
+    const vp = mul([less, 0, 0, 0, 0, less, 0, 0, 0, 0, 1, 0, 0, (1 - 2 * H / L) * (1 - less), 0, 1], mul(perspective(fov, W / L, .1, 260), quat.view(q, e)));
     this.ground(bg);
     const slab = (xa, za, xb, zb, col) => {   // a flat box on the ground. Returns its corners on the page
       const c = [[xa, za], [xb, za], [xb, zb], [xa, zb]]; this.flat.poly(c, col);
@@ -381,28 +387,27 @@ export class Show {
     const { W, H, L, u, tall, s } = this; this.ground(C.green);
     const A = tall ? { mx: W * .31, my: H * .60, unit: 290 * u, w: 216 * u, h: 160 * u } : { mx: W * .155, my: H * .56, unit: 520 * u, w: 330 * u, h: 240 * u };
     if (tall) Object.assign(A, this.under(s.low?.report ?? H * .3, H * .60, 290 * u, 160 * u));
-    const come = out3(seg(9.30, 9.72, T)), walk = (1 - come) * s.run, zoom = inOut(seg(10.02, 10.48, T)), wide = seg(10.88, 11.05, T), fall = wide * wide;
+    const come = out3(seg(9.30, 9.72, T)), walk = (1 - come) * s.run, zoom = inOut(seg(10.02, 10.48, T)), rise = s.rise || 0, calm = smooth(36, H * .42, s.next || 0);   // rise: how far the page has moved on
     const q = { yaw: Math.PI, st: T * 4.2, run: walk * .8, nod: .02 }, off = (1 - come) * W * .06;
     const big = tall ? W * .72 : Math.min(W * .40, H * .55), [ex, ey, eu] = this.eyeSpot(q, A.mx + off, A.my, A.unit), z = smooth(.8, 1, zoom);
-    const unit = Math.exp(mix(Math.log(eu), Math.log(big / EYE_UNIT), zoom) + fall * 1.5), x = mix(ex, W / 2, zoom), y = mix(ey, tall ? H * .52 : H * .56, zoom);
+    const unit = Math.exp(mix(Math.log(eu), Math.log(big / EYE_UNIT), zoom)), x = mix(ex, W / 2, zoom), y = mix(ey, tall ? H * .52 : H * .56, zoom) - rise;
     const from = [mix(A.mx + off, x, zoom), mix(A.my, y, zoom)], roll = headPoint(q, 0, 0)[3] * zoom;
     if (zoom < .62) {
       const m = headPoint(q, .605, -.036), at = toPage(place(x, y, unit, W, L, { roll, key: eyeOn(q, -1).at, from }), m[0], m[1], m[2], W, L), k = unit / eu;
-      this.paper('report', at[0], at[1] - 3 * u * k, A.w * k, A.h * k, walk * -.14 + .015 - roll, { show: zoom < .02 ? 1 : 0, bend: -walk, edge: 5 * u * k });
+      this.paper('report', at[0], at[1] - 3 * u * k, A.w * k, A.h * k, walk * -.14 + .015 - roll, { words: [zoom < .02 ? 0 : 1, seg(due('report'), CUTS.report.to, T)], bend: -walk, edge: 5 * u * k });
     }
     // the black round the eye swells until it is the whole page
     const swell = smooth(.50, .96, zoom) * Math.hypot(W, L);
     if (swell > 0) this.flat.poly(Array.from({ length: 48 }, (_, i) => [x + Math.cos(i / 48 * TAU) * swell, y + Math.sin(i / 48 * TAU) * swell]), C.ink).flush();
-    const g = s.ptr.on ? this.gaze(x, y, Math.min(W, H) * .7, [mix(-.4, 0, zoom), mix(-.4, 0, zoom)]) : [mix(-.4, 0, zoom), mix(-.4, 0, zoom)];
-    // the pupil is the button: as big as its words need, and wider when you point at it
-    const need = tall ? [Math.min(W * .41, 176 * u) / (big * .42), 50 * u / (big * .155)] : [300 * u / (big * .42), 88 * u / (big * .155)], fill = Math.max(W, L) * 1.5 / big;
-    const p = [mix(1, need[0] * (1 + s.hot * .10), z), mix(1, need[1] * (1 + s.hot * .22), z)], pupil = [mix(p[0], fill / .42, fall * wide), mix(p[1], fill / .155, fall * wide)];
-    const gz = [-mix(g[0], g[0] * .5, z), mix(g[1], g[1] * .5, z)];
+    // it looks at you, and as it goes up it looks down, at the words that come next
+    const rest = [mix(-.4, -.7 * calm, zoom), mix(-.4, -1.3 * calm, zoom)], g = s.ptr.on ? this.gaze(x, y, Math.min(W, H) * .7, rest) : rest;
+    // the pupil is the button: as big as its words need, and wider when you point at it. Without the words it is a pupil again
+    const need = tall ? [Math.min(W * .41, 176 * u) / (big * .42), 50 * u / (big * .155)] : [300 * u / (big * .42), 88 * u / (big * .155)], as = z * (1 - calm);
+    const p = [mix(1, need[0] * (1 + s.hot * .10), as), mix(1, need[1] * (1 + s.hot * .22), as)], gz = [-mix(g[0], g[0] * .5, z), mix(g[1], g[1] * .5, z)];
     this.hero(q, x, y, unit, this.look({ grow: mix(1, 2.4, smooth(.45, .9, zoom)) }), {
-      by: 'eye', roll, square: zoom, from, gaze: gz, light: 1 - smooth(0, .10, wide), pupil,
+      by: 'eye', roll, square: zoom, from, gaze: gz, pupil: p,
       open: Math.min(s.open, 1 - s.blink * (1 - z)),
     });
-    if (T >= LENGTH - .01) this.ground(C.ink);
-    this.pupil = { x: x - gz[0] * .20 * big, y: y - gz[1] * .11 * big, w: .84 * p[0] * big, h: .31 * p[1] * big, on: z };
+    this.pupil = { x: x - gz[0] * .20 * big, y: y - gz[1] * .11 * big + rise, w: .84 * p[0] * big, h: .31 * p[1] * big, on: z };
   }
 }

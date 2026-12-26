@@ -1,6 +1,7 @@
 /* Stampede. The page is written as a still version first: grounds, pictures and words in normal order.
    html.live turns the same markup into one long scene that the scroll plays.
-   @tall is a build shorthand: narrow screens in the still version, upright screens in the live one. */
+   @tall is a build shorthand: narrow upright screens in the still version, all upright screens in the live one.
+   So are (--tall), (--short) and (--low), for the shapes in scripts/build.mjs. */
 @font-face { font-family: Geist; src: url(fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url(fonts/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Room"; src: local("Arial"), local("Helvetica"), local("Liberation Sans"); size-adjust: 102%; ascent-override: 98.5%; descent-override: 28.9%; line-gap-override: 0%; }
@@ -44,7 +45,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -.045em; line-height: .95; text-w
 .say h1 { font-size: calc(92 * var(--u)); }
 .say h2 { font-size: calc(90 * var(--u)); }
 .say p { font-size: max(17px, 24 * var(--u)); margin-top: calc(20 * var(--u)); max-width: 30em; text-wrap: balance; }
-.sheet { position: absolute; box-sizing: border-box; transform-origin: 50% 0; padding: calc(44 * var(--u)) calc(26 * var(--u)) 0; font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: calc(43 * var(--u)); color: var(--ink); text-wrap: balance; }
+.sheet { position: absolute; box-sizing: border-box; transform-origin: 50% 0; padding: max(26px, 44 * var(--u)) calc(26 * var(--u)) 0; font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: calc(43 * var(--u)); color: var(--ink); text-wrap: balance; }
 .question .sheet { font-size: calc(52 * var(--u)); padding-top: calc(34 * var(--u)); }
 .report .sheet { font-size: calc(43 * var(--u)); padding-top: calc(56 * var(--u)); }
 .sheet small, .jobs small { display: block; font-size: max(14px, 16 * var(--u)); font-weight: 600; letter-spacing: 0; line-height: 1.2; }
@@ -65,13 +66,20 @@ html:not(.live) .who::before { content: ''; position: absolute; z-index: 1; inse
 .lead .say { max-width: calc(1000 * var(--u)); }
 .question .say { max-width: calc(860 * var(--u)); }
 .question .say h2 { font-size: calc(72 * var(--u)); }
+.question .say p { max-width: calc(480 * var(--u)); }   /* clear of the ears */
 .stop .say { max-width: calc(1262 * var(--u)); margin-top: calc(var(--top) + 30 * var(--u)); }
 .stop .say h2 { font-size: calc(59 * var(--u)); }
-.stop .say span { display: block; }
+.stop .say span, .went span { display: block; }
+.went { --above: calc(var(--top) + 30 * var(--u)); --size: calc(92 * var(--u)); position: absolute; inset: var(--above) var(--side) auto; font-size: var(--size); font-weight: 800; letter-spacing: -.045em; line-height: .95; text-wrap: balance; }  /* the answer, in the place of the question */
+html:not(.live) .said .say { visibility: hidden; }
+/* where the page stands still, the place of the question may be off the screen by now. So the answer comes down with the reader, as far as the button */
+html:not(.live) .stop > :is(.say, .went) { grid-area: 1 / 1; }
+html:not(.live) .went { position: sticky; inset: calc(74px - var(--above)) auto auto; align-self: start; margin-bottom: max(72px, 130 * var(--u)); padding: var(--above) var(--side) calc(14 * var(--u)); background: var(--amber); }
 .press { position: absolute; inset: auto 0 1.6%; display: grid; place-items: center; }
 .yes { min-width: calc(300 * var(--u)); min-height: max(56px, 104 * var(--u)); border: calc(7 * var(--u)) solid var(--ink); --fill: var(--amber); background: linear-gradient(var(--fill), var(--fill)) padding-box, var(--ink); color: var(--ink); font-weight: 850; font-size: max(24px, 58 * var(--u)); letter-spacing: -.04em; line-height: 1; cursor: pointer; touch-action: manipulation; }
 .yes:hover { --fill: var(--paper); }
 .yes[aria-pressed="true"] { --fill: var(--green); }
+.yes:disabled { --fill: var(--paper); border-color: var(--paper); cursor: default; }  /* without the script it is no button, only a word painted on the crossing */
 .first .say { margin: calc(var(--top) + 52 * var(--u)) 10.5% 0; max-width: none; }
 .first .say h2 { font-size: calc(78 * var(--u)); }
 .bars { position: absolute; left: 10.5%; right: 4.5%; top: 32.18%; height: 56.64%; display: grid; grid-template-rows: repeat(5, 1fr); row-gap: 4.17%; color: var(--ink); }
@@ -89,7 +97,7 @@ html:not(.live) .who::before { content: ''; position: absolute; z-index: 1; inse
   .beat { aspect-ratio: 390 / 780; }
   .say, .question .say, .stop .say, .boxes .say { margin: calc(var(--top) + 24 * var(--u)) var(--side) 0; max-width: none; }
   .say h1, .say h2, .who .say h2, .report .say h2 { font-size: calc(43 * var(--u)); }
-  .stop .say h2 { font-size: calc(32 * var(--u)); }
+  .stop .say h2 { font-size: calc(32 * var(--u)); } .went { --above: calc(var(--top) + 24 * var(--u)); --size: calc(54 * var(--u)); }
   .say p { font-size: max(17px, 18.5 * var(--u)); margin-top: calc(10 * var(--u)); }
   .open .say { align-self: end; justify-self: stretch; margin: 0 var(--side) 9.5%; max-width: none; }
   .open .say h1 { font-size: calc(42 * var(--u)); }
@@ -112,11 +120,24 @@ html:not(.live) .who::before { content: ''; position: absolute; z-index: 1; inse
   .pupil { top: 52%; width: calc(352 * var(--u)); height: calc(100 * var(--u)); border-radius: calc(34 * var(--u)); font-size: calc(45 * var(--u)); }
 }
 
+/* ---- low windows: a phone on its side, or a small laptop with the page made bigger ---- */
+@media (max-height: 499px) {
+  html:not(.live, .roomy) .beat + .beat { margin-top: calc(-1 * var(--top)); clip-path: inset(var(--top) 0 0); }   /* no empty room for the header above each picture */
+  html:not(.live, .roomy) .who::before { top: var(--top); }
+}
+@media (--short) { html:not(.live) .open { aspect-ratio: 390 / 575; } }
+@media (--low) {
+  html:not(.live) { --u: calc(100vw * 390 / 844 / 860); --top: calc(100vw * 60 / 844); }
+  html:not(.live) .beat { aspect-ratio: 844 / 390; }
+  html:not(.live) .boxes .pic { background: linear-gradient(var(--ink) 0 0) 0 calc(var(--top) + (100vw * 390 / 844 - var(--top)) * .325) / 50% 28.56% no-repeat, linear-gradient(var(--ink) 0 0) 100% 100% / 50% 28.56% no-repeat; }
+}
+
 /* ---- a reader with spacing or a font of their own, or a translated page: the words come first, on plain ground, and each picture lies below them ---- */
 .roomy { overflow-wrap: break-word; } .roomy:not(:lang(en)) { hyphens: auto; } .roomy code { hyphens: none; }
 .roomy:not(.live) .beat { display: flex; flex-direction: column; align-items: start; gap: 28px; aspect-ratio: auto; padding-top: 96px; }
 .roomy:not(.live) .beat.beat > * { position: static; align-self: auto; width: auto; max-width: none; height: auto; margin: 0 var(--side); padding: 0; rotate: none; }
 .roomy:not(.live) .beat.beat > .pic { order: 1; width: 100%; margin: 0; }
+.roomy:not(.live) .beat.stop { display: grid; justify-items: start; } .roomy:not(.live) .beat.stop > .went { align-self: end; font-size: calc(.78 * var(--size)); }   /* the answer, right above the button */
 .roomy:not(.live) .beat.beat > .sheet, .roomy:not(.live) .beat .jobs li { padding: 18px 22px; border: 4px solid var(--ink); background: linear-gradient(var(--paper), var(--paper)) padding-box, var(--ink); color: var(--ink); }
 .roomy:not(.live) .beat small { position: static; margin-bottom: 8px; }
 .roomy:not(.live) .beat.beat > :is(.jobs, .bars) { display: grid; grid-template: none; gap: 14px; }
@@ -125,20 +146,20 @@ html:not(.live) .who::before { content: ''; position: absolute; z-index: 1; inse
 .roomy:not(.live) .beat.end { display: grid; padding: 0; } .roomy:not(.live) .beat.end > * { grid-area: 1 / 1; }
 .roomy:not(.live) .beat.end > .pupil { position: relative; inset: calc(54 * var(--u)) auto auto; place-self: center; translate: none; min-width: calc(600 * var(--u)); min-height: calc(176 * var(--u)); padding: .2em .7em; text-align: center; white-space: normal; }  /* it covers the one in the picture */
 .roomy:not(.live) .yes { padding: 0 .7em; } .roomy h2 .nb { white-space: normal; }
-@media (max-width: 700px) { .roomy:not(.live) .beat.end > .pupil { top: calc(16 * var(--u)); min-width: calc(352 * var(--u)); min-height: calc(100 * var(--u)); } }
+@media (--tall) { .roomy:not(.live) .beat.end > .pupil { top: calc(16 * var(--u)); min-width: calc(352 * var(--u)); min-height: calc(100 * var(--u)); } }
 @media (max-width: 339px) { .roomy .logo img { height: 14px; } }
+@media (max-width: 579px) and (orientation: landscape) { .roomy:not(.live) { --u: .4px; } }   /* the smallest windows: letters to read, not to scale */
 
 /* ---- the story, live: every part shares one stage, and the canvas draws under it ---- */
 html.live { --u: min(100vw / 1440, 100svh / 860); --top: 60px; }
 @media (max-aspect-ratio: 9/10) { html.live { --u: min(100vw / 390, 100svh / 700); } }
 /*places*/
-.live .story { height: calc(var(--span, 11.1) * 100vh); }
-.live .get { margin-top: calc(-1 * var(--lift, 0px)); }
+.live .story { height: calc(var(--span, 10.8) * 100vh); }
 .live .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: var(--paper); }
 .live.drawn .stage { background: none; }
 .live #stage { display: block; position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; max-width: none; z-index: 0; }
 .live .beat { position: absolute; inset: 0; aspect-ratio: auto; background: none; pointer-events: none; }
-.live .beat > *, .live .stop .say span { opacity: 0; }
+.live .beat > *, .live .stop .say :is(span, p) { opacity: 0; }
 .live .stop .say, .live .open .say { opacity: 1; }
 .live .pic { display: none; }
 .live .sheet { left: 0; top: 0; rotate: none; transform-origin: 50% 0; }
@@ -188,7 +209,7 @@ html:not(.live) .stage { position: static !important; height: auto !important; o
 .need p { margin: 14px var(--side) 0; }
 .get p, .get li { text-wrap: pretty; }
 .told { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 700px) {
+@media (--tall) {
   .lines .cmd { margin-left: -46px; margin-top: 12px; }
   .cmd { grid-template-columns: 1fr; gap: 12px; }
   .cmd code { font-size: 17px; letter-spacing: -.045em; }
@@ -209,3 +230,4 @@ html:not(.live) .stage { position: static !important; height: auto !important; o
 .foot svg { width: 100%; height: max(13.2vw, 96px); margin-top: -1px; }
 .foot p { padding: clamp(18px, 2vw, 30px) var(--side) max(34px, env(safe-area-inset-bottom)); font-size: clamp(1.0625rem, 1.3vw, 1.25rem); font-weight: 600; }
 .foot a { display: inline-block; font-weight: 750; text-decoration-thickness: 2px; }
+@media (max-height: 499px) { .get { padding-block: 44px; } .how { margin-top: 48px; } .lines li { padding-block: 12px 14px; } .foot svg { height: 13.2vw; } .foot p { padding-block: 14px 24px; } }   /* a low window has less room to give away */
