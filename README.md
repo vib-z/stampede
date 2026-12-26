@@ -34,6 +34,8 @@ See the [tested versions](docs/SETUP.md#what-you-need) and optional tools such a
 
 An AI app such as Claude Code can do most of this for you: [give it one line](docs/SETUP.md#let-an-ai-app-do-it). If you are that app, follow the steps there.
 
+If you use Grok Bot, add [Stompy](https://x.ai/bot/_mNMq-0M5aA02AQMNOHTy). It sets stampede up between Grok Bot and your Mac.
+
 Or open Herdr and run these lines one at a time in a terminal. The first line shows a preview. Type `y` to install.
 
 ```bash
