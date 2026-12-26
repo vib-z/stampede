@@ -194,5 +194,22 @@ class Rules(unittest.TestCase):
         return brief
 
 
+class TargetedFix(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.job, self.repo = self.root / 'job', self.root / 'repo'
+        self.job.mkdir()
+        (self.repo / 'src').mkdir(parents=True)
+        (self.job / 'workdir').write_text(str(self.repo))
+        (self.repo / 'src/site.css').write_text('body {}')
+        (self.repo / 'other').touch()
+
+    def test_only_the_named_file_enters_the_fix(self):
+        self.assertEqual(room_.fix_sources(self.job, ['src/site.css']),
+                         {Path('src/site.css'): self.repo / 'src/site.css'})
+
+
 if __name__ == '__main__':
     unittest.main()

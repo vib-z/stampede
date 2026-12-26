@@ -177,3 +177,8 @@ def of(job, agent):
 def add_dir(job, agent):
     """The flags that give an agent the job folder: none for an agent in a room, else ['--add-dir', <job>]."""
     return [] if of(job, agent) else ['--add-dir', str(Path(job).absolute())]
+
+
+def fix_sources(job: Path, targets: list[str]) -> dict[Path, Path]:
+    """Map each selected path relative to the repo to the source of its private copy."""
+    raise NotImplementedError

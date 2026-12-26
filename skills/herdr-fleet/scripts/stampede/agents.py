@@ -409,3 +409,8 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
             f'For a merge or any other gate in fleet, {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'
             f'When the job is done or stopped for good, run fleet-job finish {job} "<one line on where it ended>" once.\n')
+
+
+def post_deploy_step(job: Path) -> str:
+    """The lead's check after an approved deployment."""
+    raise NotImplementedError
