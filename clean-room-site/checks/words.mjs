@@ -1,0 +1,51 @@
+// The words of the built page, measured. Reads dist/index.html, so it needs no browser.
+import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+const PAGE = new URL('../dist/index.html', import.meta.url);
+const plain = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const BANNED = ['agents?', 'multi-?agent', 'orchestrat\\w*', 'fleets?', 'swarms?', 'workers?', 'panes?', 'cli', 'command[ -]lines?', 'repos?', 'repositor(?:y|ies)', 'branch(?:es)?', 'commits?', 'committed', 'merg(?:e|es|ed|ing)', 'pull requests?', 'push(?:es|ed|ing)?', 'deploy\\w*', 'gat(?:e|es|ed)', 'hooks?', 'back-?ends?', 'work-?flows?', 'pipelines?', 'automat\\w*', 'autonomous\\w*', 'parallel', 'models?', 'llms?', 'prompts?', 'contexts?', 'tokens?', 'plug-?ins?', 'frameworks?', 'platforms?', 'solutions?', 'seamless\\w*', 'effortless\\w*', 'powerful', 'robust', 'leverag\\w*', 'streamlin\\w*', 'supercharg\\w*', 'unlock\\w*', 'unleash\\w*', 'empower\\w*', 'transform\\w*', 'elevat\\w*', 'boost\\w*', 'next-level', 'cutting-edge', 'game-chang\\w*', 'magic\\w*', 'ai-powered', '10x',
+  'sub-?agents?', 'terminals?', 'threads?', 'sessions?', 'instances?', 'impossible', 'guarantee\\w*', 'safe(?:ly|ty)?', 'secur\\w*', 'private\\w*', 'never', 'windows', 'anything online', 'into your files'];
+const US = /\b(?:colors?|organi[z]e\w*|licensed? under|license|centers?|favorites?|behaviors?|canceled|gray)\b/i;
+
+export function readPage(html = fs.readFileSync(PAGE, 'utf8')) {
+  const body = html.slice(html.indexOf('<body')).replace(/<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, ''), blocks = [];
+  let part = 'header';
+  for (const m of body.matchAll(/<(section|footer|header)\b(?:[^>]*?\bid="(\w+)")?[^>]*>|<(h[1-6]|p|li|code|button|small|a)\b([^>]*)>([\s\S]*?)<\/\3>|<img[^>]*?alt="([^"]*)"/g)) {
+    if (m[1]) { part = m[2] || m[1]; continue; }
+    if (m[6] !== undefined) { if (m[6]) blocks.push({ part, tag: 'alt', text: m[6] }); continue; }
+    let [, , , tag, attrs, inner] = m;
+    if (/class="told"/.test(attrs)) continue;
+    // a list row that holds other blocks is read piece by piece
+    const put = (t, h) => { const text = plain(h); if (text) blocks.push({ part, tag: t, text, link: /href="(http[^"]*)"/.exec(h)?.[1] || (t === 'a' && /href="(http[^"]*)"/.exec(attrs)?.[1]) || undefined, skip: /class="skip"/.test(attrs) || undefined, jump: /href="#get"/.test(attrs) || undefined }); };
+    if (/<(?:h[1-6]|p|div|code|button)\b/.test(inner)) { for (const n of inner.matchAll(/<(h[1-6]|p|code|button)\b[^>]*>([\s\S]*?)<\/\1>/g)) put(n[1], n[2]); continue; }
+    const small = /<small>([\s\S]*?)<\/small>/.exec(inner); if (small) { put('small', small[1]); inner = inner.replace(small[0], ''); }
+    put(tag, inner);
+  }
+  return blocks;
+}
+export const sentences = (text) => text.split(/(?<=[.!?:])\s+(?=[A-Z0-9"])/).map((s) => s.trim()).filter(Boolean);
+export const words = (text) => text.match(/[A-Za-z0-9][\w.'’~/-]*/g) || [];
+export function syllables(word) {
+  const w = word.toLowerCase().replace(/[^a-z]/g, ''); if (!w) return 1; if (w.length <= 3) return 1;
+  const known = { stampede: 2, codex: 2, cursor: 2, linux: 2, everyday: 3, asked: 1, project: 2, finished: 2, computer: 3, website: 2, everywhere: 3 }; if (known[w]) return known[w];
+  return Math.max(1, (w.replace(/(?:[^laeiouy]es|[^td]ed|[^laeiouy]e)$/, (x) => x[0]).replace(/^y/, '').match(/[aeiouy]{1,2}/g) || []).length);
+}
+
+export function checkWords() {
+  const blocks = readPage(), problems = [], shown = blocks.filter((b) => !['alt', 'code'].includes(b.tag) && !b.skip), all = shown.flatMap((b) => words(b.text));
+  const prose = shown.filter((b) => /^(h\d|p|li)$/.test(b.tag)).flatMap((b) => sentences(b.text)).map((s) => ({ s, n: words(s).length })), long = prose.reduce((a, b) => (b.n > a.n ? b : a));
+  const count = prose.reduce((a, b) => a + b.n, 0), average = count / prose.length, syl = prose.flatMap((p) => words(p.s)).reduce((a, w) => a + syllables(w), 0), grade = .39 * average + 11.8 * syl / count - 15.59;
+  prose.filter((p) => p.n > 14).forEach((p) => problems.push({ rule: 'sentence over 14 words', text: p.s, words: p.n }));
+  if (average > 9) problems.push({ rule: 'average over 9 words', average }); if (grade > 5) problems.push({ rule: 'reading grade over 5', grade });
+  if (all.length < 250 || all.length > 380) problems.push({ rule: 'page is not 250 to 380 words', words: all.length });
+  const html = fs.readFileSync(PAGE, 'utf8'), hidden = [...html.matchAll(/<title>([^<]*)|(?:content|aria-label)="([^"]*)"/g)].map((m) => ({ part: 'head', tag: 'meta', text: m[1] || m[2] }));
+  for (const b of [...blocks.filter((b) => b.tag !== 'code'), ...hidden]) {
+    for (const w of BANNED) { const hit = new RegExp(`(?<![\\w-])(?:${w})(?![\\w-])`, 'i').exec(b.text); if (hit) problems.push({ rule: 'word not allowed', word: hit[0], text: b.text }); }
+    if (/[\u2012-\u2015]/.test(b.text)) problems.push({ rule: 'long dash', text: b.text });
+    if (US.test(b.text)) problems.push({ rule: 'not British spelling', text: b.text });
+  }
+  return { name: 'Words', pass: !problems.length, words: all.length, sentences: prose.length, longest: { words: long.n, text: long.s }, average: +average.toFixed(2), grade: +grade.toFixed(2), problems };
+}
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  if (process.argv[2] === '--text') { let part = ''; for (const b of readPage()) { if (b.tag === 'alt' || b.skip) continue; if (b.part !== part) { console.log(''); part = b.part; } console.log(({ h1: '# ', h2: '## ', h3: '### ', button: '[button] ', code: '    ', li: '- ', small: '(label) ', a: '[button] ' }[b.tag] || '') + b.text + (b.link ? ` (link: ${b.link})` : '')); } }
+  else { const r = checkWords(); console.log(JSON.stringify(r, null, 2)); process.exit(r.pass ? 0 : 1); }
+}

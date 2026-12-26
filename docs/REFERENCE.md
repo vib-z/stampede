@@ -71,6 +71,7 @@ assets/                 the poster, the teaser and the demo GIF
 site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
 site/brand/             the identity assets and the brand guide
 site/screen/            the local screen recording editor (index.html, screen.css and screen.js)
+clean-room-site/        a redesign of the website, built from scratch and not live: src/, scripts/ and checks/
 tests/                  python3 -m unittest discover tests; fake_hc.py (a fake Herdr Core),
                         fake_herdr.py (a fake Herdr TUI, for mixed jobs), fake_rex.py (a fake Rex),
                         core_smoke.py (CI, a real one)
@@ -107,6 +108,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [the lean design](superpowers/specs/2026-10-21-stampede-lean-design.md) | why stampede is shaped this way |
 | [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md) | why a Rex job is shaped this way, and the four questions answered before its build |
 | [site/](../site/README.md) | the hero site, and its [brand kit](../site/brand/README.md) |
+| [clean-room-site/](../clean-room-site/README.md) | the redesigned website, not live: how to see, change and check it |
 | [CHANGELOG.md](../CHANGELOG.md) | what each version shipped |
 | [RELEASING.md](../RELEASING.md) | how a maintainer cuts a release: VERSION, the changelog, the tag, the GitHub Release |
 | [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md) | how to help, and how to report a security problem privately |

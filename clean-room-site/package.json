@@ -1,0 +1,26 @@
+{
+  "name": "stampede-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The one-page website for Stampede.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "check": "node checks/run.mjs",
+    "check:files": "node checks/files.mjs",
+    "stills": "node scripts/stills.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "6.0.0",
+    "@fontsource-variable/geist-mono": "6.0.0",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "lighthouse": "13.9.1",
+    "playwright": "1.66.1"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

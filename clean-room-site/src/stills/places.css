@@ -1,0 +1,15 @@
+/* Written by scripts/stills.mjs */
+html:not(.live) .ask .sheet { left: calc(1051.8 * var(--u)); top: calc(501 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: -0.02rad; }
+html:not(.live) .ask .pic { background: linear-gradient(var(--paper) 0 0) calc(1051.8 * var(--u)) calc(501 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+html:not(.live) .question .sheet { left: calc(514.64 * var(--u)); top: calc(532.6 * var(--u)); width: calc(392 * var(--u)); height: calc(172 * var(--u)); rotate: 0.02rad; }
+html:not(.live) .question .pic { background: linear-gradient(var(--paper) 0 0) calc(514.64 * var(--u)) calc(532.6 * var(--u)) / calc(392 * var(--u)) calc(172 * var(--u)) no-repeat; }
+html:not(.live) .report .sheet { left: calc(58.2 * var(--u)); top: calc(501 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: 0.015rad; }
+html:not(.live) .report .pic { background: linear-gradient(var(--paper) 0 0) calc(58.2 * var(--u)) calc(501 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+@media (max-width: 700px) {
+html:not(.live) .ask .sheet { left: calc(163.1 * var(--u)); top: calc(465 * var(--u)); width: calc(212 * var(--u)); height: calc(156 * var(--u)); rotate: 0rad; }
+html:not(.live) .ask .pic { background: linear-gradient(var(--paper) 0 0) calc(163.1 * var(--u)) calc(465 * var(--u)) / calc(212 * var(--u)) calc(156 * var(--u)) no-repeat; }
+html:not(.live) .question .sheet { left: calc(103 * var(--u)); top: calc(394.97 * var(--u)); width: calc(262 * var(--u)); height: calc(104 * var(--u)); rotate: 0.02rad; }
+html:not(.live) .question .pic { background: linear-gradient(var(--paper) 0 0) calc(103 * var(--u)) calc(394.97 * var(--u)) / calc(262 * var(--u)) calc(104 * var(--u)) no-repeat; }
+html:not(.live) .report .sheet { left: calc(12.9 * var(--u)); top: calc(465 * var(--u)); width: calc(216 * var(--u)); height: calc(160 * var(--u)); rotate: 0.015rad; }
+html:not(.live) .report .pic { background: linear-gradient(var(--paper) 0 0) calc(12.9 * var(--u)) calc(465 * var(--u)) / calc(216 * var(--u)) calc(160 * var(--u)) no-repeat; }
+}
