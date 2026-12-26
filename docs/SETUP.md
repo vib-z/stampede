@@ -52,8 +52,9 @@ Read https://github.com/vib-z/stampede and set up Stampede on this computer. Ask
 4. **Install stampede.** Ask the person to open a new terminal, type `herdr` and leave it open. Say what comes next: stampede's commands, and four skills (instructions that agents read). Then run `herdr plugin install vib-z/stampede --yes`. This way needs no clone of the repo.
 5. **Save the defaults** with `stampede setup --defaults`. pstack, which it may name, is optional: ask first.
 6. **Hand over two steps.** They change what agents may do on this computer, so the person runs them, never you ([why](#unattended-agents)). Ask which project comes first. Then ask the person to open one more terminal and paste each step there. Give one at a time, and say what it changes.
-   - `~/.local/bin/herdr-trust <project folder>` tells Claude and Codex to trust that project, so agents can start there. The project uses git and is inside `~/code`, or in the folder [`FLEET_TRUST_ROOT`](CONFIGURE.md) names.
-   - [The settings command](../skills/herdr-fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) lets the lead start its helpers, and lets Claude read and edit everything in `~/code`. Say both. Show all of it, from the first line to the last.
+   - Find out first which folder this is about. `echo $FLEET_TRUST_ROOT` in that terminal prints it. An empty line means `~/code`. Call it by its real name in both steps ([more](CONFIGURE.md)).
+   - `~/.local/bin/herdr-trust <project folder>` tells Claude to trust that project, and Codex too if the person has it, so agents can start there. The project uses git and is inside that folder.
+   - [The settings command](../skills/herdr-fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) lets the lead start its helpers, and lets Claude read and edit everything in that folder. Say both. Show all of it, from the first line to the last.
 7. **Check.** `stampede doctor` exits 0, and `claude auto-mode config` shows the new settings. Each `PROBLEM` line says how to fix it.
 8. **Say how to start.** In the Herdr window, the person goes to the project with `cd`, types `claude`, and asks: *"With stampede: ..."* and then the job in their own words. Questions and the report come back there.
 
