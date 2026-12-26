@@ -3,12 +3,13 @@
 // Then it presses Yes: the question has to be gone before the answer comes, and the answer has to stay.
 // Where the page stands still the button may be anywhere on the screen, so there it presses from three heights.
 // Each part's letters get a red of their own that no picture has, so the pixels say whose words are on the screen.
-import { SPACING, live, ownClock, settled, toMoment } from './browser.mjs';
+import { SPACING, go, live, ownClock, settled, toMoment } from './browser.mjs';
 const SIZES = [[1440, 900], [390, 844]], STILL = [[1440, 900], [1280, 640], [390, 844], [375, 553], [320, 640], [844, 390], [640, 400], [480, 300]], STEP = 22, LANES = 5;
 const paint = () => {
-  const names = [...document.querySelectorAll('.beat')].map((e) => e.id), css = names.map((id, i) => `#${id} *{color:rgb(255,0,${i * 18})!important}`);
-  css.push(`#get *,.foot *{color:rgb(255,0,${names.length * 18})!important}`, `#stop .went,#stop .went *{color:rgb(255,0,${(names.length + 1) * 18})!important}`, 'body *{text-decoration-color:transparent!important}');
-  const s = document.createElement('style'); s.textContent = css.join(''); document.head.append(s); return [...names, 'get', 'after yes'];
+  // the footer is the mouth of the face with the star, so its words belong to that part
+  const names = [...document.querySelectorAll('.beat')].map((e) => e.id || e.parentNode.id), css = names.map((id, i) => `#${id} *${id === 'star' ? ',.foot *' : ''}{color:rgb(255,0,${i * 18})!important}`);
+  css.push(`#start *{color:rgb(255,0,${names.length * 18})!important}`, `#stop .went,#stop .went *{color:rgb(255,0,${(names.length + 1) * 18})!important}`, 'body *{text-decoration-color:transparent!important}');
+  const s = document.createElement('style'); s.textContent = css.join(''); document.head.append(s); return [...names, 'start', 'after yes'];
 };
 const count = async ({ shot, names }) => {
   const b = await createImageBitmap(await (await fetch('data:image/png;base64,' + shot)).blob()), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0);
@@ -30,9 +31,9 @@ const press = async (part) => {
   if (lines.some((r) => r.bottom > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right)) return 'the answer to a yes lies on the button';
 };
 export async function checkSingle(browser, url) {
-  const problems = [], places = {}, lab = await (await browser.newContext()).newPage(); await lab.goto(url + 'licences.txt').catch(() => {});
+  const problems = [], places = {}, lab = await (await browser.newContext()).newPage(); await go(lab, url + 'licences.txt').catch(() => {});
   const look = async (page, names) => lab.evaluate(count, { shot: (await page.screenshot({ animations: 'allow' })).toString('base64'), names });
-  const open = async ([width, height], more = {}) => { const phone = width < 700, page = await (await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1, ...more })).newPage(); await ownClock(page); await page.goto(url); await settled(page); return page; };
+  const open = async ([width, height], more = {}) => { const phone = width < 700, page = await (await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1, ...more })).newPage(); await ownClock(page); await go(page, url); await settled(page); return page; };
   await Promise.all(SIZES.flatMap((size) => { const name = size.join('x'); places[name] = 0; return [...Array.from({ length: LANES }, (_, lane) => async () => {
     const page = await open(size); if (!(await live(page))) { if (!lane) problems.push({ size: name, rule: 'the moving version did not start' }); return; }
     const names = await page.evaluate(paint); await page.evaluate(() => window.tick(200, 40));
@@ -52,7 +53,7 @@ export async function checkSingle(browser, url) {
     await page.context().close();
   })].map((f) => f()); }));
   await Promise.all(STILL.flatMap((size) => ['', ', spacing of their own'].map(async (own) => {
-    const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }), page = await context.newPage(); await page.goto(url); await settled(page); if (own) { await page.addStyleTag({ content: SPACING }); await page.waitForTimeout(400); }
+    const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }), page = await context.newPage(); await go(page, url); await settled(page); if (own) { await page.addStyleTag({ content: SPACING }); await page.waitForTimeout(400); }
     for (const part of [.95, .6, .3]) { const rule = await page.evaluate(press, part); if (rule) problems.push({ size: `${size.join('x')} still${own}`, button: `bottom edge at ${part * 100}% of the window`, rule }); }
     await context.close();
   })));

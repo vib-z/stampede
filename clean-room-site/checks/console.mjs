@@ -1,5 +1,5 @@
 // No errors, no warnings, no failed requests and no requests to other servers, through a full scroll. Live, still and without JavaScript.
-import { live, settled } from './browser.mjs';
+import { go, live, settled } from './browser.mjs';
 export async function checkConsole(browser, url) {
   const problems = [], seen = {}, home = new URL(url).origin;
   await Promise.all([['live desktop', { viewport: { width: 1440, height: 900 } }], ['live phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }], ['still', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }], ['still phone', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', isMobile: true }], ['no JavaScript', { viewport: { width: 1440, height: 900 }, javaScriptEnabled: false }]].map(async ([name, options]) => {
@@ -9,7 +9,7 @@ export async function checkConsole(browser, url) {
     page.on('requestfailed', (r) => problems.push({ in: name, rule: 'failed request', text: new URL(r.url()).pathname }));
     page.on('response', (r) => { if (r.status() >= 400) problems.push({ in: name, rule: 'status ' + r.status(), text: new URL(r.url()).pathname }); });
     page.on('request', (r) => { requests++; const u = new URL(r.url()); if (u.origin !== home && !/^(data|blob):/.test(u.protocol)) problems.push({ in: name, rule: 'request to another server', text: u.origin }); });
-    await page.goto(url, { waitUntil: 'load' });
+    await go(page, url, { waitUntil: 'load' });
     if (options.javaScriptEnabled !== false) {
       await settled(page); seen[name] = (await live(page)) ? 'live version' : 'still version';
       if (name.startsWith('live') !== (await live(page))) problems.push({ in: name, rule: 'wrong version', text: seen[name] });

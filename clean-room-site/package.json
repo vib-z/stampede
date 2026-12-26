@@ -10,6 +10,7 @@
     "preview": "node scripts/preview.mjs",
     "check": "node checks/run.mjs",
     "check:files": "node checks/files.mjs",
+    "check:broken": "node checks/broken.mjs",
     "stills": "node scripts/stills.mjs"
   },
   "devDependencies": {

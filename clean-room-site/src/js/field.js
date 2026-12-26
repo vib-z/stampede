@@ -1,5 +1,6 @@
 // The stripes and the eye. The stripes are the paths that water takes round two stones.
 // One stone is the eye. The other is the plain white island that the words sit on.
+// Below them is the face with the star: there every stripe starts at the star.
 import { program } from './gl.js';
 
 const EYE = `
@@ -38,7 +39,8 @@ uniform vec3 uEyeAt;                       // x, y, half width
 uniform vec4 uRect;                        // the island for the words: middle x, y, half width, half height
 uniform float uLevel, uHold;               // which white stripe swells up to make that island, and how far it has got
 uniform vec3 uDent;                        // pointer x, y, strength
-uniform float uPeriod, uTilt, uSwell, uShift, uDuty, uMore, uTurn;
+uniform float uPeriod, uTilt, uSwell, uShift, uDuty, uTurn;
+uniform float uSpill;                      // how far the amber has run out of the eye, over the white
 out vec4 o;
 ${EYE}
 mat2 R(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
@@ -54,10 +56,10 @@ void main(){
   vec2 b = abs(p-uRect.xy)/max(uRect.zw,vec2(.01)); float rt = max(pow(pow(b.x,6.)+pow(b.y,6.),1./6.),1.);
   psi = mix(psi, uLevel*uPeriod, uHold*pow(rt,-3.)*smoothstep(1.,1.20,r));
   float s = psi/uPeriod, k = floor(s+.5), d = abs(s-k)*2.;
-  float duty = mix(uDuty,1.3,uMore);
   float w = fwidth(s)*1.7+1e-4;
-  float ink = smoothstep(duty+w,duty-w,d)*smoothstep(0.,w*1.4,duty);
-  vec3 col = mix(uPaper,uInk,ink);
+  float ink = smoothstep(uDuty+w,uDuty-w,d)*smoothstep(0.,w*1.4,uDuty);
+  float far2 = length(p-uEyeAt.xy);
+  vec3 col = mix(mix(uPaper,uIris,smoothstep(uSpill+.7,uSpill-.7,far2)),uInk,ink);
   vec2 q = (p-uEyeAt.xy)/uEyeAt.z; q.y=-q.y; q = R(uTurn)*q;
   vec4 e = eye(q, .75/uEyeAt.z);
   o = vec4(mix(col,e.rgb,e.a),1.);
@@ -71,6 +73,37 @@ const LONE_F = `#version 300 es
 precision highp float; in vec2 q; out vec4 o;
 ${EYE}
 void main(){ vec4 e=eye(q,.6*max(length(vec2(dFdx(q.x),dFdy(q.x))),length(vec2(dFdx(q.y),dFdy(q.y))))); o=e; }`;
+
+// A zebra looks straight at you. uEyes: how far each eye is from the middle, how high, half its width, and its lean. uStar: height, size.
+// uNose: middle height, half width, half height. uCurl, the nostrils: how far from the middle, height, size. uRays: how many pairs of stripes leave the star on each side.
+export const POINT = .5;                     // the inner corners of the star, in parts of the outer ones
+const FACE = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uDpr, uRays, uPing;
+uniform vec4 uEyes; uniform vec3 uNose, uCurl; uniform vec2 uStar; out vec4 o;
+${EYE}
+float starAt(vec2 p){                        // 1 on the edge of a star with five points
+  float a=atan(p.x,p.y), s=.62831853, l=length(p); a=abs(mod(a+s,2.*s)-s);
+  vec2 q=l*vec2(cos(a),sin(a)), b=${POINT.toFixed(2)}*vec2(cos(s),sin(s)), e=b-vec2(1.,0.), n=normalize(vec2(e.y,-e.x)); return dot(q,n)/dot(vec2(1.,0.),n);
+}
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y*uDpr-gl_FragCoord.y)/uDpr, c = vec2(abs(p.x-uRes.x*.5), p.y-uStar.x);
+  float l = length(c)/uStar.y, th = atan(c.x,c.y)/3.14159265*uRays;      // 0 straight down, uRays straight up
+  float psi = th + .30*sin(l*.95+1.2)*smoothstep(1.2,3.5,l)*sin(th*3.14159265/uRays);
+  vec2 E = vec2(uEyes.x, uEyes.y-uStar.x), e = (c-E)/uEyes.z; float k = cos(uEyes.w), j = sin(uEyes.w); e = mat2(k,-j,j,k)*e;
+  float home = floor(atan(E.x,E.y)/3.14159265*uRays+.5), r = max(length(e/vec2(1.34,.94)),1.);
+  psi = mix(psi, home, smoothstep(4.,1.,r)/(r*r*r));                       // they flow round the eyes
+  vec2 n = abs(vec2(c.x, p.y-uNose.x))/uNose.yz; float rn = pow(pow(n.x,2.8)+pow(n.y,2.8), 1./2.8);
+  psi = mix(psi, 0., pow(max(rn,1.),-4.));                                 // and round the nose
+  psi += uPing*.55*sin(l*4.-uPing*9.)*exp(-l*.35);
+  float d = abs(psi-floor(psi+.5))*2., w = fwidth(psi)*1.7+1e-4, ink = smoothstep(.5+w,.5-w,d);
+  float rs = starAt(vec2(c.x,-c.y)/uStar.y)/1.32, ws = fwidth(rs);
+  ink = max(ink, max(smoothstep(1.+ws,1.-ws,rs), smoothstep(1.01,.995,rn)));
+  // two nostrils, bright curls on the black nose
+  vec2 h = (vec2(c.x, p.y)-uCurl.xy)/uCurl.z; h = mat2(.88,.47,-.47,.88)*h;
+  float n1 = length(h*vec2(1.,.72)), hw = fwidth(n1); ink = min(ink, 1.-smoothstep(1.+hw,1.-hw,n1)*smoothstep(.93-hw,.93+hw,length((h-vec2(-.20,-.16))*vec2(1.06,.76))));
+  e.y = -e.y; vec4 y = eye(e, .75/uEyes.z); o = vec4(mix(mix(uPaper,uInk,ink),y.rgb,y.a),1.);
+}`;
 
 export class Field {
   constructor(gl) {
@@ -89,9 +122,18 @@ export class Field {
     gl.uniform2f(U.uRes, o.w, o.h); gl.uniform1f(U.uDpr, o.dpr);
     gl.uniform3f(U.uEyeAt, ...o.eye); gl.uniform4f(U.uRect, ...o.rect); gl.uniform3f(U.uDent, ...o.dent);
     gl.uniform1f(U.uPeriod, o.period); gl.uniform1f(U.uTilt, o.tilt); gl.uniform1f(U.uSwell, o.swell); gl.uniform1f(U.uShift, o.shift);
-    gl.uniform1f(U.uLevel, o.level); gl.uniform1f(U.uHold, o.hold ?? 1); gl.uniform1f(U.uDuty, o.duty); gl.uniform1f(U.uMore, o.more); gl.uniform1f(U.uTurn, o.turn);
+    gl.uniform1f(U.uLevel, o.level); gl.uniform1f(U.uHold, o.hold ?? 1); gl.uniform1f(U.uDuty, o.duty); gl.uniform1f(U.uTurn, o.turn); gl.uniform1f(U.uSpill, o.spill || -9);
     this.look(U, o);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
+  }
+  // The face with the star. Each eye looks its own way, so it is drawn in two halves
+  face(o) {
+    this.two ||= program(this.gl, FULL, FACE);
+    const gl = this.gl, U = this.two.u, mid = Math.round(o.w * o.dpr / 2), high = Math.round(o.h * o.dpr); gl.useProgram(this.two.p); gl.bindVertexArray(this.vao); gl.disable(gl.DEPTH_TEST);
+    gl.uniform2f(U.uRes, o.w, o.h); gl.uniform1f(U.uDpr, o.dpr); gl.uniform4f(U.uEyes, ...o.eyes); gl.uniform2f(U.uStar, ...o.star); gl.uniform3f(U.uNose, ...o.nose); gl.uniform3f(U.uCurl, ...o.curl); gl.uniform1f(U.uRays, o.rays); gl.uniform1f(U.uPing, o.ping);
+    gl.enable(gl.SCISSOR_TEST);
+    for (const [k, x, w] of [[0, 0, mid], [1, mid, mid + 2]]) { gl.scissor(x, 0, w, high); this.look(U, { ...o, gaze: o.gazes[k] }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
   }
   // The same eye on its own, placed on a face
   lone(o) {

@@ -1,23 +1,38 @@
 /* Written by scripts/stills.mjs */
+html:not(.live) .who .apps { left: calc(496.8 * var(--u)); top: calc(60 * var(--u)); width: calc(943.2 * var(--u)); height: calc(840 * var(--u)); }
 html:not(.live) .ask .sheet { left: calc(1051.8 * var(--u)); top: calc(501 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: -0.02rad; }
 html:not(.live) .ask .pic { background: linear-gradient(var(--paper) 0 0) calc(1051.8 * var(--u)) calc(501 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+html:not(.live) .lead [data-tag="lead"] { left: calc(894.43 * var(--u)); top: calc(449.53 * var(--u)); width: calc(148 * var(--u)); height: calc(132 * var(--u)); rotate: 0.0582rad; }
 html:not(.live) .question .sheet { left: calc(514.64 * var(--u)); top: calc(532.6 * var(--u)); width: calc(392 * var(--u)); height: calc(172 * var(--u)); rotate: 0.02rad; }
 html:not(.live) .question .pic { background: linear-gradient(var(--paper) 0 0) calc(514.64 * var(--u)) calc(532.6 * var(--u)) / calc(392 * var(--u)) calc(172 * var(--u)) no-repeat; }
+html:not(.live) .check [data-tag="check"] { left: calc(759.17 * var(--u)); top: calc(386.17 * var(--u)); width: calc(122 * var(--u)); height: calc(92 * var(--u)); rotate: 0rad; }
+html:not(.live) .check [data-tag="made"] { left: calc(749.16 * var(--u)); top: calc(556.2 * var(--u)); width: calc(64.8 * var(--u)); height: calc(64.8 * var(--u)); }
 html:not(.live) .report .sheet { left: calc(58.2 * var(--u)); top: calc(501 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: 0.015rad; }
 html:not(.live) .report .pic { background: linear-gradient(var(--paper) 0 0) calc(58.2 * var(--u)) calc(501 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+html:not(.live) .star .big { left: calc(616 * var(--u)); top: calc(124.89 * var(--u)); width: calc(208 * var(--u)); height: calc(208 * var(--u)); left: calc(50% - 104 * var(--u)); }
 @media (--tall) {
+html:not(.live) .who .apps { left: calc(4 * var(--u)); top: calc(278.47 * var(--u)); width: calc(382 * var(--u)); height: calc(497.53 * var(--u)); }
 html:not(.live) .ask .sheet { left: calc(163.1 * var(--u)); top: calc(465 * var(--u)); width: calc(212 * var(--u)); height: calc(156 * var(--u)); rotate: 0rad; }
 html:not(.live) .ask .pic { background: linear-gradient(var(--paper) 0 0) calc(163.1 * var(--u)) calc(465 * var(--u)) / calc(212 * var(--u)) calc(156 * var(--u)) no-repeat; }
+html:not(.live) .lead [data-tag="lead"] { left: calc(119.32 * var(--u)); top: calc(521.25 * var(--u)); width: calc(110 * var(--u)); height: calc(82 * var(--u)); rotate: -0.0252rad; }
 html:not(.live) .question .sheet { left: calc(103 * var(--u)); top: calc(394.97 * var(--u)); width: calc(262 * var(--u)); height: calc(104 * var(--u)); rotate: 0.02rad; }
 html:not(.live) .question .pic { background: linear-gradient(var(--paper) 0 0) calc(103 * var(--u)) calc(394.97 * var(--u)) / calc(262 * var(--u)) calc(104 * var(--u)) no-repeat; }
+html:not(.live) .check [data-tag="check"] { left: calc(226.91 * var(--u)); top: calc(299.36 * var(--u)); width: calc(100 * var(--u)); height: calc(72 * var(--u)); rotate: 0.05rad; }
+html:not(.live) .check [data-tag="made"] { left: calc(42.39 * var(--u)); top: calc(530.4 * var(--u)); width: calc(46.8 * var(--u)); height: calc(46.8 * var(--u)); }
 html:not(.live) .report .sheet { left: calc(12.9 * var(--u)); top: calc(465 * var(--u)); width: calc(216 * var(--u)); height: calc(160 * var(--u)); rotate: 0.015rad; }
 html:not(.live) .report .pic { background: linear-gradient(var(--paper) 0 0) calc(12.9 * var(--u)) calc(465 * var(--u)) / calc(216 * var(--u)) calc(160 * var(--u)) no-repeat; }
+html:not(.live) .star .big { left: calc(131 * var(--u)); top: calc(109.95 * var(--u)); width: calc(128 * var(--u)); height: calc(128 * var(--u)); left: calc(50% - 64 * var(--u)); }
 }
 @media (--low) {
+html:not(.live) .who .apps { left: calc(642.09 * var(--u)); top: calc(132.31 * var(--u)); width: calc(1219.04 * var(--u)); height: calc(727.69 * var(--u)); }
 html:not(.live) .ask .sheet { left: calc(1407.65 * var(--u)); top: calc(478.6 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: -0.02rad; }
 html:not(.live) .ask .pic { background: linear-gradient(var(--paper) 0 0) calc(1407.65 * var(--u)) calc(478.6 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+html:not(.live) .lead [data-tag="lead"] { left: calc(1267.13 * var(--u)); top: calc(411.73 * var(--u)); width: calc(148 * var(--u)); height: calc(132 * var(--u)); rotate: 0.0582rad; }
 html:not(.live) .question .sheet { left: calc(722.47 * var(--u)); top: calc(541.45 * var(--u)); width: calc(392 * var(--u)); height: calc(172 * var(--u)); rotate: 0.02rad; }
 html:not(.live) .question .pic { background: linear-gradient(var(--paper) 0 0) calc(722.47 * var(--u)) calc(541.45 * var(--u)) / calc(392 * var(--u)) calc(172 * var(--u)) no-repeat; }
+html:not(.live) .check [data-tag="check"] { left: calc(1124.8 * var(--u)); top: calc(499.94 * var(--u)); width: calc(122 * var(--u)); height: calc(92 * var(--u)); rotate: 0rad; }
+html:not(.live) .check [data-tag="made"] { left: calc(968.25 * var(--u)); top: calc(724.33 * var(--u)); width: calc(21.32 * var(--u)); height: calc(21.32 * var(--u)); }
 html:not(.live) .report .sheet { left: calc(123.47 * var(--u)); top: calc(478.6 * var(--u)); width: calc(330 * var(--u)); height: calc(240 * var(--u)); rotate: 0.015rad; }
 html:not(.live) .report .pic { background: linear-gradient(var(--paper) 0 0) calc(123.47 * var(--u)) calc(478.6 * var(--u)) / calc(330 * var(--u)) calc(240 * var(--u)) no-repeat; }
+html:not(.live) .star .big { left: calc(873.4 * var(--u)); top: calc(163.09 * var(--u)); width: calc(114.33 * var(--u)); height: calc(114.33 * var(--u)); left: calc(50% - 57.16 * var(--u)); }
 }

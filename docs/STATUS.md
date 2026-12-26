@@ -75,9 +75,10 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
   - Not tested: the whole setup on a clean computer, and an AI app other than Claude Code.
   - Next: one short command for the settings step. Today the person pastes about 40 lines.
 - **A redesign of the site** is in [clean-room-site/](../clean-room-site/README.md). It was built from scratch and is not live.
-  - Tested on 26 Dec 2026 on one Mac with an M5 Pro chip. Its own check passed. In Chrome it scrolled at 60 frames a second on a wide screen, and on a phone-sized screen with the processor slowed four times. The first load was 109 KB.
-  - Not tested: a real phone and a real screen reader.
-  - Planned, if the owner picks it: a build step in the Pages workflow, and the full web address of the share picture.
+  - It shows eight AI apps that can lead a job, and gives one line to paste into such an app. It also links to Stompy and to the star on GitHub. With the setting `V1_URL` it gets a switch to another version of the website.
+  - Tested on 26 Dec 2026 on one Mac with an M5 Pro chip. In Chrome it scrolled at 59 to 60 frames a second, on a wide screen and on a phone-sized screen with the processor slowed four times. The first load was 117 KB.
+  - Not tested: a real phone, a real screen reader, and a setup with Stompy.
+  - Planned, if the owner picks it: a build step in the Pages workflow, the address of the other version, and the full web address of the share picture.
 
 **Next:**
 - On Herdr Core: Cursor, Hermes and Kimi as first-class kinds in a Core job (today they run as programs), then removing the `--core --relay` path.

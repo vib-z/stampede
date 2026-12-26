@@ -32,13 +32,23 @@
 </script>
 </head>
 <body>
-<a class="skip" href="#get">Skip the story</a>
+<a class="skip" href="#start">Skip the story</a>
 <header class="top">
-  <a class="logo" href="#top"><img src="assets/logo-on-dark.svg" width="184" height="24" alt="Stampede"></a>
-  <a class="btn" href="#get">Get Stampede</a>
+  <!--eyes-->
+  <a class="logo" href="#top"><!--logo--></a>
+  <button class="more" type="button" popovertarget="menu"><span class="says"><b>Menu</b><b>Close</b></span><span class="spots"><i></i><i></i><i></i></span></button>
+  <div id="menu" popover></div>
+  <nav class="links" aria-label="Parts of this page">
+    <a href="#who"><b>Which apps</b><!--eye--></a>
+    <a href="#ask"><b>How it works</b><!--eye--></a>
+    <a href="#stop"><b>What you do</b><!--eye--></a>
+    <a class="hub" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" title="Star Stampede on GitHub, in a new tab"><b><!--github-->GitHub</b> <span class="give"><!--star--><b>Star</b></span></a>
+  </nav>
+  <!--switch-->
+  <a class="get" href="#start"><b>Get<span> Stampede</span></b></a>
 </header>
 
-<main id="top">
+<main id="top" tabindex="-1">
 <div class="story" id="story" data-sc-act="pin" data-sc-span="10.8">
 <div class="stage" data-sc-stage>
 
@@ -48,13 +58,23 @@
     <p>It is free software for your computer.</p></div>
   </section>
 
-  <section class="beat who" id="who">
-    <!--pic who The eye has moved to the other side, and looks at you.-->
-    <div class="say"><h2>It is for anyone who uses the <span class="nb">AI apps</span> Claude&nbsp;Code, Codex or&nbsp;Cursor.</h2>
-    <p>In these apps, an AI works on your project, such as a website.</p></div>
+  <section class="beat who" id="who" tabindex="-1">
+    <!--pic who Eight striped blocks shoot out of the eye. Each one carries an AI app.-->
+    <div class="say"><h2>It is for anyone who uses an AI&nbsp;app like&nbsp;these.</h2>
+    <p>There, an AI works on your project, such as a website.</p></div>
+    <ul class="apps">
+      <li class="ink"><img src="assets/apps/claude.svg" width="24" height="24" alt=""><span>Claude Code</span></li>
+      <li><img src="assets/apps/hermes.svg" width="24" height="24" alt=""><span>Hermes</span></li>
+      <li class="ink"><img src="assets/apps/codex.svg" width="24" height="24" alt=""><span>Codex</span></li>
+      <li><img src="assets/apps/pi.svg" width="24" height="24" alt=""><span>Pi</span></li>
+      <li><img src="assets/apps/kimi.svg" width="24" height="24" alt=""><span>Kimi</span></li>
+      <li class="ink"><img src="assets/apps/gemini.svg" width="24" height="24" alt=""><span>Gemini</span></li>
+      <li><img src="assets/apps/opencode.svg" width="24" height="24" alt=""><span>OpenCode</span></li>
+      <li class="ink"><img src="assets/apps/grok.svg" width="24" height="24" alt=""><span>Grok</span></li>
+    </ul>
   </section>
 
-  <section class="beat ask dark" id="ask">
+  <section class="beat ask dark" id="ask" tabindex="-1">
     <!--pic ask A zebra takes a sheet of paper in its mouth.-->
     <div class="say"><h2>You ask once, in everyday words.</h2></div>
     <p class="sheet" data-sheet="ask"><small>Example</small> Add a page with our three prices.</p>
@@ -64,28 +84,36 @@
     <!--pic lead The zebra runs with the paper, and more zebras join in behind it.-->
     <div class="say"><h2>One AI takes charge and makes a plan.</h2>
     <p>It brings in helpers only when several can work at once.</p></div>
+    <p class="tag" data-tag="lead"><img src="assets/apps/claude.svg" width="24" height="24" alt=""><span>Claude Code</span></p>
   </section>
 
   <section class="beat boxes" id="boxes">
     <!--pic boxes Four boxes. A zebra runs in each one.-->
     <div class="say"><h2>The helpers work at the same&nbsp;time, each in a box you can watch.</h2></div>
-    <ul class="jobs"><li><small>Example</small> Writes the words</li><li>Builds the page</li><li>Draws the pictures</li><li>Updates the menu</li></ul>
+    <ul class="jobs">
+      <li><small>Example</small><span class="app"><img src="assets/apps/claude.svg" width="24" height="24" alt="">Claude Code</span> Writes the words</li>
+      <li><span class="app"><img src="assets/apps/claude.svg" width="24" height="24" alt="">Claude Code</span> Builds the page</li>
+      <li><span class="app"><img src="assets/apps/codex.svg" width="24" height="24" alt="">Codex</span> Draws the pictures</li>
+      <li><span class="app"><img src="assets/apps/codex.svg" width="24" height="24" alt="">Codex</span> Updates the menu</li>
+    </ul>
   </section>
 
   <section class="beat question" id="question">
     <!--pic question One box has turned amber. Its zebra has stopped, looks at you and holds up a question. The others run on.-->
     <div class="say"><h2>When you <span class="nb">need to decide,</span> <span class="nb">it asks you.</span></h2>
-    <p>It carries on with other work.</p></div>
+    <p>Other work carries on.</p></div>
     <p class="sheet" data-sheet="question">Which price comes first?</p>
   </section>
 
   <section class="beat check dark" id="check">
     <!--pic check A chequered zebra leans over a finished page. Each part it has checked turns green.-->
     <div class="say"><h2>A different AI checks the work.</h2>
-    <p>You can pick which AI checks, or skip the check.</p></div>
+    <p>Claude Code and Codex check each other’s work, unless you change that.</p></div>
+    <p class="tag" data-tag="check"><img src="assets/apps/codex.svg" width="24" height="24" alt=""><span>Codex</span></p>
+    <span class="tag" data-tag="made"><img src="assets/apps/claude.svg" width="24" height="24" alt=""></span>
   </section>
 
-  <section class="beat stop" id="stop">
+  <section class="beat stop" id="stop" tabindex="-1">
     <!--pic stop A whole herd of zebras has stopped at a road crossing. All of them look at you.-->
     <div class="say"><h2><span class="when">Before it changes your project’s main version,</span> <span class="then">it stops and waits for your yes.</span></h2>
     <p>The main version is the finished one you keep.</p></div>
@@ -96,8 +124,8 @@
   <section class="beat first dark" id="first">
     <!--pic first The crossing, seen from above. Its five white bars carry the five things below.-->
     <div class="say"><h2>Stampede asks first before it:</h2></div>
-    <ul class="bars"><li><h3>changes your project’s main version</h3></li><li><h3>publishes anything for others to use</h3></li><li><h3>sends an email or message</h3></li><li><h3>pays for anything</h3></li><li><h3>closes the boxes that show its helpers</h3></li></ul>
-    <p class="note">You can tell it not to ask.</p>
+    <ul class="bars"><li><h3>changes your project’s main version</h3></li><li><h3>publishes anything for others</h3></li><li><h3>sends an email or message</h3></li><li><h3>pays for anything</h3></li><li><h3>closes the helpers’ boxes</h3></li></ul>
+    <p class="note">You can change this.</p>
   </section>
 
   <section class="beat report" id="report">
@@ -108,46 +136,49 @@
 
   <section class="beat end dark" id="end">
     <!--pic end The amber eye fills the page.-->
-    <a class="pupil" href="#get"><span>Get Stampede</span></a>
+    <a class="pupil" href="#start"><span>Get Stampede</span></a>
   </section>
 
 </div>
 </div>
 
-<section class="get" id="get" tabindex="-1">
-  <div class="need">
-    <h2>You need a Mac or&nbsp;Linux computer</h2>
-    <p>You also need:</p>
-    <ul>
-      <li><a href="https://herdr.dev">Herdr</a>, the app that shows the boxes, version 0.9.4 or later.</li>
-      <li><a href="https://code.claude.com/docs/en/setup">Claude Code</a>, signed in to your account. It takes charge, unless you pick another app.</li>
-      <li>Four small tools that Stampede uses: Python 3.9 or later, git, jq and curl. <span class="nb">Line 4</span> below checks for the first three.</li>
-      <li>A project that uses git, which keeps its old versions.</li>
-      <li>A big job. For a small job, one AI is enough.</li>
-    </ul>
-  </div>
-  <div class="how">
-    <h2>Paste four lines into the Herdr&nbsp;app</h2>
-    <p>Press Enter after each.</p>
-    <ol class="lines">
-      <li><p>This shows what it will install. Type <kbd translate="no">y</kbd> to get Stampede.</p><div class="cmd"><code translate="no">herdr plugin install <span class="nb">vib-z/stampede</span></code><button type="button" class="copy">Copy</button></div></li>
-      <li><p>This lets your computer find Stampede.</p><div class="cmd"><code translate="no">export PATH="$HOME/.local/bin:$PATH"</code><button type="button" class="copy">Copy</button></div></li>
-      <li><p>This shows Stampede is there.</p><div class="cmd"><code translate="no">stampede --version</code><button type="button" class="copy">Copy</button></div></li>
-      <li><p>This lists any problems, and how to fix them.</p><div class="cmd"><code translate="no">stampede doctor</code><button type="button" class="copy">Copy</button></div></li>
-    </ol>
-  </div>
-  <div class="next">
-    <h2><a href="https://github.com/vib-z/stampede">Then follow the setup guide</a></h2>
-    <p>It lists a few <span class="nb">one-time</span> steps.</p>
+<section class="start" id="start" tabindex="-1">
+  <h2>Pick one way to set it&nbsp;up.</h2>
+  <div class="ways">
+    <div class="way line"><h3>Paste this line into your AI&nbsp;app.</h3>
+    <code translate="no">Read https://github.com/<wbr><span class="nb">vib-z/</span><wbr>stampede and set up Stampede on this computer. Ask me before you install anything.</code><button type="button" class="copy">Copy</button>
+    <p class="next">Put it where you type.</p></div>
+    <div class="need"><p>You need a Mac or Linux computer, and <a href="https://code.claude.com/docs/en/setup">Claude&nbsp;Code</a>, signed in. It takes charge, unless you pick another app.</p>
+    <p>You sign in, say yes, and do two last steps it shows&nbsp;you.</p>
+    <p><a class="hand" href="https://github.com/vib-z/stampede#install">Do it by hand</a></p></div>
+    <div class="way bot"><h3>Do you use Grok&nbsp;Bot?</h3>
+    <p>A chat app from the makers of Grok.</p>
+    <a class="stomp" href="https://x.ai/bot/_mNMq-0M5aA02AQMNOHTy" target="_blank" rel="noopener" title="Stompy’s page, in a new tab"><!--leg--><span>Add Stompy</span></a>
+    <p class="next">Then press Add to Grok&nbsp;Bot.</p></div>
+    <div class="need"><p>Stompy sets Stampede up on your Mac. You sign in, connect Grok&nbsp;Bot to your Mac, and say yes.</p>
+    <p>Then ask for jobs from your phone.</p></div>
   </div>
   <p class="told" role="status" aria-live="polite"></p>
+</section>
+
+<section class="star" id="star">
+  <div class="beat face dark">
+    <!--pic star A zebra squints at the amber star on its own forehead.-->
+    <div class="say"><h2>Like Stampede? Give it a&nbsp;star.</h2>
+    <p>This opens Stampede’s GitHub page. Sign in, and press Star near the&nbsp;top.</p>
+    <p>Stars help people find&nbsp;it.</p></div>
+    <a class="big" href="https://github.com/vib-z/stampede" target="_blank" rel="noopener" aria-label="Star Stampede on GitHub, in a new tab"><!--star--></a>
+  </div>
 </section>
 </main>
 
 <footer class="foot">
-  <!--lid-->
-  <p>Stampede is new, and may change. The MIT licence lets anyone use it free. Made by <span class="nb">vib-z.</span> <a href="https://github.com/vib-z/stampede">Project page</a></p>
+  <!--smile-->
+  <p>Stampede is new, and may change. It needs <a href="https://herdr.dev">Herdr</a>, the app that shows the boxes. The pasted line installs it&nbsp;too. Small jobs need only one&nbsp;AI.</p>
+  <p>App names and pictures belong to their owners.</p>
+  <p>By <span class="nb">vib-z,</span> free under the MIT licence. <a href="https://github.com/vib-z/stampede">Project page</a></p>
 </footer>
+<!--lids-->
 
 <!-- Scroll engine: ScrollCraft by Nate Herk, nateherkai/scroll-craft, MIT licence. See licences.txt. -->
 <script src="vendor/scrollcraft.js" defer onerror="document.documentElement.className=''"></script>

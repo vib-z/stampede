@@ -167,6 +167,12 @@ export function headPoint(q, d, n, z = 0) {
   return [k * (yc * p[0] + ys * p[2]), k * p[1], k * (-ys * p[0] + yc * p[2]), HEAD_TILT + nod + neck + pitch];
 }
 
+// A point on the body of a zebra that is seen from its side, and how far the body leans there. The same movement as in the shader
+export function bodyPoint(q, x, y) {
+  const run = q.run || 0, brace = q.brace || 0, st = q.st || 0, pitch = run * .085 * Math.sin(TAU * (st + .72)) + brace * .12, p = [x, y, 0];
+  turnAt(p, [0, 1], pitch); return [p[0], p[1] + run * (.055 * Math.sin(TAU * (st + .86)) + .035) - brace * .10, 0, pitch];
+}
+
 // Where an eye sits on the head: its middle, one step towards the nose, one step up. side: 1 or -1
 export function eyeOn(q, side) {
   const at = (d, around) => { const a = around / 2 * TAU, e = 2 / 2.3; return headPoint(q, d, Math.pow(Math.max(Math.cos(a), 0), e) * .117, side * Math.pow(Math.sin(a), e) * .111); };
