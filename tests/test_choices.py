@@ -763,6 +763,87 @@ class Layout(Choices):
         self.assertEqual(self.run_four(), [('1', None, None), ('2', 'down', LEAD), ('3', 'down', 'h1'), ('4', 'down', 'h2')])
 
 
+class TargetedFix(Choices):
+    def setUp(self):
+        super().setUp()
+        (self.repo / 'label.txt').write_text('Order')
+        (self.repo / 'style.css').write_text('body {}')
+
+    def fix(self, name, *flags):
+        return self.main('start', self.job, name, '--brief', self.brief(self.job, name), '--targeted-fix', 'label.txt',
+                         '--clean-room', self.root / name, *flags)
+
+    def test_job_effort_overrides_roles_and_start_can_override_it(self):
+        self.config('[dev]\nfix_effort = "medium"\n')
+        self.assertEqual(self.new('--core', '--set', 'dev.fix_effort=high', '--set', 'roles.build.effort=max')[0], 0)
+        self.config('[dev]\nfix_effort = "low"\n')
+        for name, flags, want in [('build-a', (), 'high'), ('build-b', ('--set', 'dev.fix_effort=medium'), 'medium'),
+                                  ('build-c', ('--set', 'dev.fix_effort=high', '--effort', 'low'), 'low')]:
+            code, out, err = self.fix(name, '--kind', 'codex', '--targeted-fix', 'style.css', '--json', *flags)
+            self.assertEqual(code, 0, out + err)
+            self.assertEqual(json.loads(out)['effort'], want)
+            argv = self.program(self.calls('run')[-1])
+            self.assertIn(f'model_reasoning_effort="{want}"', argv)
+            self.assertNotIn('--add-dir', argv)
+            self.assertNotIn('resume', argv)
+            self.assertNotIn(str(self.job), argv[-1])
+            self.assertIn(str(self.root / name / 'REPORT.md'), argv[-1])
+            self.assertEqual((self.root / name / 'files/style.css').read_text(), 'body {}')
+            self.assertEqual((self.root / name / 'files/label.txt').read_text(), 'Order')
+            self.assertEqual(json.loads((self.job / 'tree.json').read_text())['nodes'][name]['effort'], want)
+
+    def test_a_fix_still_obeys_worker_policy_and_room_rules(self):
+        self.config('[workers]\nmax_effort = "low"\n')
+        self.assertEqual(self.new('--core')[0], 0)
+        for flags, reason in [(('--effort', 'high'), 'workers.max_effort'), (('--effort', 'huge'), 'unknown'),
+                              (('--kind', 'cursor'), 'claude or codex'), (('--report', 'other'), 'REPORT.md'),
+                              (('--cwd', self.repo), 'drop --cwd'), (('--', 'cat'), 'not a program')]:
+            code, out, err = self.fix('fix-a', *flags)
+            self.assertEqual(code, 2, out + err)
+            self.assertIn(reason, err)
+        code, out, err = self.main('start', self.job, 'fix-a', '--targeted-fix', 'label.txt', '--brief', self.brief(self.job, 'fix-a'))
+        self.assertEqual(code, 2, out + err)
+        self.assertIn('needs --clean-room', err)
+        self.assertEqual(len(self.calls('run')), 1)
+        self.assertFalse((self.root / 'fix-a').exists())
+        self.assertFalse((self.job / 'rooms.json').exists())
+        self.assertEqual(self.fix('fix-a')[0], 0)
+        self.assertIn('--effort low', ' '.join(self.program(self.calls('run')[-1])))
+
+    def test_a_queued_fix_keeps_the_selected_input_and_effort(self):
+        self.assertEqual(self.new('--core', '--max-helpers', '1')[0], 0)
+        self.assertEqual(self.fix('fix-a')[0], 0)
+        code, out, err = self.fix('fix-b')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('QUEUED fix-b', out)
+        (self.repo / 'label.txt').write_text('Later')
+        (_, request), = native_.queued(self.job)
+        self.assertEqual(request['effort'], 'low')
+        self.assertEqual(request['brief'], str(self.root / 'fix-b/BRIEF.md'))
+        self.assertEqual((self.root / 'fix-b/files/label.txt').read_text(), 'Order')
+
+
+class PostDeploy(Choices):
+    def test_config_flag_and_set_are_saved_in_order_and_drive_the_brief(self):
+        self.config('[dev]\npost_deploy_full_suite = true\n')
+        for name, flags, want, source in [('config', (), True, 'user'), ('off', ('--no-post-deploy-full-suite',), False, 'flag'),
+                                          ('on', ('--post-deploy-full-suite',), True, 'flag'),
+                                          ('override', ('--post-deploy-full-suite', '--set', 'dev.post_deploy_full_suite=false'), False, 'set')]:
+            code, out, err = self.new('--core', '--name', name, *flags)
+            self.assertEqual(code, 0, out + err)
+            job = next((job_.jobs_root() / 'jobs').glob(f'*-{name}'))
+            settings_.SETS.clear()
+            saved = settings_.current(job)
+            self.assertIs(saved.get('dev.post_deploy_full_suite'), want)
+            self.assertEqual(saved.source('dev.post_deploy_full_suite'), source)
+            brief = (job / 'briefs' / f'lead-{name}.md').read_text()
+            self.assertEqual('run a smoke check and the full test suite' in brief, want)
+            self.assertEqual('run only a quick smoke check' in brief, not want)
+            self.assertIn('Keep required pre-deploy checks', brief)
+            self.assertIn('gate-ok', brief)
+            self.assertIn('Review: one review pass', brief)
+
+
 class Review(Choices):
     def briefs(self):
         self.quiet(cli_.new, str(self.ask), None, name='n', core=True, cwd=str(self.repo))

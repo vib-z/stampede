@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Targeted fixes](docs/CLI.md#targeted-fixes) give a fresh, low-effort worker copies of named files. The worker makes one small change and checks it. The lead applies the edits.
+- [Post-deploy checks](docs/CLI.md#checks-after-a-deploy) default to a smoke check. Add `--post-deploy-full-suite` to `new` to request the full suite too.
+
 ## 0.3.2 (20 Dec 2026)
 
 - **fleet** is the lead's playbook on Herdr, Rex and Herdr Core. Existing installs keep the skill ID and folder `herdr-fleet`.

@@ -99,6 +99,7 @@ def check_process_tree(under):
 
 class Job:
     """One client driving one job on one backend. CoreCase's fake-core helpers read self.core, so they work here too."""
+    FIX = 'fix-label'
     ROOM = 'design-room'  # the clean-room worker every backend that takes one starts (start --clean-room)
     WS, NAME, LEAD = 'w9', 'xc', 'lead-xc'  # the fake Herdr's workspace; new --name xc makes the job xc and its lead (on every backend: <jobs root>/jobs/<date>-<bot or local>-xc)
 
@@ -122,6 +123,8 @@ class Job:
         self.bin = self.home / '.local/bin'
         self.jobs_root = self.root / 'herdr-jobs'
         self.room = self.root / 'code/rooms/a'  # under the trust root (FLEET_TRUST_ROOT), outside the repo
+        self.fix = self.room.with_name('fix')
+        self.fix_pane = f'{self.WS}:p{len(self.kinds) + 3}'
         self.room_pane = f'{self.WS}:p{len(self.kinds) + 2}'
         self.job = self.jobs_root / 'jobs' / f'{datetime.now():%Y-%m-%d}-{self.bot or "local"}-{self.NAME}'
         self.steps, self.error = {}, ''
@@ -164,6 +167,7 @@ class Job:
             'agent read': empty_screen(self.lead_kind) if self.lead_kind not in (None, 'claude') else '› Ask Codex to do anything',
             'agent prompt': {'type': 'agent_prompted'},
             'agent list': {'agents': [{'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent']} for p in panes]},
+            'pane get ' + self.fix_pane: {'pane': {**pane(self.fix_pane, f'{ws}:t2', '', str(self.fix)), 'foreground_cwd': str(self.fix)}},
             'pane get ' + self.room_pane: {'pane': {**pane(self.room_pane, f'{ws}:t2', '', str(self.room)), 'foreground_cwd': str(self.room)}},
             **{'agent get ' + p['pane_id']: {'agent': {'pane_id': p['pane_id'], 'name': p['label'], 'agent': p['agent'],
                                                        'agent_status': 'idle', 'focused': False, 'completion_seq': None}}
@@ -365,7 +369,8 @@ class Job:
             ask.write_text(request + '\n')
         lead = ('--lead', self.lead_kind) if self.lead_kind else ()
         lead += ('--front-door',) if self.door else ()
-        lead += ('--dashboard',) if dashboard else ()
+        if dashboard:
+            lead += ('--dashboard', '--post-deploy-full-suite')
         if dashboard and self.lead_kind == 'codex':
             lead += ('--set', 'profile.codex=~/work codex')
         if self.on_rex:  # every client asks for Rex with --rex, and names the repo
@@ -487,6 +492,13 @@ class Job:
         where = ('--pane', self.room_pane) if self.backend == 'tui' else ()
         self.lead('start room', 'start', self.job, self.ROOM, '--kind', 'claude', '--brief', valid_brief(self.job, self.ROOM),
                   '--clean-room', self.room, *where)
+
+        (self.repo / 'label.txt').write_text('Order')
+        if self.backend == 'tui':
+            self.fix.mkdir(parents=True)
+        where = ('--pane', self.fix_pane) if self.backend == 'tui' else ()
+        self.lead('start fix', 'start', self.job, self.FIX, '--kind', 'claude', '--brief', valid_brief(self.job, self.FIX),
+                  '--clean-room', self.fix, '--targeted-fix', 'label.txt', *where)
 
     def start_kinds(self):
         if self.backend == 'native':

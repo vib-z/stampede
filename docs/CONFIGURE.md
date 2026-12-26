@@ -14,7 +14,7 @@ stampede reads each setting from these layers, in this order. When two layers se
 2. yours: `~/.config/stampede/config.toml` (`$XDG_CONFIG_HOME/stampede/config.toml` when that is set);
 3. the project's: `.stampede.toml` at the root of the repo (your project's folder), which the project can commit (save in its history);
 4. the environment variables in the key table below. Core launches also pass along `XDG_CONFIG_HOME` when it is set, so commands in those terminals read the same config;
-5. the command's own flags (`--lead`, `--lead-model`, `--lead-effort`, `--max-helpers`, and `start`'s `--kind`, `--model`, `--effort`), then `--set key=value`.
+5. the command's own flags (`--lead`, `--lead-model`, `--lead-effort`, `--max-helpers`, `--post-deploy-full-suite`, `--no-post-deploy-full-suite`, and `start`'s `--kind`, `--model`, `--effort`), then `--set key=value`.
    `--set` works on `new` and `start`, and you can give it more than once. Its value is read as TOML, the format of these files, and a bare word is read as text.
 
 **The short way.** `stampede setup` asks the settings most people choose (pstack for coding jobs, the lead, effort, where jobs run and the review step) and writes your file for you: [Your preferences](SETUP.md#your-preferences).
@@ -70,7 +70,8 @@ claude = "~/.claude-work"
 Effort is how hard an agent thinks before it acts. By default:
 
 - **The lead** runs at extra high (`xhigh`) on either CLI.
-- **Every worker** runs at `medium`: build, research, review, design, qa, copy, test, and any other role, which takes `roles.default`.
+- **Worker roles** default to `medium` for build, research, review, design, qa, copy, test, and any other role, which takes `roles.default`.
+- A [targeted fix](CLI.md#targeted-fixes) uses `dev.fix_effort` instead of the role's effort on both Claude and Codex. An explicit `--effort` wins.
 - **On any model.** Picking another model keeps the effort. Only an effort you set changes it.
 
 You can change both, for one job, one worker or every job: see the table below.
@@ -88,7 +89,7 @@ With a cap set, if no effort is found for Claude, Codex or Hermes, give `--effor
 | one worker on another model or CLI | `stampede start <job> build-ui --brief <file> --kind codex --model <model> --effort high` |
 
 On the Herdr TUI, `start` also needs `--pane <id>`, the pane the worker runs in.
-A role's effort goes only with its own CLI. With `--kind codex` on a Claude role, give `--effort` too, or Codex uses its own default.
+A role's effort goes only with its own CLI. Outside targeted fixes, with `--kind codex` on a Claude role, give `--effort` too, or Codex uses its own default.
 
 ## Every key, with its default
 
@@ -106,6 +107,8 @@ A role's effort goes only with its own CLI. With `--kind codex` on a Claude role
 | `lead.codex.model`, `lead.codex.effort` | GPT-6.3 Astra (its id is in config.example), `xhigh` | `FLEET_LEAD_MODEL`, `FLEET_LEAD_EFFORT` | a Codex lead's model and effort. `FLEET_LEAD_MODEL` and `FLEET_LEAD_EFFORT` set a pair: a `gpt-...` model sets the Codex pair, any other (or none) the Claude pair. `new --lead-model` and `--lead-effort` set the pair of the lead's own CLI |
 | `lead.<kind>.model`, `lead.<kind>.effort`, `lead.<kind>.args` | empty: the CLI's own default; `[]` | | a lead of any kind: its model and effort (strings), and `args`, its CLI's own flags, added after stampede's, such as `[lead.opencode]` `args = ["--model", "<model>"]`. stampede sets a model and an effort with its own flags for `claude`, `codex`, `hermes` and `grok`, a model only for `cursor`, `kimi` and `gemini` ([clis.md](../skills/herdr-fleet/references/clis.md)); for any other kind it refuses `--lead-model` and `--lead-effort` and names `args`. `args` reaches the lead on every backend, a Claude or Codex lead on Herdr Core too. `args` is user only: it is read from your own file at every start of the lead, never from a repo's `.stampede.toml` or the job folder, so no repo can give your lead a flag |
 | `dev.pstack` | `true` | | coding jobs. `true`: when [pstack](SETUP.md#pstack) is installed for the lead's CLI, the lead's brief tells it to load pstack for coding work (a feature, a fix, a refactor or a code review) and to leave it alone on any other job; when pstack is missing, the job runs without it, `stampede new` prints one line with the install command, and `stampede doctor` shows a `warn`. `false`: no sentence in the brief and no line. Yours, a repo's or one job's (`--set dev.pstack=false`). `stampede setup --pstack <yes\|no>` writes it to your file |
+| `dev.fix_effort` | `"low"` | | Effort for `start --targeted-fix`. Choose a level supported by the CLI from the list under `workers.max_effort`. |
+| `dev.post_deploy_full_suite` | `false` | | Set to `true` to ask the lead for the full suite as well as a smoke check [after an approved deploy](CLI.md#checks-after-a-deploy). Override per job with `new --post-deploy-full-suite` or `new --no-post-deploy-full-suite`. |
 | `workers.forbid` | `[]` | | exact models workers may not use. Checked by `stampede start` on every backend after role defaults and flags. With a non-empty list, give `--model` if no model resolves (user only) |
 | `workers.max_effort` | `""` | | highest worker effort allowed. Levels rise from `none` through `minimal`, `low`, `medium`, `high`, `xhigh`, `max` and `ultra`. Empty leaves the effort open (user only). Programs run after `--` skip both worker checks. Queued native workers are checked again against live policy before their first launch |
 | `roles.<role>.kind`, `.model`, `.effort` | every role at `medium`: `build`, `research`, `copy`, `default`: Claude Opus 5.5; `test`: Claude Sonnet 5.5; `review`, `qa`, `design`: Codex GPT-6.2 Astra (the ids are in config.example) | | what `stampede start <job> <role>-<scope>` gives a helper that names no `--kind`, `--model` or `--effort`. The role is the name up to its first `-`; any other role takes `roles.default`. A role's model and effort go only with its own kind, so `--kind codex` on a Claude role leaves the model to Codex. Add a role of your own as `[roles.<name>]`. Not for a program after `--` |

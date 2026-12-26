@@ -1,11 +1,11 @@
 ---
 name: herdr-fleet
-description: Use fleet to lead a stampede job on Herdr, Rex or Herdr Core, or when a brief in Herdr asks for parallel work. Plan, start agents in panes or Core terminals, review on another model and respect the owner's gates.
+description: Lead stampede jobs on Herdr, Rex or Herdr Core. Use for parallel work in Herdr. Plan, start agents, review on another model and respect the owner's gates.
 ---
 
 # fleet
 
-Keep the job in one tab; open another only for a separate workstream or past four agents.
+One tab per job unless workstreams differ or a tab has four agents.
 Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../docs/CLI.md).
 
 ## Where you are
@@ -17,27 +17,27 @@ Herdr commands: `herdr --skill`. Every `stampede` command: [docs/CLI.md](../../d
 
 ## Size the job first: small or big
 
-Four questions: **length** (under an hour, or hours), **agents** (one family, or a mix), **risk** (merge, push, send, spend, publish, deploy) and **durability** (must it survive a restart).
+Check length (under an hour or longer), agents (one family or a mix), risk (merge, push, send, spend, publish, deploy) and durability (must it survive a restart).
 
 - **Small** (all four small): no stampede job. One agent with its own subagents, in a pane of its own with the `herdr-events-owner` tag, sent a [brief](references/brief.md) with `herdr-send`.
 - **Big** (any one big): a stampede job, with gates and a reopen record.
 - **Unsure:** start small; promote at the first big signal.
 - Never a bare agent CLI over ssh or nohup.
-- The call is the first line of `plan.md` (or the reply): `Size: big (merge gate, Codex review)`.
+- Start `plan.md` or the reply with `Size: big (merge gate, Codex review)`.
 
 ## The lead
 
-Use the exact `stampede` in your brief. Give each worker a self-contained brief.
+Use the named executable. Give each worker a self-contained brief.
 
-1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Work alone if serial or under 45 minutes. Re-plan only for a blocked builder. Only with `--dashboard`, [fit the board](references/dashboard.md).
+1. **Plan** once in `<job>/plan.md`: the layout, a spec per task (files, done criteria, tests), questions with a default. Work alone if serial or under 45 minutes, except for targeted fixes and review. Re-plan only for a blocked builder. Only with `--dashboard`, [fit the board](references/dashboard.md).
 2. **Show the plan** only if asked: with `--review`, end your turn until `stampede approve` wakes you; on the owner's ask, the share-plan skill.
-3. **A lane only when it pays:** parallel work over 30 minutes, another model, the reviewer, or one item of many. A sub-lead past 10 items.
+3. **Use a worker for** a targeted fix, parallel work over 30 minutes, another model, review or repeated work. A sub-lead past 10 items.
 4. **Contract first:** types, stubs and one failing test, committed before any worker starts.
 5. **Briefs** in `<job>/briefs/`; `<job>/register.md` holds agent, pane, model, worktree, status.
-6. **Start:** `stampede start <job> <role>-<scope> --brief <file>` (TUI: `--pane`); its role sets CLI, model and effort (`medium`).
+6. **Start:** `stampede start <job> <role>-<scope> --brief <file>` (TUI: `--pane`); for a [targeted fix](../../docs/CLI.md#targeted-fixes), add `--clean-room DIR --targeted-fix FILE`.
 7. **Wait:** end your turn; hooks or Core's notes wake you. Ask the owner with `stampede ask` and keep working.
 8. **Review** as `review.step` says: [review.md](references/review.md).
-9. **Integrate:** read the reports, run the full checks once, do every shared git write, push the work branch, open a DRAFT PR.
+9. **Integrate:** review and apply edits, run required checks once, own shared git writes, push the branch and open a DRAFT PR. After deploy follow the brief.
 10. **Merge:** `stampede ask <job> --gate --kind merge --sha <sha> --pr <n> "<action>"`; once `stampede gate-ok` prints `APPROVED`, `stampede merge <job> <n> --sha <sha> --review <report> --gate <gate>`.
 11. **Finish:** the register's final state, the reopen record, `stampede finish <job> "<one line>"` once, then ask whether to close.
 

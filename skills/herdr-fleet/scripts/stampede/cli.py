@@ -9,19 +9,21 @@ from . import autoclose as autoclose_, base as base_, job as job_, hcapi as hcap
 
 
 def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yolo_in=None, cwd=None, tab=None, parent=None,
-          outlive=False, program=(), room=None):
+          outlive=False, program=(), room=None, targets=()):
     """Start one agent and record it in a TUI pane, a Rex pane or a Herdr Core terminal.
     A clean-room worker gets its brief and report inside the room and never the job folder."""
     from . import handed as handed_, relay as relay_
     brief = str(Path(brief).expanduser()) if brief else brief  # once: every check and read below takes this path
     backend = job_.backend(job)
     lead = backend != 'native' and agent == job_.roster(job)[1]  # a restarted lead keeps the lead's hooks
+    if targets and not room:
+        raise ValueError('--targeted-fix needs --clean-room DIR for a fresh worker')
     if room is not None:
-        room_who(backend, lead, kind, pane, cwd, yolo_in, program)
+        room_.check_start(backend, lead, kind, pane, cwd, yolo_in, program)
     if not lead and not program:
         agents_.check_worker(settings_.current(job), agent, kind, model, effort)
     if backend == 'native':  # it enters the room, or leaves one, under its queue lock once its own checks pass
-        return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program, room)
+        return native_.start(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, parent, outlive, program, room, targets)
     if (tab and backend != 'rex') or parent or outlive or program:
         raise ValueError('--tab, --parent, --outlive-parent and a program after -- are for a native job (new --core)'
                          + ('; on a Rex job, --tab and --cwd place an agent' if backend == 'rex' else ''))
@@ -39,7 +41,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
     if not lead:
         check_brief(job, brief)
     if backend == 'rex':
-        return start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead, room)
+        return start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead, room, targets)
     if backend == 'core':
         if pane:
             return handed_.start_handed(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, lead)
@@ -61,16 +63,21 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         raise ValueError(f'{kind} runs only as a handed agent of a Herdr Core job (start --pane in a job made with new --core), '
                          'whose follower tells its turns; on a Herdr TUI job start it by hand')
     if room is not None and job_.profile_env(job):  # refuse before opening a shell, then check again on entry
-        tui_.pane_room(pane, room)
-        room_.report_paths(room, reports)
         room_.checked_brief(job, room, brief)
-    pane = tui_.profile_pane(job, pane)
+        if targets:
+            room_.check_fix(job, agent, room, reports, targets)
+            room = Path(room).expanduser().resolve()
+            room.mkdir(parents=True, exist_ok=True)
+        else:
+            tui_.pane_room(pane, room)
+            room_.report_paths(room, reports)
+    pane = tui_.profile_pane(job, pane, room if targets else None)
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal
     before = (room_.of(job, agent), hooks.read_text() if hooks.is_file() else None)
     if room is not None:
         tui_.pane_room(pane, room)
-        _, brief, reports = room_.enter(job, agent, kind, room, brief, reports)
+        _, brief, reports = room_.enter(job, agent, kind, room, brief, reports, targets)
     else:
         room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None  # only once every check passed
@@ -105,23 +112,6 @@ def relay_lead(kind):
             f'removed, so run a {kind} lead on Herdr Core without --relay, on Rex or on the Herdr TUI')
 
 
-def room_who(backend, lead, kind, pane, cwd, yolo_in, program):
-    """start --clean-room is for a claude or codex worker on the Herdr TUI, Rex or native Core: else one line on what to do."""
-    if lead:
-        raise ValueError('a clean room is for a worker, never the lead: start the lead without --clean-room')
-    if program:
-        raise ValueError('a clean room starts claude or codex with its brief, not a program: drop --clean-room or the program after --')
-    if kind not in room_.KINDS:
-        raise ValueError(f'a clean room starts claude or codex, not {kind}: start it with --kind claude or --kind codex')
-    if cwd or yolo_in is not None:
-        raise ValueError('--clean-room is the folder the agent starts in: drop --cwd and --yolo-in')
-    if backend == 'core':
-        raise ValueError('a --core --relay job takes no clean room, and neither does an agent handed to a pane: start the room '
-                         'on a Herdr TUI, Rex or native Core job (new --core)')
-    if pane and backend != 'tui':
-        raise ValueError('--pane is for the Herdr TUI: on this job stampede opens the room\'s agent itself, so drop --pane')
-
-
 def check_brief(job, brief):
     """A worker's brief exists and has every section brief.sections names."""
     if not brief or not Path(brief).is_file():
@@ -136,7 +126,7 @@ def typed_lead(kind):
     return f'a {kind.capitalize()} lead on Herdr Core gets its inbox typed into its terminal, and '
 
 
-def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead, room=None):
+def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab, lead, room=None, targets=()):
     """start on Rex: stampede opens the agent's pane in the job's session (rex.open_pane), its CLI running there in the
     repo, --cwd or its yolo worktree, with its brief pointer as its first prompt where its CLI takes one (leads.command),
     else typed in once it is idle. A worker is Claude or Codex; a lead is any agent. A restarted lead on another CLI gets
@@ -154,7 +144,7 @@ def start_rex(job, agent, kind, pane, brief, model, effort, reports, yolo_in, cw
     rex_.free(job, agent)  # before cli_args, which rewrites the agent's hooks: a refused start leaves a live one as it was
     agents_.cli(kind)  # a missing CLI is refused before the room is entered or the hooks are written
     if room is not None:
-        folder, brief, reports = room_.enter(job, agent, kind, room, brief, reports)
+        folder, brief, reports = room_.enter(job, agent, kind, room, brief, reports, targets)
     else:
         room_.leave(job, agent)
     previous = agents_.lead_brief_for(job, agent, kind, brief) if lead else None
@@ -212,7 +202,7 @@ def no_status(state):
 
 
 def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core=False, cwd=None, front=False, kind=None, app=False,
-        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False, rex_server='', dashboard=False):
+        relay=False, space=None, max_helpers=None, lead_model=None, lead_effort=None, no_gate=(), rex=False, rex_server='', dashboard=False, post_deploy=None):
     """Front door: make the job, start its lead with its hooks, print the lead's name.
     kind: the lead's CLI, claude (on claude-opus-5-5) or codex (on gpt-6.3-astra), recommended, or any other agent: one
     Herdr starts on the Herdr TUI, one whose CLI is on PATH on Rex and Herdr Core (leads.ROWS holds what stampede knows of
@@ -229,7 +219,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     from . import relay as relay_
     if (space or max_helpers) and (relay or not core):
         raise ValueError('--space and --max-helpers are for a native job: new --core without --relay')
-    flags = {'lead.kind': kind, 'helpers.max': max_helpers, **{'gates.' + name: False for name in no_gate}}
+    flags = {'dev.post_deploy_full_suite': post_deploy, 'lead.kind': kind, 'helpers.max': max_helpers, **{'gates.' + name: False for name in no_gate}}
 
     def check(kind, settings):
         if kind != 'claude' and fork:
@@ -555,6 +545,8 @@ def parse_and_run(argv):
                    'claude or codex; --fork takes claude only')
     p.add_argument('--lead-model', help='the lead\'s model (the setting lead.<its CLI>.model); for a CLI stampede has no model flag '
                    'for, put its own flag in the setting lead.<its CLI>.args instead')
+    p.add_argument('--post-deploy-full-suite', action=argparse.BooleanOptionalAction, default=None,
+                   help='ask the lead for the full suite after an approved deploy (default: a smoke check only)')
     p.add_argument('--lead-effort', help='the lead\'s reasoning effort (the setting lead.<its CLI>.effort; default xhigh for claude '
                    'and codex), where stampede knows the CLI\'s effort flag')
     p.add_argument('--app-space', action='store_true', help='with --core --relay: label the lead and workers for the Herdr app '
@@ -583,13 +575,16 @@ def parse_and_run(argv):
     p.add_argument('--parent', help='a native job: the agent it runs under (default: the caller, else the lead)')
     p.add_argument('--outlive-parent', action='store_true', help='a native job: keep it running when its parent ends')
     p.add_argument('--cwd', help='a Herdr Core job: the folder the agent starts in (default: the repo)')
+    p.add_argument('--targeted-fix', action='append', metavar='FILE', default=[],
+                   help='copy this repo-relative file into a fresh --clean-room for one fix and a smoke check '
+                   '(repeat for each file, default effort low, override with --effort, report in REPORT.md)')
     p.add_argument('--clean-room', metavar='DIR', help='a worker that starts in DIR, an empty folder outside every repo, '
-                   'with only its brief: no job folder, no project files (a claude or codex worker on the Herdr TUI, Rex or '
-                   'a native job; on the TUI a --pane opened in DIR; not with --cwd or --yolo-in)')
+                   'with its brief and any --targeted-fix copies, no job folder (a claude or codex worker on the Herdr TUI, Rex or '
+                   'a native job; TUI: --pane in DIR or a split beside it for a profiled fix; not with --cwd or --yolo-in)')
     p.add_argument('--model', help='its model (default: the role\'s, roles.<role>.model, when the kind is the role\'s; a restarted '
                    'lead keeps the lead\'s)')
     p.add_argument('--effort', help='its reasoning effort, where the CLI takes one (default: the role\'s, as for --model: '
-                   'medium for every built-in role)')
+                   'medium for built-in roles, dev.fix_effort for --targeted-fix)')
     p.add_argument('--report', action='append', default=[], help='a report it must write before it may stop, such as reports/build-api.md in the job folder (repeatable: any one will do)')
     p.add_argument('--yolo-in', metavar='WORKTREE', help='a worker in its own git worktree: no-checks mode, never the lead')
     p.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='a setting for this start only, such as '
@@ -866,7 +861,7 @@ def run(a):
             print(f'on Rex ({why}), repo {repo}' + (f', server {server}' if server else ''), flush=True)
             return new(a.file, None, a.name, a.review, None, a.fork, cwd=a.cwd, front=a.front_door, kind=a.lead,
                        lead_model=a.lead_model, lead_effort=a.lead_effort, no_gate=a.no_gate, rex=True, rex_server=server,
-                       dashboard=a.dashboard)
+                       dashboard=a.dashboard, post_deploy=a.post_deploy_full_suite)
         core, why = backend_for(a)
         out_.fact(backend=('core' if a.relay else 'native') if core else 'tui')  # as <job>/backend names it
         if not (core or a.workspace or a.pane or os.environ.get('HERDR_WORKSPACE_ID')):  # no retry: Core only when asked
@@ -884,7 +879,7 @@ def run(a):
             try:
                 return new(a.file, a.workspace, a.name, a.review, a.pane, a.fork, core=True, cwd=a.cwd, front=a.front_door, kind=a.lead,
                            app=a.app_space, relay=a.relay, space=a.space, max_helpers=a.max_helpers, lead_model=a.lead_model,
-                           lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard)
+                           lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard, post_deploy=a.post_deploy_full_suite)
             except ValueError as error:
                 if why and any(text in str(error) for text in ('did not answer', 'not installed', 'needs --cwd')):
                     raise base_.Retry(f'{base_.line(error)}; {why}, so start Herdr Core (hc server start) or pass --cwd <repo>, '
@@ -894,8 +889,12 @@ def run(a):
                 raise
         return new(a.file, a.workspace or os.environ.get('HERDR_WORKSPACE_ID'), a.name, a.review, a.pane, a.fork, front=a.front_door,
                    kind=a.lead, app=a.app_space, space=a.space, max_helpers=a.max_helpers, lead_model=a.lead_model,
-                   lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard)
+                   lead_effort=a.lead_effort, no_gate=a.no_gate, dashboard=a.dashboard, post_deploy=a.post_deploy_full_suite)
     if a.cmd == 'start' and not a.program:
+        if a.targeted_fix:
+            a.effort = a.effort or settings_.current(a.job).get('dev.fix_effort')
+            if a.effort not in settings_.EFFORTS:
+                raise ValueError('unknown --targeted-fix effort: ' + a.effort)
         a.kind, a.model, a.effort = role_defaults(a.job, a.agent, a.kind, a.model, a.effort)
     if a.cmd == 'start':
         out_.fact(kind='program' if a.program else a.kind, model=a.model, effort=a.effort)
@@ -924,7 +923,7 @@ def run(a):
         return owner_.wait(a.job, a.timeout)
     if a.cmd == 'start':
         return start(a.job, a.agent, a.kind, a.pane, a.brief, a.model, a.effort, a.report, a.yolo_in, a.cwd, a.tab, a.parent,
-                     a.outlive_parent, a.program, a.clean_room)
+                     a.outlive_parent, a.program, a.clean_room, a.targeted_fix)
     if a.cmd == 'tell':
         return owner_.tell(a.job, a.agent, ' '.join(a.text)) or 0
     if a.cmd == 'ask' and a.gate:

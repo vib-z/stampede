@@ -33,12 +33,18 @@ Before it makes anything, every `new` prints a note on stderr, once per release,
 
 Every `new` also takes `--no-gate <name>` (repeatable, as `--set gates.<name>=false`): that gate is off for this job only, recorded outside the job folder and logged in `<job>/gates.log`; an unknown name exits 2 with the list. With `gates.push_default_branch` on, `new` installs the `pre-push` hook in the repo's own hooks folder when there is no `pre-push` and `core.hooksPath` is unset, and says so on stderr (`hook pre-push installed in <repo>/.git/hooks/pre-push: ...`); otherwise it prints `stampede new: the push gate is not enforced by a hook in this repo, because it has its own (...)`. [Safety](SAFETY.md).
 
+### Checks after a deploy
+
+Every `new` accepts `--post-deploy-full-suite` and `--no-post-deploy-full-suite`. After an approved deploy, the lead runs a quick smoke check by default. The first flag adds the project's full suite. The second requests just the smoke check even if [the setting](CONFIGURE.md#every-key-with-its-default) is on.
+The brief tells the lead to report failures and gaps. Stampede runs no test command itself at deploy time. Neither option authorises a deploy or changes required checks before it.
+
 ## Work in it
 
 | command | flags | prints |
 |---|---|---|
 | `start <job> <agent> --brief <file>` | every job: `--kind <cli>`, `--model`, `--effort`, each one not given from the setting `roles.<role>` (the role is the name up to its first `-`), else `roles.default` (every built-in role's effort: `medium`), a role's model and effort only with its own kind (a restarted lead keeps its CLI and lead model; `--kind` restarts it on another CLI that `new` takes on that backend: on Rex any CLI on `PATH`); Herdr TUI: `--pane <id>` (required); every job: `--report <path>` (repeatable), `--yolo-in <worktree>`; a Core job: `--cwd`, `--tab`, `--parent`, `--outlive-parent`; a `--relay` job: `--cwd`, and `--pane` for cursor, hermes or kimi; a Rex job: `--tab <name>` (default `lead`), `--cwd <dir>`, and a worker of claude or codex only | `STARTED <agent> (<pane or address>)` (on Rex `STARTED <agent> (Rex pane <block>, tab <tab>)`, after the line `new` prints for a lead stampede cannot fully see), `QUEUED <agent> (<n> running, cap <c>)` (a Core job at its cap), `DELIVERED <agent>` (a TUI worker's brief pointer), `BLOCKED`, `NOT BRIEFED`, `NOT READY`, `UNKNOWN` |
 | `start <job> <agent> --brief <file> --clean-room <dir>` | Claude or Codex worker on the Herdr TUI, Rex or native Core. See [Clean rooms](#clean-rooms) for folder and pane rules. | same results as `start` above. The worker gets `<dir>/BRIEF.md` and writes `<dir>/REPORT.md` by default. |
+| `start <job> <agent> --brief <file> --clean-room <dir> --targeted-fix <file>` | Repeat `--targeted-fix` for each file in the [fix](#targeted-fixes). | Same results as a clean room. The worker edits copies in `<dir>/files/`. |
 | `start <job> <agent> -- <program> [args]` | a Core job: `--cwd`, `--tab`, `--parent`, `--outlive-parent` | as above; any CLI or program runs this way |
 | `tell <job> <agent> <text>` | `lead` names the lead | `DELIVERED <agent> (inbox file)`, `BLOCKED_ON_CARD <agent>: ...` (queued; it waits at a question card), `SUBMITTED <agent> (<address>)` (`SUBMITTED <agent>` for a Codex worker on Rex, typed in under `herdr-send`'s rules: [REX.md](REX.md#telling-an-agent)), `FAILED <agent> (<why>)` |
 | `ask <job> <question>` | `--option <a>` (repeatable) | `ASKED <id> ...`, saying where the answer comes back; in a local job refused (exit 2) when the program of `ask.command` is not on PATH: `the ask command is not installed (<program> is not on PATH), ...`; on a local Core-native job (the phone) an answer Core cannot type into the lead (it is blocked or gone) stays in `<job>/asks/<id>.answer` (mode 0600), and `asks/<id>.log` has `FAILED <lead> (<why>; the line is kept in <file>)`. A bot or a front door answers with `tell`, which exits 2 and keeps nothing: it sends the answer again |
@@ -60,6 +66,19 @@ A normal `stampede start` gives a Claude or Codex worker the job folder, even wi
 - **If blocked.** Replace the template's job-folder path with `QUESTIONS.md` in the room. Ask the worker to write its question there and end its turn. On native Core, the worker must also send its parent one line with the report path when done or stuck, as its first prompt explains.
 
 The flag changes the worker's starting context. It does not restrict file access. See [what the worker can still see](SAFETY.md#always-true).
+
+### Targeted fixes
+
+For a small change in a running job, give a fresh worker the symptom, the expected result and one quick check. For example, change a button label and check the new text appears once. Use the [clean-room rules](#clean-rooms) above with a new worker name and an empty room. On the Herdr TUI, add `--pane <id>` for a shell opened in that room. For a targeted fix with account folders, pass the last pane instead. Stampede creates the room and opens a new shell there beside that pane.
+
+```bash
+stampede start <job> fix-label --brief <brief> --clean-room <room> --targeted-fix label.txt
+```
+
+- Name each existing file relative to the job's repo. Repeat `--targeted-fix` for more files. Omit secrets. Hidden paths, parent steps, links, agent instruction files and directories are refused.
+- Stampede copies the selected files to `files/` under the room, keeping their paths. The worker gets a copy of the brief with limits on the work. Its effort is `low` unless you set `dev.fix_effort` or give `--effort`. The worker cap still applies.
+- The worker edits only those copies, runs one smoke check with existing tools and writes `REPORT.md`. Omit `--report`. If the check would need a simulator, a custom harness, a benchmark or a full suite, the worker reports the gap and stops.
+- Compare each copy with the current original. Apply only the intended edits, preserving intervening work. The lead owns integration, required tests and review. Stampede never copies changes back automatically.
 
 ## Gates
 

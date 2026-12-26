@@ -1,5 +1,8 @@
 # Status and roadmap
 
+On 26 Dec 2026, [targeted fixes](CLI.md#targeted-fixes) give a fresh worker selected file copies and one smoke check. The lead can [opt into the full suite after deployment](CLI.md#checks-after-a-deploy).
+The [client tests](CLIENTS.md) check fake launches and lead briefs. Live checks with a worker and a deployment remain planned.
+
 As of 25 Dec 2026, new [Rex sessions](REX.md#the-parts-of-a-rex-job) use the job name. If a bot starts the job, stampede appends its short name once. Existing sessions keep their names.
 Tests with fake Rex cover local jobs, bot jobs, names that already include the suffix, and the labels shown at start and finish. A live check of the new labels remains.
 

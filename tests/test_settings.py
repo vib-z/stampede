@@ -69,7 +69,8 @@ class Settings(unittest.TestCase):
             'lead.kind': 'claude', 'lead.forbid': [],
             'lead.claude.model': 'claude-opus-5-5', 'lead.claude.effort': 'xhigh',
             'lead.codex.model': 'gpt-6.3-astra', 'lead.codex.effort': 'xhigh',
-            'lead.allow': [], 'dev.pstack': True, 'workers.forbid': [], 'workers.max_effort': '',
+            'lead.allow': [], 'dev.pstack': True, 'dev.fix_effort': 'low', 'dev.post_deploy_full_suite': False,
+            'workers.forbid': [], 'workers.max_effort': '',
             'ask.command': 'moshi-hook ask --require-remote --source herdr-fleet --timeout 24h',
             'brief.sections': ['Goal', 'Why', 'Inputs', 'Constraints', 'Done when', 'Report back', 'If blocked'],
             **{f'roles.{role}.{field}': value for role, row in ROLES.items() for field, value in zip(('kind', 'model', 'effort'), row)},
@@ -82,6 +83,13 @@ class Settings(unittest.TestCase):
         self.assertEqual(s.problems, [])
         self.assertEqual(s.files, {'user': {'path': str(self.home / '.config/stampede/config.toml'), 'exists': False},
                                    'repo': {'path': str(self.repo / '.stampede.toml'), 'exists': False}})
+
+    def test_invalid_fix_effort_and_suite_setting_keep_safe_defaults(self):
+        self.write('repo', '[dev]\nfix_effort = "huge"\npost_deploy_full_suite = "false"\n')
+        settings = self.load()
+        self.assertEqual(settings.get('dev.fix_effort'), 'low')
+        self.assertIs(settings.get('dev.post_deploy_full_suite'), False)
+        self.assertEqual(len(settings.problems), 2)
 
     def test_each_layer_overrides_the_one_below(self):
         self.write('user', '[helpers]\nmax = 5\n')

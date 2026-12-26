@@ -538,6 +538,35 @@ class CleanRoomTui(unittest.TestCase):
         self.assertNotIn('pane split', log.read_text() if log.exists() else '')
         self.assertFalse((job / 'rooms.json').exists())
 
+    def test_a_profile_splits_directly_into_a_fresh_fix_room_only_after_validation(self):
+        from unittest import mock
+        job = job_with([('lead-demo', 'claude'), ('old', 'claude')])
+        repo, room = job.parent / 'repo', job.parent.resolve() / 'room'
+        repo.mkdir()
+        (job / 'workdir').write_text(str(repo))
+        (repo / 'label.txt').write_text('Order')
+        herdr, log = fake_herdr(room)
+        with mock.patch.dict(os.environ, {'HERDR': herdr, 'HERDR_EVENTS_DIR': str(job.parent / 'events')}):
+            record = job_.record_path(job)
+            record.parent.mkdir(parents=True)
+            record.write_text(json.dumps({'job': str(job), 'profile': {'CLAUDE_CONFIG_DIR': '/team'}}))
+            brief = valid_brief(job, 'fix-label')
+            for name, target in [('old', 'label.txt'), ('lead', 'label.txt'), ('fix-label', 'missing')]:
+                with self.assertRaisesRegex(ValueError, 'targeted-fix'):
+                    cli_.start(job, name, 'claude', 'w9:p2', brief, room=room, targets=[target])
+            self.assertFalse(room.exists())
+            self.assertNotIn('pane split', log.read_text() if log.exists() else '')
+            code = cli_.main(['start', str(job), 'fix-label', '--pane', 'w9:p2', '--brief', str(brief), '--kind', 'claude',
+                              '--clean-room', str(room), '--targeted-fix', 'label.txt'])
+            self.assertFalse(code)
+        calls = log.read_text()
+        self.assertNotIn('pane get w9:p2', calls)
+        self.assertIn(f'pane split --pane w9:p2 --direction right --cwd {room} --no-focus --env CLAUDE_CONFIG_DIR=/team', calls)
+        self.assertIn('agent start fix-label --kind claude --pane w9:p3', calls)
+        self.assertIn('--effort low', calls)
+        self.assertNotIn('--add-dir', calls)
+        self.assertEqual((room / 'files/label.txt').read_text(), 'Order')
+
     def test_a_room_agent_starts_in_its_pane_with_its_copy_and_no_job_folder(self):
         job = job_with([('lead-demo', 'claude'), ('design-a', 'claude')])
         room = Path(tempfile.mkdtemp()).resolve() / 'a'

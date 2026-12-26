@@ -32,6 +32,8 @@ effort = "xhigh"       # a Codex lead's effort (env FLEET_LEAD_EFFORT, with a gp
 
 [dev]  # coding jobs: a feature, a fix, a refactor or a code review
 pstack = true  # true: when pstack (working rules for a coding agent) is installed for the lead's CLI, the lead's brief tells it to use pstack for coding work, and when it is not, new says in one line how to install it; false: neither
+fix_effort = "low"  # start --targeted-fix uses this effort unless you give --effort
+post_deploy_full_suite = false  # after an approved deploy, ask the lead for a smoke check only, or the full suite too if true
 
 [workers]
 forbid = []      # exact models workers may not use (user only)

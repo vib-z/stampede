@@ -44,7 +44,7 @@ skills/herdr-fleet/     fleet (SKILL.md), agents/openai.yaml (Codex display name
                         herdrapi (Herdr), agents (per CLI), leads (one row per CLI that can lead: its flags, first prompt,
                         prompt reader and leave keys), owner (questions, gates, tell, finish), hooks, tui,
                         native (a Core job) with corebrief (its lead's brief), relay and handed (the --relay path), cli (the parser and help),
-                        room (start --clean-room), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check),
+                        room (start --clean-room and --targeted-fix), rex (a Rex job) with rex-watch.lua (the Rex watcher's listener), doctor and check (stampede doctor and stampede check),
                         dashboard (stampede dashboard: the job folders as rows, or one job's document and its board, in Faceplate or as text), gates (stampede merge, the
                         pre-push hook and each job's gate record), out (--json),
                         settings (the layered config, and the editor of your own file) with defaults.toml
