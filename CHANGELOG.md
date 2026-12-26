@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **An empty `FLEET_TRUST_ROOT` no longer widens what Claude may edit.** With the variable set but empty, [the settings command](skills/herdr-fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) wrote `Read(/**)` and `Edit(/**)`. It now means `~/code`, as in `herdr-trust`. If your `~/.claude/settings.json` holds those two rules, remove them.
+
 ## 0.3.2 (20 Dec 2026)
 
 - **fleet** is the lead's playbook on Herdr, Rex and Herdr Core. Existing installs keep the skill ID and folder `herdr-fleet`.

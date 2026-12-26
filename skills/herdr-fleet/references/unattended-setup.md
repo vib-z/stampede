@@ -31,7 +31,7 @@ t = open(p).read() if os.path.exists(p) else ''
 old = json.loads(t) if t.strip() else {}
 s = copy.deepcopy(old)
 def add(l, xs): l.extend(x for x in xs if x not in l)
-R = os.environ.get('FLEET_TRUST_ROOT', '~/code')
+R = os.environ.get('FLEET_TRUST_ROOT') or '~/code'
 s.setdefault('skillOverrides', {})['auto-mode-setup'] = 'off'
 P = s.setdefault('permissions', {})
 add(P.setdefault('additionalDirectories', []), [os.path.expanduser(R)])

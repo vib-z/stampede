@@ -830,10 +830,10 @@ class UnattendedSettings(unittest.TestCase):
     ~/.claude/settings.json from nothing, adds what is missing, sets auto-mode-setup off, keeps every other setting,
     backs a changed file up under a name no backup has yet, and writes nothing when nothing would change."""
 
-    def run_snippet(self, home):
+    def run_snippet(self, home, **more):
         page = (ROOT / 'skills/herdr-fleet/references/unattended-setup.md').read_text()
         code = page.split("python3 - <<'EOF'\n", 1)[1].split('\nEOF\n', 1)[0]
-        env = {'HOME': str(home), 'PATH': os.environ['PATH']}
+        env = {'HOME': str(home), 'PATH': os.environ['PATH'], **more}
         done = subprocess.run([sys.executable, '-'], input=code, env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
@@ -860,6 +860,15 @@ class UnattendedSettings(unittest.TestCase):
                 if start:
                     self.assertEqual((first['theme'], first['skillOverrides']['x']), ('dark', 'y'), 'other keys are kept')
                     self.assertIn('Bash(ls:*)', first['permissions']['allow'])
+
+    def test_an_empty_trust_root_is_the_default_folder_and_never_the_whole_disk(self):
+        for more, root in (({}, '~/code'), ({'FLEET_TRUST_ROOT': ''}, '~/code'), ({'FLEET_TRUST_ROOT': '/work/projects'}, '/work/projects')):
+            with self.subTest(more), tempfile.TemporaryDirectory() as folder:
+                home = Path(folder)
+                self.run_snippet(home, **more)
+                given = json.loads(self.settings(home).read_text())['permissions']
+                self.assertEqual([r for r in given['allow'] if r.startswith(('Read', 'Edit'))], [f'Read({root}/**)', f'Edit({root}/**)'])
+                self.assertEqual(given['additionalDirectories'], [root.replace('~', str(home))])
 
     def test_three_runs_make_one_backup_of_the_original(self):
         with tempfile.TemporaryDirectory() as folder:
