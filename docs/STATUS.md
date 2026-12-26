@@ -69,6 +69,11 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
 - **[Screen brief](GUIDE.md#start-with-a-screen-recording)** in this checkout turns selected moments from a recording into a job with timestamped PNGs. Tested with a local recording, the real command and a fake Herdr. A live job from the download and playback in other browsers remain to check.
 - **The site** is live at https://vib-z.github.io/stampede/ and mirrored on Vercel at https://stampede-xi.vercel.app/.
   - The [Product Hunt discussion link](../site/README.md#product-hunt-discussion) is off. Both states were checked locally on desktop and mobile layouts. Turn it on after verifying the public post.
+- **Setup by an AI app.** You paste one line into an AI app, and it follows [eight steps](SETUP.md#let-an-ai-app-do-it).
+  - Rehearsed on paper on 26 Dec 2026: a new Claude session got only the line and the docs. With the docs as they were, two sessions said the person could not start a first job at the end. With the eight steps, two more said they could.
+  - The commands ran in an empty home folder on one Mac. `herdr plugin install` did not: its installer ran directly. Herdr was not open there, and `stampede doctor` named that as the only problem.
+  - Not tested: the whole setup on a clean computer, and an AI app other than Claude Code.
+  - Next: one short command for the settings step. Today the person pastes about 40 lines.
 - **A redesign of the site** is in [clean-room-site/](../clean-room-site/README.md). It was built from scratch and is not live.
   - Tested on 26 Dec 2026 on one Mac with an M5 Pro chip. Its own check passed. In Chrome it scrolled at 60 frames a second on a wide screen, and on a phone-sized screen with the processor slowed four times. The first load was 109 KB.
   - Not tested: a real phone and a real screen reader.

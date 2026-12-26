@@ -4,6 +4,7 @@ This page installs stampede, keeps it up to date and removes it. The short versi
 
 ## Contents
 - [What you need](#what-you-need)
+- [Let an AI app do it](#let-an-ai-app-do-it): one line to paste, and the steps the app follows
 - [Install](#install)
 - [Update](#update)
 - [Health check](#health-check)
@@ -34,6 +35,27 @@ A Mac or a Linux computer with these tools. We tested on macOS 27.2 and Ubuntu 2
 | Python 3, git, jq, curl; on Linux also `flock` (util-linux) and `ps` (procps) | Python 3.9 (3.9 or later; the tests need 3.11), git 2.56, jq 1.7 | the scripts |
 | [Moshi](https://getmoshi.app/docs/herdr) `moshi-hook` | 0.4.50 (`ask`, `notify` and `job` flags checked with `--help`; on Linux, unpaired) | questions on your phone, optional (without it, see [Setup problems](#setup-problems)) |
 | [Tailscale](https://tailscale.com/kb/1017/install) | 1.104.1 | a bot on another computer, optional |
+
+## Let an AI app do it
+
+Paste this line into an AI app that can run commands on your computer, such as Claude Code:
+
+```text
+Read https://github.com/vib-z/stampede and set up Stampede on this computer. Ask me before you install anything.
+```
+
+**The steps for that app.** The person may not write code. Say in one plain sentence what each step does. Wait for a yes before you install or change something.
+
+1. **Look first.** Compare the computer with [What you need](#what-you-need): a Mac or Linux, Python 3.9 or later, git, jq, curl, Herdr 0.9.4 or later and Claude Code. Change nothing yet.
+2. **Install what is missing.** Follow Herdr's [guide for agents](https://herdr.dev/agent-guide.md) and Claude Code's [setup page](https://code.claude.com/docs/en/setup). The person signs in to Claude Code.
+3. **Let the computer find stampede.** Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` on a Mac or `~/.bashrc` on Linux, if it is not there yet. Put the same line before your own commands, because your terminal opened earlier.
+4. **Install stampede.** Ask the person to open a new terminal, type `herdr` and leave it open. Say what comes next: stampede's commands, and four skills (instructions that agents read). Then run `herdr plugin install vib-z/stampede --yes`. This way needs no clone of the repo.
+5. **Save the defaults** with `stampede setup --defaults`. pstack, which it may name, is optional: ask first.
+6. **Hand over two steps.** They change what agents may do on this computer, so the person runs them, never you ([why](#unattended-agents)). Ask which project comes first. Then ask the person to open one more terminal and paste each step there. Give one at a time, and say what it changes.
+   - `~/.local/bin/herdr-trust <project folder>` tells Claude and Codex to trust that project, so agents can start there. The project uses git and is inside `~/code`, or in the folder [`FLEET_TRUST_ROOT`](CONFIGURE.md) names.
+   - [The settings command](../skills/herdr-fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) lets the lead start its helpers, and lets Claude read and edit everything in `~/code`. Say both. Show all of it, from the first line to the last.
+7. **Check.** `stampede doctor` exits 0, and `claude auto-mode config` shows the new settings. Each `PROBLEM` line says how to fix it.
+8. **Say how to start.** In the Herdr window, the person goes to the project with `cd`, types `claude`, and asks: *"With stampede: ..."* and then the job in their own words. Questions and the report come back there.
 
 ## Install
 

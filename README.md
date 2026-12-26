@@ -32,7 +32,9 @@ See the [tested versions](docs/SETUP.md#what-you-need) and optional tools such a
 
 ## Install
 
-Open Herdr and run these lines one at a time in a terminal. The first line shows a preview. Type `y` to install.
+An AI app such as Claude Code can do most of this for you: [give it one line](docs/SETUP.md#let-an-ai-app-do-it). If you are that app, follow the steps there.
+
+Or open Herdr and run these lines one at a time in a terminal. The first line shows a preview. Type `y` to install.
 
 ```bash
 herdr plugin install vib-z/stampede
@@ -42,7 +44,7 @@ stampede doctor
 ```
 
 Herdr installs stampede as an add-on. To keep its commands available, add the `export` line to `~/.zshrc` on a Mac or `~/.bashrc` on Linux.
-`stampede doctor` lists any problems and how to fix them. See [Setup](docs/SETUP.md) for other ways to install and update, including [a prompt for your agent](https://vib-z.github.io/stampede/#start).
+`stampede doctor` lists any problems and how to fix them. See [Setup](docs/SETUP.md) for other ways to install and update.
 
 ## Your first job
 
