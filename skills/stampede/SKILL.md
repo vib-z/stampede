@@ -39,7 +39,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 | `# NNN post` | send its files (SendUserFile) and a short summary |
 | a post `PLAN READY` | send `plan.md` itself; on the owner's yes: `stampede approve <job dir> --item <n> --by "owner in <chat>: '<their words>'"` (`<n>` its item; refused if `wait` never passed it on or the plan changed) |
 | `# NNN question` | ask the owner, then run its `Answer with:` line with their words, verbatim |
-| `# NNN gate` | show the action as written (for a send, the text); on their yes run its `Answer with:` line, `--by` quoting them; on a no, its no line |
+| `# NNN gate` | show the action verbatim and any choices. Use its answer or no line. Route [build replies](../grokbot-herdr/references/relay.md#build-replies) on this gate |
 | `# NNN done` | send the owner its one line; stop waiting |
 | `BLOCKED_ON_CARD` (TUI) | show the card; the owner answers in the lead's pane, or has you type it: `herdr pane send-keys <pane> down` to the option (or "Type something."), `herdr pane send-text <pane> "<their words>"`, `herdr pane send-keys <pane> enter` |
 | `BLOCKED <lead>: <kind>` (Core) | show the owner the screen; clear the dialog only as they say: `hc keys <address> <keys>` |

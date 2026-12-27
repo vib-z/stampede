@@ -8,7 +8,7 @@ The machine tells the bot when an agent is done, stuck or waiting. A webhook tur
 - On the machine, save them as a route file only the owner can read.
 - Send one test event; check the bot got it.
 - Tag every workspace the bot makes, before its agents start.
-- On a `gate` event, ask the owner in chat with its action, PR and commit; run its `approve` command only on their yes to that gate ([events.md](../events.md)).
+- On a `gate` event, show the exact action, PR, commit and target. Show "How does it look?" and all three options when supplied. Handle [feedback and conditional replies](../../skills/grokbot-herdr/references/relay.md#build-replies) there without a second question.
 - On a `post` event, show the owner its text and send its files. A yes to its plan is `stampede approve <job dir> --item <its outbox> --by "owner in <bot> chat"` over plain ssh ([relay.md](../../skills/grokbot-herdr/references/relay.md)).
 
 ## Run

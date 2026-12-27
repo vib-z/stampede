@@ -7,6 +7,7 @@ Moshi is a phone terminal for your own machine. It attaches to Herdr's tabs and 
 - Keep one Herdr session, with a workspace per project.
 - Name tabs and agents after the task: that is what the phone shows.
 - Answer agents' questions from the phone Inbox; one tap opens the pane. In a job you started locally, the lead's questions and gates come as cards; a job a bot started asks in the bot's chat.
+- A [build card](../docs/SAFETY.md#review-a-build) offers ship, quick fixes or bigger changes. Cancel leaves the action on hold.
 - Hook settings are the owner's to change.
 
 ## Run

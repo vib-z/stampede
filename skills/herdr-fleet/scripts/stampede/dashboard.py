@@ -27,12 +27,12 @@ def newest_line(path):
 
 
 def open_gates(folder):
-    """Each gate asked in this job that has no recorded yes, oldest asked first, as (asked, mtime, question, path). One it
+    """Each gate still waiting for an owner reply, oldest asked first, as (asked, mtime, question, path). One it
     cannot read is left out. A no leaves no file, so a refused gate stays open here until the job finishes."""
     found = []
     for path in (folder / 'gates').glob('*.json'):
         try:
-            if not path.with_suffix('.approved').exists():
+            if not path.with_suffix('.approved').exists() and not path.with_suffix('.feedback').exists():
                 gate = json.loads(path.read_text())
                 found.append((str(gate.get('asked', '')), path.stat().st_mtime, owner_.gate_question(gate), path))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):

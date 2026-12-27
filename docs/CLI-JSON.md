@@ -56,6 +56,8 @@ $ stampede merge <job> 3 --sha <sha> --review <job>/reports/review.md --json
 | `close` | `CLOSED`, `SKIPPED`, `FAILED` | `agent`, `address`, `reason` |
 | `approve` | the `tell` line to the lead: `DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED` | as `tell` |
 | `approve-gate` | `APPROVED`, after the `tell` line to the lead (`DELIVERED`, `BLOCKED_ON_CARD`, `SUBMITTED`, `FAILED`) | `id`, `sha` |
+| `approve-gate` | `FEEDBACK` | `id`, `changes`, `after_checks`, `path` |
+| `gate-ok` | `POSTED` on a failed check | as `post` |
 | `gate-ok` | `APPROVED` | `id`, `sha`, `by`, `at`, `action`, `kind` |
 | `cancel` | `CANCELLED` | `id` |
 | `merge` | `MERGED` | `pr`, `sha`, `merge_commit`, `method`, `gate` |
@@ -101,6 +103,7 @@ Outside a refusal, a fact listed here is always in the object. A `*` row holds f
 | `close` | `SKIPPED` | `agent`, `address`, `reason` |
 | `approve` | `*` | `job`, `agent` |
 | `approve-gate` | `APPROVED` | `id`, `sha` |
+| `approve-gate` | `FEEDBACK` | `id`, `changes`, `after_checks`, `path` |
 | `gate-ok` | `APPROVED` | `id`, `sha`, `by`, `at`, `action`, `kind` |
 | `cancel` | `CANCELLED` | `id` |
 | `merge` | `MERGED` | `pr`, `sha`, `method`, `merge_commit`, `gate` |

@@ -569,14 +569,17 @@ class Outcomes(unittest.TestCase):
                 self.refused(job, 'approve inside Rex', 'approve-gate runs only outside Rex and Herdr', SAY_SO)
             self.refused(job, 'approve other commit')
             self.refused(job, 'gate-ok other commit', 'a push after the yes withdraws it')
+            choices = ['Looks good, ship it', 'A few quick fixes (light testing)', 'Bigger changes (full testing)']
             if job.bot:
                 (event,) = self.events(job, 'gate')
+                self.assertEqual((event['payload']['question'], event['payload']['options']), ('How does it look?', choices))
                 self.assertEqual((event['route'], event['payload']['sha'], event['payload']['action']), (job.bot, SHA, GATE))
                 self.assertIn(f'approve-gate {job.job} {job.ident} --sha {SHA}', event['payload']['approve'])
                 self.refused(job, 'approve other commit', 'a stale yes')
                 self.ok(job, 'approve', f'APPROVED {job.ident} at {SHA}')
                 self.ok(job, 'gate-ok', f'APPROVED {job.ident} by owner in {job.bot} chat')
             else:
+                self.assertIn(' '.join('--option ' + choice for choice in choices), job.asked())
                 self.assertIn(f'Gate {job.ident} (merge): {GATE} (PR #3) at {SHA[:12]}?', job.asked())
                 self.refused(job, 'approve', 'belongs to a job started locally')  # what is wrong with the gate first, then where it runs
                 self.ok(job, 'gate-ok', f'APPROVED {job.ident} by owner, through ask')
@@ -729,7 +732,7 @@ class Outcomes(unittest.TestCase):
                 self.ok(job, 'approve')
                 self.assertIn('Start the helpers the plan names' if native else 'Start the panes the plan names', job.heard())
                 self.ok(job, 'gate', f'GATE {job.ident} posted to the front door as outbox 003')
-                self.ok(job, 'wait gate', '# 003 gate', f'approve-gate {job.job} {job.ident} --sha {SHA}')
+                self.ok(job, 'wait gate', '# 003 gate', 'How does it look?', '--feedback', '--after-checks', f'approve-gate {job.job} {job.ident} --sha {SHA}')
                 self.refused(job, 'gate-ok before', 'has no recorded yes')
                 self.refused(job, 'approve-gate inside', SAY_SO)
                 self.ok(job, 'approve-gate', f'APPROVED {job.ident} at {SHA}')

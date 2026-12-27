@@ -40,7 +40,7 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cw
 | event (`source` `state`) | do |
 |---|---|
 | `stampede question` | ask the owner in chat, then run its `answer` with their words |
-| `stampede gate` | ask the owner in chat with its action, PR and commit; on their yes to that gate run its `approve` line over plain ssh (never `hc exec`); else its `deny` with their words |
+| `stampede gate` | show the action, PR, commit, target and choices. Route taps, notes or screenshots [on the same gate](references/relay.md#build-replies). For yes use `approve` over plain ssh, for no use `deny` |
 | `stampede post` | show the owner its text and files; their yes to its plan: [relay.md](references/relay.md) |
 | `stampede done` | report its `summary`, then ask the close question (below) |
 | `herdr`, `claude`, `herdr-watchdog`: blocked, a permission prompt, `StopFailure`, `stale`, `dead` | read that pane once, tell the owner |
@@ -55,7 +55,7 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cw
 - Prompt only with `herdr-send <name or pane> "<text>"` or `herdr agent prompt`, never `pane send-text` and Enter. Go on only on `SUBMITTED`; on `FAILED` read the screen first ([send.md](../../remote/grokbot/send.md)). Never `ctrl+c` an idle Codex: it quits.
 - Touch only the workspaces, tabs and panes you created; never the owner's project workspaces.
 - Questions for the owner go to them in chat, never into a pane.
-- Gates are the owner's yes in chat ([gates.md](../herdr-fleet/references/gates.md)). Never type a yes into a pane, approve a gate they did not answer, or change its commit: a push after the yes withdraws it.
+- Only the owner can open [gates](../herdr-fleet/references/gates.md). Never type a yes into a pane or change the supplied commit. Only an explicit conditional reply can cover a tested update.
 - Never read, copy or print credentials or env files, on either machine.
 - Login, payment, an account switch, trust for a folder outside the trust root, or anything unfamiliar: stop and ask the owner.
 - Nothing closes when the job ends: refresh the reopen record and end with "Close workspace <label>? Reopen with <job dir>/reopen.sh." No answer is a no.

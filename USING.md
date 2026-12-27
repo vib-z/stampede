@@ -49,7 +49,7 @@ On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `--
 
 Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
 
-- The bot or `--front-door` chat runs the `approve-gate` line it received.
+- Chats use `approve-gate` for approval or [build feedback](docs/SAFETY.md#review-a-build).
 - A job started locally: the owner answers through `ask.command` (the phone by default), so it must work before the first gate.
 
 ## Go deeper

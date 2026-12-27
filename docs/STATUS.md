@@ -1,5 +1,7 @@
 # Status and roadmap
 
+On 27 Dec 2026, [build review](SAFETY.md#review-a-build) offers shipping, quick fixes or bigger changes on the existing gate. Chat feedback can include screenshots and an explicit instruction to act after checks. [Tests](../tests/test_review_options.py) cover a scratch Git repo, fake phone and fake merges. Live chat and phone checks remain planned.
+
 On 26 Dec 2026, [targeted fixes](CLI.md#targeted-fixes) give a fresh worker selected file copies and one smoke check. The lead can [opt into the full suite after deployment](CLI.md#checks-after-a-deploy).
 The [client tests](CLIENTS.md) check fake launches and lead briefs. Live checks with a worker and a deployment remain planned.
 

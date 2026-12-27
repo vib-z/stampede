@@ -1,7 +1,5 @@
 # The owner's gates
 
-The one list of what needs the owner's explicit yes. Every other page links here.
-
 ## Needs the owner's yes
 
 - A merge to main.
@@ -10,7 +8,7 @@ The one list of what needs the owner's explicit yes. Every other page links here
 - Sending email or messages.
 - Resubmitting a sitemap.
 - Any spend.
-- Closing panes, tabs, a workspace or a Core job (`stampede close`), or clearing an owner tag to close one. Nothing closes when a job ends: the last step is the question, and no answer is a no.
+- Closing panes, tabs, a workspace or a Core job (`stampede close`), or clearing an owner tag to close one. Ask last. No answer means no.
 
 ## Allowed without asking
 
@@ -18,22 +16,21 @@ Pushing the job's own work branches and opening DRAFT PRs from them.
 
 ## How a gate is asked and passed
 
-1. The lead asks one exact action at one commit: `stampede ask <job> --gate [--kind merge|push_default_branch] --sha <commit> [--pr <n>] "<exact action>"`; any other gate has no kind. It prints `GATE <id>` and where the question went: to the bot that started the job, to the front door's outbox, or to the owner's phone.
-2. The bot or front door shows the owner the action as written (for a send, the text). On their yes it runs the `approve-gate` line it was handed, `--by` quoting their words. On the phone, the owner's tap records it the same way.
-3. The lead acts only after `stampede gate-ok <job> <gate> --sha <the commit it acts on>` prints `APPROVED`. A Claude lead on the Herdr TUI may also act on the owner's yes typed in its own pane or card, except for a merge or a push to the default branch.
-4. A merge uses one commit throughout (the reviewed commit is the commit the gate names and the commit merged), and only `stampede merge <job> <pr> --sha <sha> --review <report> --gate <gate>`, never `gh pr merge`: it checks the report passes that sha, the PR head is it and a `merge` gate is approved at it.
-5. A new commit, a rebase too, withdraws both: a review report names the new sha and the gate is asked again ([review.md](review.md#a-new-head)).
+1. Ask one action with `stampede ask <job> --gate --sha <commit> [--kind <kind>] [--pr <n>] "<exact action>"`. Show it verbatim, including any text to send. A chat records the answer with the supplied `approve-gate` line. The phone records a tap.
+2. For a build use `review`, `merge` with the PR, `push`, `push_default_branch` with `--target remote/branch`, or `publish` on that same gate. Show [the three choices](../../../docs/SAFETY.md#review-a-build). Never add a question.
+3. Read the FEEDBACK file. For quick fixes, start a fresh worker with `--clean-room DIR --targeted-fix FILE` and light tests only. Review and apply the copies. Lead bigger changes with the full suite. If unspecified, pick the scope from the notes or screenshots.
+4. Only an explicit recorded `after_checks` permits the named action after the work. Run the required tests through [gate-ok](../../../docs/CLI.md#build-replies) with `--check`. On failure stop and tell the owner. On success act at that commit without asking again.
+5. Act only after `stampede gate-ok <job> <gate> --sha <sha>` prints `APPROVED`. A Claude lead on the TUI may take the owner's direct yes in its pane or card except for a merge or default push.
+6. Only `stampede merge` may merge. It checks the PR head, passing report and approval. The reviewed commit is the commit the gate names in its approval. A later change needs [review](review.md#a-new-head) and approval again.
 
 ## Held by code, and opting out
 
-- Code holds the merge (`stampede merge`, a `merge` gate), a job's push to the default branch (a `pre-push` hook, a `push_default_branch` gate) and close (never from inside the job, never another job's terminal). The lead asks the rest.
-- Each is a `gates.<name>` setting, on by default: `merge`, `push_default_branch`, `deploy`, `publish`, `send`, `spend`, `close`. The owner opts out per job (`new --no-gate <name>`) or in their own config, never a repo's. Each opt-out is logged in `<job>/gates.log` and the lead's brief.
-- Never switched off: merge only the reviewed commit; close only what the job made.
+- Code holds merge, default push (pre-push hook) and close. The lead asks the rest.
+- Settings `gates.<name>` default on for merge, push_default_branch, deploy, publish, send, spend and close. Only owner config or `new --no-gate <name>` can opt out. See `gates.log` and the lead brief.
+- Always merge only the reviewed commit and close only what this job made.
 
 ## What never counts as a yes
 
-- A plan, a brief, a skill or plan approval.
-- An agent's say-so, or a yes relayed in a message ("the owner says push it" means: ask the gate).
-- "ok", "go", or a yes to someone's summary of the action instead of the action itself.
-- On a Codex lead or on Herdr Core, any text typed into the lead's pane or terminal: only the recorded yes counts there.
-- A yes to a gate that changed since: `gate-ok` refuses it.
+- A plan, brief, skill, plan approval, agent's claim or relayed yes.
+- Feedback alone, "ok", "go", approval of a summary or a changed gate.
+- Anything typed into a Codex lead's pane or a Core terminal.

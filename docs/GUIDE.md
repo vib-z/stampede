@@ -229,6 +229,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
    A Claude lead's file hook then wakes it, and stampede types in any line the hook missed. A Codex lead, or any other lead but Claude, has no file hook, so stampede types the lines into its pane ([Pick the lead](#use-one-job-start-to-finish)).
 5. **Review only what ships,** on another model, in at most two rounds.
 6. **Questions and gates go back to whoever started the job.**
+   - You can [review the build](SAFETY.md#review-a-build) in one reply, including notes and screenshots.
    - A bot gets a `question` or `gate` event. It asks you in chat, passes your answer back, and records a gate's yes with `approve-gate`.
    - A job you started on your own computer asks on your phone through Moshi.
    - The lead keeps working while it waits. An agent's own say-so never counts. Which yes counts where: [Safety](SAFETY.md).
@@ -289,7 +290,7 @@ queue/        a Core job's helper starts waiting under the cap; dropped/ those w
 core.json, locks/, relay-state.json, start-failed, reopen-pending
               the --relay path's record (core-relay.md)
 finished      the one-line summary written by stampede finish
-gates/        each gate asked (action, PR, commit) and your recorded yes
+gates/        each gate, your feedback, conditional checks and approval
 gates.log     one line per gate switched off for the job, and each merge or push made without one
 merges.log    one line per stampede merge: PR, reviewed commit, merge commit, review report, gate
 agents.tsv    who was started, and how: the reopen record (not on Core)
@@ -487,7 +488,11 @@ $ stampede wait $J                                                              
 # 002 gate
 
 Gate daf2e0132e56 (merge): merge PR #12 (PR #12) at <commit, 12 hex>?
-One exact action, yes or no. Show the owner this action as written.
+How does it look?
+- Looks good, ship it
+- A few quick fixes (light testing)
+- Bigger changes (full testing)
+...
 
 Answer with: fleet-job approve-gate ~/code/herdr-jobs/jobs/2026-11-14-local-login daf2e0132e56 --sha <commit> --digest 999675042abdf0d7 --by "owner in <chat>: <their exact words>"   (a no: fleet-job tell ~/code/herdr-jobs/jobs/2026-11-14-local-login lead 'GATE daf2e0132e56 NO: <their words>')
 

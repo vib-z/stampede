@@ -86,15 +86,26 @@ def ask_now(job, question, options, command=None, gate=None, ident=None):
         if asked['route'] != 'local':
             raise PermissionError(f'gate {gate} goes to {asked["route"]}, not to the phone')
         question, options = gate_question(asked), []
+        if asked.get('kind') in BUILD_KINDS:
+            question += ' ' + BUILD_QUESTION
+            options = list(BUILD_OPTIONS.values())
     pin = pin_asks(job) if job_.backend(job) == 'native' else None  # before the question: keeping never gets in the way
     try:
         argv = shlex.split(ask_command(job) if gate else command or ask_command(job))
         for option in options:
             argv += ['--option', option]
-        yes = False
+        yes, feedback, changes = False, None, None
         try:
             result = subprocess.run([*argv, '--', question], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-            yes = result.returncode == 0 and result.stdout.strip().lower() in ('', 'yes')
+            choice = result.stdout.strip()
+            if gate and result.returncode == 0:
+                if options:
+                    yes = choice.lower() in ('yes', BUILD_OPTIONS['ship'].lower())
+                    if not yes and choice and choice.lower() != 'no':
+                        feedback = choice
+                        changes = next((key for key, label in BUILD_OPTIONS.items() if choice == label), None)
+                else:
+                    yes = choice.lower() in ('', 'yes')
             if result.returncode == 0 and result.stdout.strip():
                 status, answer = 'ANSWER', base_.line(result.stdout)
             elif result.returncode == 1:
@@ -103,9 +114,9 @@ def ask_now(job, question, options, command=None, gate=None, ident=None):
                 status, answer = 'ASK FAILED', 'exit ' + str(result.returncode) + ': ' + base_.line(result.stderr or result.stdout)
         except OSError as error:
             status, answer = 'ASK FAILED', 'exit 127: ' + base_.line(error)
-        if gate and yes:
+        if yes or feedback:
             try:
-                record_yes(job, gate, asked['sha'], 'owner, through ' + Path(argv[0]).name, asked)
+                record_reply(job, gate, asked['sha'], 'owner, through ' + Path(argv[0]).name, asked, feedback, changes)
                 return 0
             except PermissionError as error:
                 status, answer = 'GATE NOT RECORDED', base_.line(error)
@@ -511,13 +522,109 @@ def ask(job, question, options):
     return ident
 
 
-HELD = ('merge', 'push_default_branch')  # gates the code checks itself: only their recorded yes opens them (gates.py)
+HELD = ('merge', 'push_default_branch')
+BUILD_KINDS = (*HELD, 'review', 'push', 'publish')
+BUILD_QUESTION = 'How does it look?'
+BUILD_OPTIONS = {'ship': 'Looks good, ship it', 'quick': 'A few quick fixes (light testing)', 'full': 'Bigger changes (full testing)'}
+WORK = {
+    'quick': 'Start a fresh worker with start --clean-room DIR --targeted-fix FILE. Repeat --targeted-fix for more files. '
+             'Use light targeted testing only. Review the copies and apply only the requested edits.',
+    'full': 'Lead the changes normally and run the full test suite.',
+    'auto': 'Choose quick or full from the feedback without asking. Quick for small isolated edits, full for broader changes.',
+}
 
 
-def ask_gate(job, action, sha, pr=None, kind=None):
-    """A gate is one exact action at one commit, answered yes or no. A bot-started job sends it to that bot as a gate
+def record_feedback(job, gate, by, feedback, changes, after_checks):
+    ident = gate['gate']
+    if gate.get('kind') not in BUILD_KINDS:
+        raise PermissionError('only a build gate takes feedback or conditional approval')
+    if changes is None and not base_.line(feedback or ''):
+        raise ValueError('supply --feedback or --changes quick or full')
+    if after_checks and not base_.line(feedback or ''):
+        raise ValueError('--after-checks needs --feedback quoting the explicit go-ahead for this action')
+    if after_checks and gate.get('kind') == 'push_default_branch' and not gate.get('target'):
+        raise PermissionError('a conditional default push needs a destination on the gate')
+    path = Path(job) / 'gates' / (ident + '.feedback')
+    if path.with_suffix('.approved').exists():
+        raise PermissionError(f'gate {ident} already has a recorded yes')
+    mode = changes or 'auto'
+    reply = {'gate': ident, 'digest': gate_digest(gate), 'sha': gate['sha'], 'by': base_.line(by),
+             'at': datetime.now().isoformat(timespec='seconds'), 'feedback': feedback or BUILD_OPTIONS[mode],
+             'changes': mode, 'after_checks': after_checks}
+    publish(path, json.dumps({**reply, 'receipt': gate_digest(reply)}) + '\n')
+    next_step = (f'After the fixes use fleet-job gate-ok {job} {ident} --sha <result> --check "<test command>" for the required checks. '
+                 'On failure stop and tell the owner. On APPROVED carry out only this action at the tested commit without asking again.'
+                 if after_checks else 'No approval. Keep the action on hold.')
+    delivery = tell(job, 'lead', f'GATE {ident} FEEDBACK ({mode}) for {gate["action"]}. Read the owner feedback in {path}. '
+                                 f'{WORK[mode]} {next_step}')
+    if delivery == 2:
+        raise PermissionError(f'feedback saved in {path} but the lead missed it. Tell the lead to read that file.')
+    out_.emit('FEEDBACK', f'FEEDBACK {ident} {mode}: {next_step}', id=ident, changes=mode, after_checks=after_checks, path=str(path))
+
+
+def conditional_reply(path, gate):
+    if not path.is_file() or gate.get('kind') not in BUILD_KINDS:
+        raise PermissionError('no conditional go-ahead for this gate')
+    reply = json.loads(path.read_text())
+    receipt = reply.pop('receipt', None) if isinstance(reply, dict) else None
+    if not receipt or receipt != gate_digest(reply) or reply.get('digest') != gate_digest(gate):
+        raise PermissionError('gate or feedback changed since the owner replied')
+    if reply.get('after_checks') is not True:
+        raise PermissionError('feedback alone gives no conditional go-ahead')
+    return reply
+
+
+class CheckFailed(PermissionError):
+    """The test run consumed this conditional reply and the action must stop."""
+
+
+def check_feedback(job, gate, sha, check):
+    ident = gate['gate']
+    path = Path(job) / 'gates' / (ident + '.feedback')
+    reply = conditional_reply(path, gate)
+    commands = [shlex.split(command) for command in check]
+    if not all(cmd and cmd[0] for cmd in commands) or not base_.SHA.fullmatch(sha):
+        raise ValueError('use a full commit id and a nonempty command per --check')
+    repo = job_.workdir(job)
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=repo, text=True, capture_output=True)
+
+    def verify_head():
+        head, status = git('rev-parse', 'HEAD'), git('status', '--porcelain')
+        if head.returncode or head.stdout.strip() != sha or status.returncode or status.stdout:
+            raise PermissionError(f'checks require a clean worktree at {sha}')
+        if git('merge-base', '--is-ancestor', gate['sha'], sha).returncode:
+            raise PermissionError('the checked commit must descend from the commit the owner saw')
+
+    verify_head()
+    attempt = path.with_suffix('.check')
+    try:
+        with attempt.open('x') as log:
+            log.write(json.dumps({'sha': sha, 'commands': commands, 'reply': gate_digest(reply)}) + '\n')
+    except FileExistsError:
+        raise PermissionError('this conditional approval already had its check attempt') from None
+    try:
+        for argv in commands:
+            result = subprocess.run(argv, cwd=repo, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+            if result.returncode:
+                raise PermissionError(f'{argv[0]} exited {result.returncode}')
+            verify_head()
+        if load_gate(job, ident) != gate or conditional_reply(path, gate) != reply:
+            raise PermissionError('the gate or reply changed during checks')
+    except (OSError, ValueError) as error:
+        base_.append(attempt, 'FAILED ' + base_.line(error))
+        raise CheckFailed(f'checks failed for gate {ident}: {error}. Stop and tell the owner. No approval.') from None
+    base_.append(attempt, 'PASS')
+    record = {'gate': ident, 'digest': gate_digest(gate), 'sha': sha, 'by': reply['by'], 'at': reply['at'],
+              'checked': gate_digest({'sha': sha, 'reply': reply, 'check': attempt.read_text()})}
+    publish(path.with_suffix('.approved'), json.dumps(record) + '\n')
+
+
+def ask_gate(job, action, sha, pr=None, kind=None, target=None):
+    """A gate names one exact action at one commit. A bot-started job sends it to that bot as a gate
     event, and the bot records the owner's yes with approve-gate; a local job asks FLEET_ASK_CMD in the background.
-    kind: one of the [gates] names, covered by the digest; stampede merge and the pre-push hook take only their own kind."""
+    kind is covered by the digest; stampede merge and the pre-push hook take only their own kind."""
     job = Path(job).absolute()
     if not base_.SHA.fullmatch(sha):
         raise ValueError('--sha takes the full commit id the gate is about (git rev-parse HEAD)')
@@ -529,12 +636,30 @@ def ask_gate(job, action, sha, pr=None, kind=None):
                          'default branch takes a recorded yes, which only a job started with --front-door gets')
     gate = {'gate': ident, 'action': base_.line(action), 'pr': pr, 'sha': sha, 'route': route,
             'asked': datetime.now().strftime('%Y-%m-%d %H:%M'), **({'kind': kind} if kind else {})}
+    if kind == 'push_default_branch':
+        branch = (job_.owner_record(job).get('default_branch') or {}).get('origin')
+        if target is None and branch:
+            target = f'origin/{branch}'
+        if target is not None:
+            remote, _, branch = target.partition('/')
+            if not remote or not branch or len(target.split()) != 1 or target != target.strip():
+                raise ValueError('--target takes remote/branch')
+            gate['target'] = target
+    build = kind in BUILD_KINDS
     (job / 'gates').mkdir(exist_ok=True)
     (job / 'gates' / (ident + '.json')).write_text(json.dumps(gate) + '\n')
     check = f'stampede gate-ok {job} {ident} --sha <the commit you act on>'
     typed = ', or on the owner\'s yes typed in your pane' if pane_yes(job) and kind not in HELD else ''
     if route == 'front-door':
-        n = outbox_post(job, 'gate', gate_question(gate) + '\nOne exact action, yes or no. Show the owner this action as written.',
+        prompt = gate_question(gate)
+        if build:
+            prompt += '\n' + BUILD_QUESTION + ''.join('\n- ' + choice for choice in BUILD_OPTIONS.values())
+            prompt += ('\nFor changes append --changes quick or --changes full to the answer command. '
+                       'Pass notes or screenshot paths as --feedback TEXT. Omit --changes for the lead to choose. '
+                       'Only for an explicit go-ahead after the work, quote it in --feedback and add --after-checks.')
+        else:
+            prompt += '\nOne exact action, yes or no. Show the owner this action as written.'
+        n = outbox_post(job, 'gate', prompt,
                         answer=shlex.join(['fleet-job', 'approve-gate', str(job), ident, '--sha', sha, '--digest', gate_digest(gate)])
                         + ' --by "owner in <chat>: <their exact words>"   (a no: '
                         + shlex.join(['fleet-job', 'tell', str(job), 'lead', f'GATE {ident} NO: <their words>']) + ')')
@@ -548,7 +673,9 @@ def ask_gate(job, action, sha, pr=None, kind=None):
             raise
         return out_.emit('GATE', f'GATE {ident} on the phone; act after {check} prints APPROVED{typed}', id=ident, sha=sha, pr=pr, kind=kind)
     try:
-        post_event(job, owner, {'state': 'gate', **gate, 'options': ['yes', 'no'],
+        post_event(job, owner, {'state': 'gate', **gate,
+                                **({'question': BUILD_QUESTION, 'options': list(BUILD_OPTIONS.values())}
+                                   if build else {'options': ['yes', 'no']}),
                                 'approve': shlex.join(['fleet-job', 'approve-gate', str(job), ident, '--sha', sha, '--digest',
                                                        gate_digest(gate), '--by', 'owner in ' + owner + ' chat']),
                                 'deny': shlex.join(['fleet-job', 'tell', str(job), 'lead', f"GATE {ident} NO: <the owner's words>"])})
@@ -565,7 +692,8 @@ def gate_digest(gate):
 
 
 def gate_question(gate):
-    return f'Gate {gate["gate"]}' + (f' ({gate["kind"]})' if gate.get('kind') else '') + f': {gate["action"]}' + (f' (PR #{gate["pr"]})' if gate['pr'] else '') + f' at {gate["sha"][:12]}?'
+    destination = f' ({gate["target"]})' if gate.get('target') else ''
+    return f'Gate {gate["gate"]}' + (f' ({gate["kind"]})' if gate.get('kind') else '') + f': {gate["action"]}' + (f' (PR #{gate["pr"]})' if gate['pr'] else '') + f'{destination} at {gate["sha"][:12]}?'
 
 
 def load_gate(job, ident):
@@ -578,17 +706,29 @@ def load_gate(job, ident):
     return gate
 
 
-def record_yes(job, ident, sha, by, asked=None):
-    """The owner's yes for one gate at one commit, then wake the lead. asked: the gate as it was when asked, or the
-    digest the bot was handed with it."""
+def record_reply(job, ident, sha, by, asked, feedback=None, changes=None, after_checks=False):
+    """The phone supplies the original gate. A chat supplies its digest. Record one decision before waking the lead."""
     gate = load_gate(job, ident)
-    if asked is not None and (gate_digest(gate) != asked if isinstance(asked, str) else gate != asked):
+    if (gate_digest(gate) if isinstance(asked, str) else gate) != asked:
         raise PermissionError(f'gate {ident} changed while the owner was asked: ask again')
     if sha != gate['sha']:
         raise PermissionError(f'gate {ident} asked about {gate["sha"]}, not {sha}: a stale yes; ask again')
+    path = Path(job) / 'gates' / (ident + '.json')
+    with path.open() as lock:
+        if gate.get('kind') in BUILD_KINDS:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        if path.with_suffix('.feedback').exists():
+            raise PermissionError(f'gate {ident} already has feedback')
+        if feedback is not None or changes or after_checks:
+            return record_feedback(job, gate, by, feedback, changes, after_checks)
+        record_yes(job, ident, sha, by, gate)
+
+
+def record_yes(job, ident, sha, by, gate=None):
+    gate = gate or load_gate(job, ident)
     when = datetime.now().strftime('%Y-%m-%d %H:%M')
-    publish(Path(job) / 'gates' / (ident + '.approved'), json.dumps({'gate': ident, 'sha': sha, 'by': base_.line(by), 'at': when,
-                                                                     'digest': gate_digest(gate)}) + '\n')
+    record = {'gate': ident, 'sha': sha, 'by': base_.line(by), 'at': when, 'digest': gate_digest(gate)}
+    publish(Path(job) / 'gates' / (ident + '.approved'), json.dumps(record) + '\n')
     tell(job, 'lead', f'GATE {ident} APPROVED by {base_.line(by)} at {when}: {gate["action"]} at {sha}. '
                       f'Run fleet-job gate-ok {Path(job).absolute()} {ident} --sha <the commit you act on>, then act.')
 
@@ -600,8 +740,8 @@ def pane_yes(job):
     return job_.backend(job) in ('tui', 'rex') and job_.lead_kind(job) == 'claude'
 
 
-def approve_gate(job, ident, sha, by, digest=None):
-    """The starting bot's command, run outside Herdr: the owner said yes in its chat to this gate at this commit.
+def approve_gate(job, ident, sha, by, digest=None, feedback=None, changes=None, after_checks=False):
+    """The starting chat records the reply to the gate at its original commit, outside Herdr.
     digest: the gate as the bot was handed it (its approve command carries it); a gate changed since then takes no yes."""
     core = job_.backend(job) not in ('tui', 'rex')
     if load_gate(job, ident)['route'] == 'local':  # what is wrong with the gate first, then where this runs
@@ -623,15 +763,21 @@ def approve_gate(job, ident, sha, by, digest=None):
     if not digest:
         raise PermissionError(f'approve-gate needs --digest, the gate {ident} as it was asked: run the approve command the gate '
                               'event or the front-door post gave you, as written')
-    record_yes(job, ident, sha, by, digest)
+    record_reply(job, ident, sha, by, digest, feedback, changes, after_checks)
+    if feedback is not None or changes or after_checks:
+        return
     out_.emit('APPROVED', f'APPROVED {ident} at {sha}', id=ident, sha=sha)
 
 
-def gate_ok(job, ident, sha):
+def gate_ok(job, ident, sha, check=None):
     """The lead's check before it acts: the owner's recorded yes for this gate, at this very commit."""
     gate = load_gate(job, ident)
     path = Path(job) / 'gates' / (ident + '.approved')
+    if check:
+        check_feedback(job, gate, sha, check)
     if not path.is_file():
+        if path.with_suffix('.feedback').exists():
+            raise PermissionError(f'gate {ident} has no recorded yes: read its feedback before acting')
         raise PermissionError(f'gate {ident} has no recorded yes: wait for it'
                               + (', or the owner\'s yes typed in your pane' if pane_yes(job) and gate.get('kind') not in HELD else ''))
     try:
@@ -642,7 +788,14 @@ def gate_ok(job, ident, sha):
         raise PermissionError(f'the yes recorded for gate {ident} is malformed: ask again')
     if record.get('gate') != ident:
         raise PermissionError(f'the yes recorded under gate {ident} is for gate {record.get("gate")}: ask again')
-    if not record.get('sha') == gate['sha'] == sha:
+    if 'checked' in record:
+        reply = conditional_reply(path.with_suffix('.feedback'), gate)
+        attempt = path.with_suffix('.check').read_text()
+        if not attempt.endswith('\nPASS\n') or record['checked'] != gate_digest({'sha': sha, 'reply': reply, 'check': attempt}):
+            raise PermissionError('conditional approval covers only the checked commit and unchanged reply')
+    elif path.with_suffix('.feedback').exists():
+        raise PermissionError('feedback is not approval without a successful check')
+    if record.get('sha') != sha or ('checked' not in record and gate['sha'] != sha):
         raise PermissionError(f'gate {ident} was approved for {record.get("sha")}, not {sha}: a push after the yes '
                               'withdraws it; ask again')
     if record.get('digest') != gate_digest(gate):

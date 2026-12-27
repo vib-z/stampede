@@ -320,7 +320,7 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
     if fork:
         gate = ('The conversation before this is the owner\'s planning chat, forked into your pane: you are no longer that chat '
                 'but the lead, so write what it agreed into plan.md rather than planning again. ' + gate)
-    ask_gate_cmd = f'fleet-job ask {job} --gate [--kind merge|push_default_branch] --sha <commit> [--pr <n>] "<the exact action>" (--kind merge for a merge, --kind push_default_branch for a push to the default branch; a gate for anything else has no kind)'
+    ask_gate_cmd = gates_.ask_usage(job, 'fleet-job')
     gate_ok_cmd = f'fleet-job gate-ok {job} <gate> --sha <the commit you act on>'
     layout = 'the layout (workspace, tabs, panes with app and model)'
     tabs = 'Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.'
