@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'skills/grokbot-herdr/scripts'
+SCRIPTS = ROOT / 'skills/grokbot-stampede/scripts'
 
 
 class Routes(unittest.TestCase):

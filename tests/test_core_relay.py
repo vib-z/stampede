@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from events_log import events_log
 from test_core import CoreCase, FAKE_HC, ROOT
 
-RELAY = ROOT / 'skills/grokbot-herdr/scripts'
+RELAY = ROOT / 'skills/grokbot-stampede/scripts'
 FOLLOWER = RELAY / 'herdr-event-core'
 KEY = 'hc-0123456789ab'
 

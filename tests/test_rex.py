@@ -440,7 +440,7 @@ class New(JobCase):
                      'has no phone, so fleet-job ask refuses', "Act only on the owner's yes typed in your pane",
                      'which a Rex job started locally cannot get'):
             self.assertIn(text, brief)
-        self.assertNotIn('herdr ', brief.replace('herdr-fleet', ''))
+        self.assertNotIn('herdr ', brief)
         self.assertIn('when they miss a line fleet-job writes an UNREAD line to', brief, 'nothing is typed into the lead')
 
     def test_a_bots_job_is_tagged_with_its_owner_and_routes_questions_and_gates_to_it(self):
@@ -1455,7 +1455,7 @@ class Heard(JobCase):
         self.assertEqual(self.cli('finish', self.made_job, 'the summary')[0], 0)
         self.assertEqual([(e['state'], e['summary']) for e in queued(self.root)], [('done', 'the summary')])
         (Path(os.environ['HERDR_EVENTS_ROUTES_DIR']) / 'alpha').unlink()
-        flushed = subprocess.run([str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], capture_output=True, text=True,
+        flushed = subprocess.run([str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], capture_output=True, text=True,
                                  timeout=60)
         self.assertEqual(flushed.returncode, 0, flushed.stderr)
         self.assertEqual(queued(self.root), [])
@@ -2109,7 +2109,7 @@ class Watch(JobCase):
         self.assertLess(time.time() - int(beat[0]), 60)
         with (home / 'rex/watch.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            second = subprocess.run([str(ROOT / 'skills/herdr-fleet/scripts/fleet-job'), '_rex-watch'], capture_output=True,
+            second = subprocess.run([str(ROOT / 'skills/fleet/scripts/fleet-job'), '_rex-watch'], capture_output=True,
                                     text=True, timeout=30, env={**os.environ, 'HERDR_EVENTS_HOME': str(home)})
         self.assertEqual((second.returncode, second.stdout.strip()), (0, 'herdr-event-rex is already running'))
 

@@ -144,7 +144,7 @@ def stampede_native():
 def main():
     try:
         core_basics()
-        if (SRC / 'skills/grokbot-herdr/scripts/herdr-event-core').exists():
+        if (SRC / 'skills/grokbot-stampede/scripts/herdr-event-core').exists():
             stampede_core()
             stampede_native()
         print('PASS')

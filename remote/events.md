@@ -44,7 +44,7 @@ herdr-event-flush  # send what is queued, oldest first
 - **From Rex** as from Herdr, with `session`, `job` and `event_id` (per episode); `pane` is the block, `workspace` the key `rex-<12 hex>`.
 - **A question:** `job`, `agent` (the lead), `lead_pane`, `ask`, `question`, `options`, and `answer` (`stampede tell <job> lead "<the owner's words>"`). Ask the owner in chat, then run `answer` with their words.
 - **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action`, `pr`, `sha`, `options`, optional `kind` and `target`. Show these in chat.
-  - With `question` ("How does it look?"), show all three `options` on this gate. Use [build replies](../skills/grokbot-herdr/references/relay.md#build-replies) for fixes, notes, screenshots or a conditional go-ahead. Other gates keep yes and no.
+  - With `question` ("How does it look?"), show all three `options` on this gate. Use [build replies](../skills/grokbot-stampede/references/relay.md#build-replies) for fixes, notes, screenshots or a conditional go-ahead. Other gates keep yes and no.
   - `approve` runs `stampede approve-gate` over plain SSH outside Herdr. Keep digest and SHA. Run as given only for an explicit yes or ship.
   - `deny` passes a refusal to the lead. Never type a yes into a pane.
 - **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): a plan, files, a decision or a report. Show the owner its text and files; a yes to a plan is `stampede approve <job> --item <outbox> --by "owner in <bot> chat"`.

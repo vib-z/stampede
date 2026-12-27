@@ -15,8 +15,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 STAMPEDE = ROOT / 'scripts/stampede'
-FLEET_JOB = ROOT / 'skills/herdr-fleet/scripts/fleet-job'
-EVENT_CORE = ROOT / 'skills/grokbot-herdr/scripts/herdr-event-core'
+FLEET_JOB = ROOT / 'skills/fleet/scripts/fleet-job'
+EVENT_CORE = ROOT / 'skills/grokbot-stampede/scripts/herdr-event-core'
 AGENT = HERE / 'core_agent.py'
 DARWIN = platform.system() == 'Darwin'
 BOT = 'evalbot'

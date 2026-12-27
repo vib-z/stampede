@@ -1022,7 +1022,7 @@ class Record(NativeCase):
         self.started()
         self.start('build-api')
         hcapi_.hc('kill', 't2')
-        script = SCRIPTS.parent.parent / 'grokbot-herdr/scripts/herdr-reopen-snapshot'
+        script = SCRIPTS.parent.parent / 'grokbot-stampede/scripts/herdr-reopen-snapshot'
         done = subprocess.run([str(script), job_.job_key(self.job), str(self.job)], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.nodes()['build-api']['state'], 'finished')

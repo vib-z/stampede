@@ -1,5 +1,8 @@
 # Status and roadmap
 
+On 27 Dec 2026 the lead and bot skills became [fleet](../skills/fleet/SKILL.md) and [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) for Herdr, Herdr Core and Rex.
+[Install](../tests/test_install.py) and [update](../tests/test_update.py) tests check both clients' skill names, the aliases and existing links. The [client tests](CLIENTS.md) check generated briefs. A live upgrade of an owner's install remains untested.
+
 On 27 Dec 2026, [build review](SAFETY.md#review-a-build) offers shipping, quick fixes or bigger changes on the existing gate. Chat feedback can include screenshots and an explicit instruction to act after checks. [Tests](../tests/test_review_options.py) cover a scratch Git repo, fake phone and fake merges. Live chat and phone checks remain planned.
 
 On 26 Dec 2026, [targeted fixes](CLI.md#targeted-fixes) give a fresh worker selected file copies and one smoke check. The lead can [opt into the full suite after deployment](CLI.md#checks-after-a-deploy).
@@ -15,7 +18,7 @@ The dashboard and installer tests also pass inside a Rex pane. They set up their
 
 Rex workers share the lead tab by default, in a grid: a new pane splits the tab's largest pane, to the right when it is wide and below when it is tall. Native Core already groups the job in `main`. On the TUI the lead chooses the pane.
 
-[fleet](../skills/herdr-fleet/SKILL.md) is the lead's playbook on Herdr, Rex and Herdr Core. Its skill ID and folder stay `herdr-fleet`. The cross-client tests check the new name in generated briefs on the Herdr TUI, Core relay and Rex. The [command reference](CLI.md#clean-rooms) covers `start --clean-room`. Stampede no longer ships a separate clean-room playbook.
+The [command reference](CLI.md#clean-rooms) covers `start --clean-room`. Stampede no longer ships a separate clean-room playbook.
 
 Worker brief prompts and fleet notifications call the team a stampede fleet.
 
@@ -66,7 +69,7 @@ Worker brief prompts and fleet notifications call the team a stampede fleet.
   - Live: one Claude lead with pstack 0.9.112 loaded ran this change's own job. Not run live: a Codex lead with pstack, and a lead reading the brief's new sentence in a job started after this change.
 - **The dashboard:** `stampede dashboard` opens a live board of your jobs in [Faceplate](https://github.com/vib-z/faceplate), stampede's companion project, and prints them as text without it ([Dashboard](DASHBOARD.md)). `dashboard.app` and `dashboard.board` choose what it opens; `stampede doctor` names the Faceplate it found.
   - Tested with the unit suite ([test_dashboard.py](../tests/test_dashboard.py)) and by hand on 17 Dec 2026: the board drawn by Faceplate 0.1.3 in a Herdr pane on three scratch jobs, after its one yes; the text and the install line with no Faceplate on PATH; `faceplate dash save` and `dashboard.board` in a scratch home.
-  - Job boards are optional. Ask in chat or use `stampede new --file ask.md --dashboard` for [panels tailored to the job](../skills/herdr-fleet/references/dashboard.md). Open a board later with `stampede dashboard <job>`. The [client suite](CLIENTS.md) checks default and requested starts across all backends. Tested with the unit suite, and by hand on 18 Dec 2026 in a scratch job: the job as text with no Faceplate, its `--json` document, and `faceplate dash check` of the written board and of every snippet in the lead's step, on real `gh` output. The lead of a real job fitted its own board the same day, adding a pull request's state and checks, and `faceplate dash check` passed all six panels on real data. Not run live: a board drawn by Faceplate for a job, since its y/N is the owner's.
+  - Job boards are optional. Ask in chat or use `stampede new --file ask.md --dashboard` for [panels tailored to the job](../skills/fleet/references/dashboard.md). Open a board later with `stampede dashboard <job>`. The [client suite](CLIENTS.md) checks default and requested starts across all backends. Tested with the unit suite, and by hand on 18 Dec 2026 in a scratch job: the job as text with no Faceplate, its `--json` document, and `faceplate dash check` of the written board and of every snippet in the lead's step, on real `gh` output. The lead of a real job fitted its own board the same day, adding a pull request's state and checks, and `faceplate dash check` passed all six panels on real data. Not run live: a board drawn by Faceplate for a job, since its y/N is the owner's.
   - Not built yet: actions on the board (answering a question, opening a job's pane). A gate's yes stays where the job asked it.
 - **Model policy:** `lead.allow` and `lead.forbid` check new leads and TUI or Core relay lead restarts. `stampede start` applies optional worker model and effort limits across backends. Queued native workers use the policy in force at launch. On the TUI and both Core paths, reopen checks agents it would relaunch before any restart. Local tests use fake Herdr and Core. Live checks remain open.
 - **Models:** Codex leads default to GPT-6.3 Astra. The review, design and QA roles default to GPT-6.2 Astra.

@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_core import CoreCase, ROOT
 from test_core_relay import core_socket
 
-RELAY = ROOT / 'skills/grokbot-herdr/scripts'
+RELAY = ROOT / 'skills/grokbot-stampede/scripts'
 
 
 class NativeCase(CoreCase):
@@ -292,13 +292,13 @@ class Flush(NativeCase):
 class ReopenSnapshot(NativeCase):
     def test_a_native_job_hands_over_to_fleet_job_snapshot(self):
         tree = self.root / 'checkout/skills'
-        (tree / 'grokbot-herdr/scripts').mkdir(parents=True)
-        (tree / 'herdr-fleet/scripts').mkdir(parents=True)
-        shutil.copy(RELAY / 'herdr-reopen-snapshot', tree / 'grokbot-herdr/scripts')
-        fleet = tree / 'herdr-fleet/scripts/fleet-job'
+        (tree / 'grokbot-stampede/scripts').mkdir(parents=True)
+        (tree / 'fleet/scripts').mkdir(parents=True)
+        shutil.copy(RELAY / 'herdr-reopen-snapshot', tree / 'grokbot-stampede/scripts')
+        fleet = tree / 'fleet/scripts/fleet-job'
         fleet.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > {self.root / "snap"}\nexit 7\n')
         fleet.chmod(0o755)
-        result = subprocess.run([sys.executable, str(tree / 'grokbot-herdr/scripts/herdr-reopen-snapshot'), self.key, str(self.jd)],
+        result = subprocess.run([sys.executable, str(tree / 'grokbot-stampede/scripts/herdr-reopen-snapshot'), self.key, str(self.jd)],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertEqual((self.root / 'snap').read_text().splitlines(), ['snapshot', str(self.jd)])

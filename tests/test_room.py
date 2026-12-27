@@ -3,7 +3,7 @@ import json, os, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'skills/fleet/scripts'))
 from stampede import agents as agents_, room as room_  # noqa: E402
 
 BRIEF = '## Goal\nRethink the checkout.\n'

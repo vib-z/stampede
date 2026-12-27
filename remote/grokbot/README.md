@@ -10,7 +10,7 @@ A Grok Bot is an agent with a computer of its own. It reaches your machine over 
   - [webhook.md](webhook.md): events reach the bot, so it never polls.
   - [send.md](send.md): how the bot prompts an agent.
 - Then, once per owner, ask their default preferences and save them ([below](#the-owners-preferences)).
-- Then, for every job, follow the [grokbot-herdr](../../skills/grokbot-herdr/SKILL.md) skill exactly: connect, health check, own workspace, tag, start the lead, end the turn, act on events.
+- Then, for every job, follow the [grokbot-stampede](../../skills/grokbot-stampede/SKILL.md) skill. Check the requested backend. Tag your workspace on the Herdr TUI, or set `HERDR_EVENTS_OWNER` on Herdr Core and Rex. Start the lead and act on events.
 - Questions for the owner go to the owner in chat, never into a pane.
 - Touch only the workspaces, tabs and panes the bot made.
 - When the job ends, leave it open and ask before closing anything.
@@ -39,6 +39,6 @@ ssh <host> 'stampede setup --json --pstack yes --review each --yes'  # after the
 - One job that is not coding work: add `--set dev.pstack=false` to its `stampede new`.
 
 ## Run
-Give the bot the skill: [skills/grokbot-herdr/SKILL.md](../../skills/grokbot-herdr/SKILL.md) (its Steps are the per-job steps), with [fleet](../../skills/herdr-fleet/SKILL.md) beside it for the rules after the hand-off.
+Give the bot the skill: [skills/grokbot-stampede/SKILL.md](../../skills/grokbot-stampede/SKILL.md) (its Steps are the per-job steps), with [fleet](../../skills/fleet/SKILL.md) beside it for the rules after the hand-off.
 
 `<host>` is the SSH alias from [ssh.md](ssh.md). The rules every front door follows: [README.md](../README.md). The gates: [Safety](../../docs/SAFETY.md).

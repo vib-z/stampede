@@ -47,14 +47,14 @@ On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `--
 
 ## What always needs the owner's yes
 
-Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
+Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
 
 - Chats use `approve-gate` for approval or [build feedback](docs/SAFETY.md#review-a-build).
 - A job started locally: the owner answers through `ask.command` (the phone by default), so it must work before the first gate.
 
 ## Go deeper
 
-- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
-- A bot over SSH: [skills/grokbot-herdr](skills/grokbot-herdr/SKILL.md). Showing the plan first: [skills/share-plan](skills/share-plan/SKILL.md)
+- Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [fleet](skills/fleet/SKILL.md), on Core [core.md](skills/fleet/references/core.md)
+- A bot over SSH: [skills/grokbot-stampede](skills/grokbot-stampede/SKILL.md). Showing the plan first: [skills/share-plan](skills/share-plan/SKILL.md)
 - Commands: [docs/CLI.md](docs/CLI.md). Changing stampede: [AGENTS.md](AGENTS.md). The rest: [README.md](README.md)
 - `.ignore` keeps `film/`, `site/`, `assets/` and eval runs out of ripgrep.

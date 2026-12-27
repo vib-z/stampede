@@ -1,0 +1,88 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" idle"
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" working"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" blocked:kind=permission"
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" working"
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" working"
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" done"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "name": "stampede-status",
+            "timeout": 5000,
+            "command": "/bin/sh \"${extensionPath}${/}status.sh\" clear"
+          }
+        ]
+      }
+    ]
+  }
+}

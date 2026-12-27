@@ -5,6 +5,7 @@ description: Use only when the owner explicitly asks to see or approve the plan 
 
 # Share the plan
 
+Resolve this folder's symlink before following relative links.
 For: a job whose owner asked to see the plan before any helper starts.
 Use only on that ask; otherwise the lead plans and goes.
 
@@ -21,9 +22,9 @@ Use only on that ask; otherwise the lead plans and goes.
 
 - Only the owner's yes to the plan they saw approves it: never "ok", "go", or a yes to a summary.
 - In a front-door or a bot's job, `approve` refuses an item whose plan is not `plan.md` as it stands or changed since it was delivered, or that never reached the owner's side (`stampede wait` has not handed it on; the bot's post was not queued), and refuses to run inside Herdr or Rex.
-- Approval covers the helpers, agents and models in the plan. Every gate is still asked when reached: [gates.md](../herdr-fleet/references/gates.md).
+- Approval covers the helpers, agents and models in the plan. Every gate is still asked when reached: [gates.md](../fleet/references/gates.md).
 
 ## Read when
 
-- The lead's side of a review job: [front-door.md](../herdr-fleet/references/front-door.md).
+- The lead's side of a review job: [front-door.md](../fleet/references/front-door.md).
 - The command's output and exit codes: [docs/CLI.md](../../docs/CLI.md).

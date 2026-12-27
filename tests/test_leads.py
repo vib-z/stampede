@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(ROOT / 'skills/fleet/scripts'))
 from stampede import agents as agents_, leads as leads_  # noqa: E402
 
 READ = ('hermes', 'grok', 'gemini', 'kimi')  # the CLIs whose prompt stampede reads, besides Claude and Codex
@@ -104,8 +104,8 @@ class Readers(unittest.TestCase):
 
 
 class GeminiStatus(unittest.TestCase):
-    """skills/herdr-fleet/gemini-status: the Gemini extension its owner links to give a Gemini lead a status."""
-    FOLDER = ROOT / 'skills/herdr-fleet/gemini-status'
+    """skills/fleet/gemini-status: the Gemini extension its owner links to give a Gemini lead a status."""
+    FOLDER = ROOT / 'skills/fleet/gemini-status'
 
     def test_each_event_reports_its_state(self):
         hooks = json.loads((self.FOLDER / 'hooks/hooks.json').read_text())['hooks']

@@ -7,7 +7,7 @@ Date: 21 Oct 2026. Status: approved by the owner as a design; not built.
 ## Where it lives
 
 The owner's decisions, 21 Oct 2026:
-- **Home: the owner's private skills,** the ones the owner already uses every day and gives to Grok Bot: `herdr-fleet` runs the job and `grokbot-herdr` is the bot's front door. `fleet-plan`, with its HTML page and lanes table, was never used, so it is left out: the lead writes the plan itself as a short `plan.md`. The lean version folds into them: they gain the few pieces below that the runs proved (hook wakes, non-blocking questions, the handoff, the fixes), and a new small skill, `share-plan`, shows that `plan.md` only when the owner asks. (Naming these skills here is the owner's call of 21 Oct 2026, overriding the repo's no-private-skill-names rule for this design.)
+- **Home: the owner's private skills,** the ones the owner already uses every day and gives to Grok Bot: `fleet` runs the job and `grokbot-stampede` is the bot's front door. `fleet-plan`, with its HTML page and lanes table, was never used, so it is left out: the lead writes the plan itself as a short `plan.md`. The lean version folds into them: they gain the few pieces below that the runs proved (hook wakes, non-blocking questions, the handoff, the fixes), and a new small skill, `share-plan`, shows that `plan.md` only when the owner asks. (Naming these skills here is the owner's call of 21 Oct 2026, overriding the repo's no-private-skill-names rule for this design.)
 - **Stampede becomes the public version** of those skills afterwards: the same content without anything personal, plus its README, install and config.
 - **Plan and go by default.** The lead plans and then executes at once. It shares the plan and waits only when the owner explicitly asks to see it ("share the plan first"). That ask is its own small skill, `share-plan`, which the other skills name in one line; without the ask it never loads. Gates (merges, spending, sending, publishing, closing) still wait for the owner's own yes either way.
 
@@ -133,7 +133,7 @@ Plan approval is not a gate: it lets the lead work inside the job's own folder a
 
 ## Herdr Core (29 Oct 2026)
 
-A job can also run on Herdr Core (`hc`), the owner's call per job (`stampede new --core`). The flow above holds: the job folder, the plan, briefs, the agents' hooks, the inbox and gates. What Core changes: agents are Core terminals bound by address in `core.json`, with one launch per agent; the brief is each agent's first prompt; a follower per job, `herdr-event-core`, reports every worker's block, error and exit; only the recorded yes passes a gate; and `reopen.sh` starts only what is gone. The lead's playbook: [core.md](../../../skills/herdr-fleet/references/core.md).
+A job can also run on Herdr Core (`hc`), the owner's call per job (`stampede new --core`). The flow above holds: the job folder, the plan, briefs, the agents' hooks, the inbox and gates. What Core changes: agents are Core terminals bound by address in `core.json`, with one launch per agent; the brief is each agent's first prompt; a follower per job, `herdr-event-core`, reports every worker's block, error and exit; only the recorded yes passes a gate; and `reopen.sh` starts only what is gone. The lead's playbook: [core.md](../../../skills/fleet/references/core.md).
 
 ## Not in this round
 

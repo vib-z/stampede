@@ -178,8 +178,8 @@ def update():
 
 HELP = '''usage: stampede update [--check]
 
-Update this checkout to the latest release: fast-forward a clean checkout on main, then run install.sh again. It never
-overwrites a local file; a Herdr plugin install names herdr plugin update instead.
+Update this checkout to the latest release: fast-forward a clean checkout on main, then run install.sh again to link
+new skills and their aliases. It never overwrites a local file; a Herdr plugin install names herdr plugin update instead.
 
 options:
   -h, --help  show this help message and exit

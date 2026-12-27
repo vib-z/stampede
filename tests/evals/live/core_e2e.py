@@ -29,7 +29,7 @@ import record  # noqa: E402
 import hc_contract  # noqa: E402
 
 ROOT = EVALS.parents[1]
-FOLLOWER = ROOT / 'skills/grokbot-herdr/scripts/herdr-event-core'
+FOLLOWER = ROOT / 'skills/grokbot-stampede/scripts/herdr-event-core'
 AGENT = HERE / 'core_agent.py'
 DARWIN = platform.system() == 'Darwin'
 BOT = 'evalbot'

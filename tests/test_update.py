@@ -137,7 +137,7 @@ class Check(unittest.TestCase):
         (home / '.local/bin/herdr').write_text('#!/bin/bash\necho {}\n')  # never the real Herdr
         (home / '.local/bin/herdr').chmod(0o755)
         self.release('v99.0.0')
-        out = subprocess.run([str(ROOT / 'skills/grokbot-herdr/scripts/herdr-doctor')], capture_output=True, text=True,
+        out = subprocess.run([str(ROOT / 'skills/grokbot-stampede/scripts/herdr-doctor')], capture_output=True, text=True,
                              timeout=60, env={**self.env, 'HOME': str(home), 'FLEET_TRUST_ROOT': str(home)})
         self.assertIn(f'warn stampede 99.0.0 is out, this is {VERSION}: run stampede update\n', out.stdout)
         self.assertNotIn('PROBLEM stampede', out.stdout)
@@ -312,6 +312,53 @@ class Update(unittest.TestCase):
     def update(self, where, *args, **env):
         return subprocess.run([sys.executable, '-I', str(where / 'scripts/stampede_update.py'), *args],
                               env={**os.environ, **GIT_ENV, **env}, capture_output=True, text=True, timeout=60)
+
+    def test_skill_rename_updates_an_install_from_the_old_layout(self):
+        home = self.dir / 'home'
+        commands = home / '.local/bin'
+        commands.mkdir(parents=True)
+        aliases = {'herdr-fleet': 'fleet', 'grokbot-herdr': 'grokbot-stampede'}
+        paths = {'herdr-fleet': ('scripts/fleet-job', 'references/gates.md', 'scripts/stampede/base.py'),
+                 'grokbot-herdr': ('scripts/herdr-send', 'scripts/herdr-platform', 'references/relay.md')}
+        for skill, files in paths.items():
+            for name in ('SKILL.md', *files):
+                path = self.origin / 'skills' / skill / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('old')
+        shutil.copy(ROOT / 'scripts/stampede', self.origin / 'scripts')
+        self.git(self.origin, 'add', '.')
+        self.git(self.origin, 'commit', '-qm', 'old skill layout')
+        self.git(self.clone, 'pull', '--ff-only')
+        for app in ('.claude', '.codex'):
+            skills = home / app / 'skills'
+            skills.mkdir(parents=True)
+            for old in aliases:
+                (skills / old).symlink_to(self.clone / 'skills' / old)
+        for command, target in {'stampede': 'scripts/stampede', 'fleet-job': 'skills/herdr-fleet/scripts/fleet-job',
+                                'herdr-send': 'skills/grokbot-herdr/scripts/herdr-send'}.items():
+            (commands / command).symlink_to(self.clone / target)
+
+        shutil.rmtree(self.origin / 'skills')
+        shutil.copytree(ROOT / 'skills', self.origin / 'skills', symlinks=True, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copy(ROOT / 'install.sh', self.origin)
+        self.git(self.origin, 'add', '.')
+        self.git(self.origin, 'commit', '-qm', 'rename skills')
+        env = dict(os.environ, **GIT_ENV, HOME=str(home), STAMPEDE_NO_UPDATE_CHECK='1')
+        for key in ('XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'REX', 'REX_BIN_DIR'):
+            env.pop(key, None)
+        out = subprocess.run([str(commands / 'stampede'), 'update'], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for old, new in aliases.items():
+            for app in ('.claude', '.codex'):
+                for skill in (old, new):
+                    entry = home / app / 'skills' / skill / 'SKILL.md'
+                    self.assertIn(f'name: {skill}\n', entry.read_text())
+            for name in paths[old]:
+                self.assertTrue((self.clone / 'skills' / old / name).samefile(self.clone / 'skills' / new / name))
+        self.assertTrue(commands.joinpath('herdr-send').samefile(self.clone / 'skills/grokbot-stampede/scripts/herdr-send'))
+        for name in ('stampede', 'fleet-job'):
+            check = subprocess.run([str(commands / name), '--help'], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(check.returncode, 0, check.stderr)
 
     def test_a_clean_main_fast_forwards_and_reinstalls(self):
         out = self.update(self.clone)

@@ -8,7 +8,7 @@ Every message to an agent goes through one helper that makes sure it landed.
 - On a failure, read the screen once before any resend.
 - Never send an interrupt to an idle Codex: on an empty prompt it quits.
 - Prompt only agents in the bot's own workspace, never the focused pane.
-- Never type a gate's yes into a pane. Use `stampede approve-gate` over plain SSH for approval or [build feedback](../../skills/grokbot-herdr/references/relay.md#build-replies).
+- Never type a gate's yes into a pane. Use `stampede approve-gate` over plain SSH for approval or [build feedback](../../skills/grokbot-stampede/references/relay.md#build-replies).
 
 ## Run
 ```bash
@@ -31,8 +31,8 @@ herdr-send <agent> "/exit"                               # Claude and Hermes; Co
 | `FAILED <agent> (the text stayed in its prompt through 3 Enter; cleared it with ctrl+c, ...)` | the text never went in, so it was cleared; send it again; exit 1 |
 | `FAILED <agent> (...: read it with herdr agent read <agent> before any resend)` or `(status before: ..., now: ...; ...)` | it cannot tell whether the prompt went in, or another text is in the prompt; read the screen before any resend; exit 1 |
 
-On Herdr Core there is no `herdr-send`: pass the owner's words with `stampede tell <job dir> lead "..."` (it runs `hc send` to the lead), and read the lead or a helper with `hc read <address>`; never type into a helper ([core.md](../../skills/herdr-fleet/references/core.md)).
+On Herdr Core there is no `herdr-send`: pass the owner's words with `stampede tell <job dir> lead "..."` (it runs `hc send` to the lead), and read the lead or a helper with `hc read <address>`; never type into a helper ([core.md](../../skills/fleet/references/core.md)).
 
 On Rex there is no `herdr-send` for a bot either: pass the owner's words with `stampede tell <job dir> lead "..."` (the lead's inbox file). A tell to a Codex worker keeps `herdr-send`'s rules ([REX.md](../../docs/REX.md#telling-an-agent)).
 
-`SUBMITTED` means the agent admitted the message, not that it has acted on it; wait for its report. Usage errors exit 2. How each CLI behaves: [clis.md](../../skills/herdr-fleet/references/clis.md).
+`SUBMITTED` means the agent admitted the message, not that it has acted on it; wait for its report. Usage errors exit 2. How each CLI behaves: [clis.md](../../skills/fleet/references/clis.md).

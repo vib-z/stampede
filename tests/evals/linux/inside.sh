@@ -45,8 +45,8 @@ nohup herdr server >"$HOME/herdr-server.log" 2>&1 &
 for _ in $(seq 60); do herdr status 2>/dev/null | grep -q 'status: running' && break; sleep 0.5; done
 herdr status | grep -E 'status|version' | head -4
 hc server start --json >"$HOME/hc-start.log" 2>&1 || true
-for _ in $(seq 40); do "$SRC/skills/grokbot-herdr/scripts/herdr-event-core" --alive && break; sleep 0.5; done
-"$SRC/skills/grokbot-herdr/scripts/herdr-event-core" --alive && echo "core evals answers" || echo "core evals does not answer (see hc-start.log)"
+for _ in $(seq 40); do "$SRC/skills/grokbot-stampede/scripts/herdr-event-core" --alive && break; sleep 0.5; done
+"$SRC/skills/grokbot-stampede/scripts/herdr-event-core" --alive && echo "core evals answers" || echo "core evals does not answer (see hc-start.log)"
 EXTRA=${EVAL_EXTRA_JSON:-{\}}
 rc=0
 if [ "$ONLY" = all ] || [ "$ONLY" = install ]; then

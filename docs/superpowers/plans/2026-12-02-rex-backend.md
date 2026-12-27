@@ -4,7 +4,7 @@
 
 **Goal:** `stampede` runs a job on Rex as a fourth backend, `rex`, as [the spec](../specs/2026-12-02-rex-backend-design.md) says.
 
-**Architecture:** One new module, `skills/herdr-fleet/scripts/stampede/rex.py`, holds every `rex` call (sessions, panes, status, screen, the send rules). The existing commands branch on `job_.backend(job) == 'rex'` where Rex differs, as they do for `core` and `native`. A fake `rex` (`tests/fake_rex.py`) answers every call in the tests.
+**Architecture:** One new module, `skills/fleet/scripts/stampede/rex.py`, holds every `rex` call (sessions, panes, status, screen, the send rules). The existing commands branch on `job_.backend(job) == 'rex'` where Rex differs, as they do for `core` and `native`. A fake `rex` (`tests/fake_rex.py`) answers every call in the tests.
 
 **Tech Stack:** Python 3.9+ stdlib, bash (`herdr-doctor`), the `rex` CLI. No new dependency.
 
@@ -18,7 +18,7 @@ Run every test with `python3 -m unittest discover tests` (and the Xcode Python 3
 |---|---|
 | `tests/fake_rex.py` | new: a fake `rex` (state in `FAKE_REX/state.json`, every call a JSON line in `FAKE_REX/calls`) |
 | `tests/test_rex.py` | new: the backend's unit tests (inside check, send rules, new, start, tell, gates, finish, refusals) |
-| `skills/herdr-fleet/scripts/stampede/rex.py` | new: `rex()`, `RexError`, `status`, `focused`, `screen`, `open_session`, `open_pane`, `wait_started`, `send`, `lead_alive`, `card` |
+| `skills/fleet/scripts/stampede/rex.py` | new: `rex()`, `RexError`, `status`, `focused`, `screen`, `open_session`, `open_pane`, `wait_started`, `send`, `lead_alive`, `card` |
 | `herdrapi.py` | `inside_herdr`: `REX_BLOCK`, and ancestors named `rex` or `Rex` |
 | `job.py` | `backend()` returns `rex`; `rex_state` / `rex_bind` for `<job>/rex.json` |
 | `settings.py`, `setup.py`, `cli.py` (config set help) | `backend` takes `rex` |
@@ -26,10 +26,10 @@ Run every test with `python3 -m unittest discover tests` (and the Xcode Python 3
 | `agents.py` | `lead_brief(..., rex=session)`: the Rex lead brief |
 | `owner.py` | `tell`, `lead_alive`, `lead_card`, `ask`, `ask_gate`, `pane_yes`, `approve_gate`, `approve`, `finish` on Rex |
 | `tui.py` | `wakes()` false on Rex |
-| `grokbot-herdr/scripts/herdr-doctor`, `doctor.py` | `--rex`, `rex_checks`, `ok backend ...,rex` |
+| `grokbot-stampede/scripts/herdr-doctor`, `doctor.py` | `--rex`, `rex_checks`, `ok backend ...,rex` |
 | `tests/test_clients.py`, `tests/clients_run.py` | `rex` in `WORKERS`, `REFUSED`, `LEADS`; client `rex-chat`; Rex play steps and checks; findings F19, F20 |
 | `tests/test_doctor.py`, `tests/test_choices.py` | the doctor's Rex lines; `backend` choices |
-| docs | `docs/REX.md` (new), CLIENTS, STATUS, REFERENCE, CONFIGURE, CLI, CLI-JSON, SAFETY, TROUBLESHOOT, GUIDE, SETUP, USING.md, config.example, CHANGELOG, README (Read more), `skills/stampede/SKILL.md`, `skills/herdr-fleet/SKILL.md`, `skills/herdr-fleet/references/rex.md` (new) |
+| docs | `docs/REX.md` (new), CLIENTS, STATUS, REFERENCE, CONFIGURE, CLI, CLI-JSON, SAFETY, TROUBLESHOOT, GUIDE, SETUP, USING.md, config.example, CHANGELOG, README (Read more), `skills/stampede/SKILL.md`, `skills/fleet/SKILL.md`, `skills/fleet/references/rex.md` (new) |
 
 ## Task 1: the fake Rex
 
@@ -54,7 +54,7 @@ State (`FAKE_REX/state.json`): `{"server": true, "sessions": {sid: {"label", "ac
 
 ## Task 2: `rex.py`, the calls and the send rules
 
-**Files:** Create `skills/herdr-fleet/scripts/stampede/rex.py`; Test: `tests/test_rex.py`
+**Files:** Create `skills/fleet/scripts/stampede/rex.py`; Test: `tests/test_rex.py`
 
 ```python
 class RexError(RuntimeError):  # code: the rex CLI's exit status (3 not found, 4 no server)
@@ -125,7 +125,7 @@ Send rules, each a test in `test_rex.Send` against the fake:
 
 ## Task 8: the health check
 
-**Files:** `skills/grokbot-herdr/scripts/herdr-doctor`, `doctor.py`, `cli.py` (doctor `--rex`); Test: `tests/test_doctor.py`
+**Files:** `skills/grokbot-stampede/scripts/herdr-doctor`, `doctor.py`, `cli.py` (doctor `--rex`); Test: `tests/test_doctor.py`
 
 - [ ] Tests with a fake `rex`: usable → `ok rex 0.1.0-preview.25 (API 24)` and `ok backend ...,rex`; older version, older API, no server (exit 4) → `PROBLEM` with `--rex`, `warn` beside a usable backend; no `rex` and no `--rex` → no Rex line; `--rex` and no `rex` → `PROBLEM rex not found: ... set REX ...`.
 - [ ] Implement `rex_checks`, `--rex`, `REX_MIN=0.1.0-preview.25 REX_API_MIN=24`; the "one usable is enough" rule counts every checked backend.
@@ -142,7 +142,7 @@ Send rules, each a test in `test_rex.Send` against the fake:
 ## Task 10: docs and playbooks
 
 - [ ] `docs/REX.md`; README Read more line; USING.md; GUIDE front door row; SETUP, CONFIGURE (`backend`, `REX`), CLI (`new --rex`, `start --tab/--cwd` on Rex, `doctor --rex`), CLI-JSON (`backend: rex`), SAFETY, TROUBLESHOOT, REFERENCE (rex.py, herdr-doctor flags), STATUS, CHANGELOG, config.example.
-- [ ] `skills/herdr-fleet/references/rex.md` (the lead on Rex) linked from `skills/herdr-fleet/SKILL.md`; `skills/stampede/SKILL.md` start line for Rex.
+- [ ] `skills/fleet/references/rex.md` (the lead on Rex) linked from `skills/fleet/SKILL.md`; `skills/stampede/SKILL.md` start line for Rex.
 - [ ] `python3 -m unittest discover tests` and `gh api markdown` renders of changed pages.
 
 ## Task 11: live run, review, PR

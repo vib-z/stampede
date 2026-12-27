@@ -7,12 +7,12 @@ from unittest import mock
 os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'skills/herdr-fleet/scripts'
+SCRIPTS = ROOT / 'skills/fleet/scripts'
 sys.path.insert(0, str(SCRIPTS))
 from stampede import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, owner as owner_, hooks as hooks_, relay as relay_, cli as cli_, settings as settings_
 
 FAKE_HC = ROOT / 'tests/fake_hc.py'
-SNAPSHOT = ROOT / 'skills/grokbot-herdr/scripts/herdr-reopen-snapshot'
+SNAPSHOT = ROOT / 'skills/grokbot-stampede/scripts/herdr-reopen-snapshot'
 SHA = 'a' * 40
 LEAD = 'lead-fix-login-bug'
 
@@ -431,7 +431,7 @@ class CoreNew(CoreCase):
         self.assertEqual(self.option(relay, '--name'), 'relay-' + key[3:])
         launch = lambda run: {'stampede.launch': self.entries(self.job)[self.labels(run)['stampede.agent']]['launch']}  # each launch's own
         self.assertEqual(self.labels(relay), {'stampede.job': key, 'stampede.agent': 'relay-' + key[3:], 'stampede.role': 'relay', **launch(relay)})
-        self.assertEqual(self.program(relay)[-2:], [str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-core'), str(job)])
+        self.assertEqual(self.program(relay)[-2:], [str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-core'), str(job)])
         session = job_.agent_rows(job)[LEAD]['session']
         self.assertEqual(self.labels(lead), {'stampede.job': key, 'stampede.agent': LEAD, 'stampede.role': 'lead',
                                              'stampede.session': session, **launch(lead)})

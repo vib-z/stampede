@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'tests'))
 # name: its front-door row in docs/GUIDE.md (None: not a front door there yet), where it runs (inside Herdr, outside it, over ssh,
 # or in a Rex pane),
 # the backends it can start. A bot also names its slug (its route, and the owner of its jobs) and how it makes a TUI job
-# its own: the workspace's owner tag (grokbot-herdr, Step 3) or HERDR_EVENTS_OWNER at new. On Core and Rex there is no
+# its own: the workspace's owner tag (grokbot-stampede, Step 4) or HERDR_EVENTS_OWNER at new. On Core and Rex there is no
 # workspace to tag, so every bot sets HERDR_EVENTS_OWNER there. The backends: tui (the Herdr TUI), core (Herdr Core's
 # relay path, new --core --relay), native (a Core-native job, new --core: docs/CORE-NATIVE.md) and rex (Rex, new --rex:
 # docs/REX.md).
@@ -293,14 +293,14 @@ class Outcomes(unittest.TestCase):
                 brief = job.lead_brief()
                 self.assertIn('After an approved deploy, run a smoke check and the full test suite', brief)
                 if job.backend != 'native':
-                    self.assertIn('fleet (skill ID herdr-fleet)', brief)
+                    self.assertIn('follow the fleet skill', brief)
                 self.assertIn(f'"dashboard", {json.dumps(str(job.job))}, "--json"]', (job.job / 'dashboard.toml').read_text())
                 self.assertIn('references/dashboard.md', brief)
                 self.assertNotIn('pstack is not installed', self.step(job, 'new')[2])
                 if job.lead_kind == 'hermes' and (job.on_rex or job.on_core):  # any agent whose CLI is on PATH
                     if job.on_rex:
                         self.assertIn(f'{Job.LEAD}\thermes\t', (job.job / 'agents.tsv').read_text())
-                        self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
+                        self.assertIn(str(ROOT / 'skills/fleet/SKILL.md'), brief)
                     else:
                         (lead,) = [r for r in job.calls('run') if job.labels(r).get('stampede.role') == 'lead']
                         self.assertEqual(job.labels(lead)['stampede.kind'], 'hermes')
@@ -312,7 +312,7 @@ class Outcomes(unittest.TestCase):
                     self.assertTrue(any(c.startswith(f'agent prompt {Job.LEAD} {pointer}') for c in job.herdr_calls()), 'typed once it is ready')
                     self.assertEqual(job.inbox(), '', 'never left in its inbox')
                     self.assertIn('fleet-job types each new line of', brief)
-                    self.assertIn(str(ROOT / 'skills/herdr-fleet/SKILL.md'), brief)
+                    self.assertIn(str(ROOT / 'skills/fleet/SKILL.md'), brief)
                     self.assertNotIn('poteto-mode', brief, 'pstack is for Claude and Codex')
                     continue
                 command = {'claude': '/pstack:poteto-mode', 'codex': '$pstack:poteto-mode'}[job.lead_kind]  # pstack is there
@@ -852,7 +852,7 @@ class Outcomes(unittest.TestCase):
 
     @unittest.expectedFailure
     def test_f6_a_phone_card_names_its_job(self):
-        """F6: a card on the phone carries the question and --source herdr-fleet, but no job, so with several jobs open
+        """F6: a card on the phone carries the question and --source fleet, but no job, so with several jobs open
         the owner tells their cards apart by the question alone."""
         job = self.card_from_a_tui_pane()
         self.assertRegex(job.asked() or job.moshi(), rf'\b{Job.NAME}\b', 'the card names its job')

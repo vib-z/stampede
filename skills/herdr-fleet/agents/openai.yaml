@@ -1,3 +1,3 @@
 interface:
-  display_name: "fleet"
-  short_description: "Lead a stampede job on Herdr, Rex or Herdr Core"
+  display_name: "herdr-fleet"
+  short_description: "Compatibility alias for fleet"

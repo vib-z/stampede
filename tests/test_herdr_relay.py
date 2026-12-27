@@ -1,11 +1,11 @@
-"""grokbot-herdr's relay scripts (B1 one event per turn, B2 Codex helper turns, B3 owner tags, B10 outage,
+"""grokbot-stampede's relay scripts (B1 one event per turn, B2 Codex helper turns, B3 owner tags, B10 outage,
 B12 an open job) on sample
 payloads: runs scripts/test-relay.sh, which uses a throwaway HOME with fake herdr and curl (stdlib)."""
 import subprocess
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-herdr/scripts/test-relay.sh'
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-stampede/scripts/test-relay.sh'
 
 
 class HerdrRelay(unittest.TestCase):

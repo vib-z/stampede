@@ -8,11 +8,11 @@ Every command with its flags, the status words it prints (`STARTED`, `QUEUED`, `
 
 Every command an agent runs takes `--json` and prints one JSON object instead (`ok`, `command`, `status` and the facts the line names, or `error` and `retry` for a refusal), with the same exit code: [docs/CLI-JSON.md](CLI-JSON.md).
 
-The command lists itself too: `stampede --help`, and `stampede <command> --help` for each one's flags and an example. `stampede` and `fleet-job` are the same command ([fleet_job.py](../skills/herdr-fleet/scripts/fleet_job.py), the entry; the [stampede package](../skills/herdr-fleet/scripts/stampede/) holds the commands, `stampede merge` and the hidden `stampede prepush` among them). In short: 0 done, 1 Herdr, Herdr Core or a program failed (or `doctor` found a `PROBLEM`), 2 a usage error or a refusal with its reason on one line, 3 `tell` queued behind a question card or `wait` timed out.
+The command lists itself too: `stampede --help`, and `stampede <command> --help` for each one's flags and an example. `stampede` and `fleet-job` are the same command ([fleet_job.py](../skills/fleet/scripts/fleet_job.py), the entry; the [stampede package](../skills/fleet/scripts/stampede/) holds the commands, `stampede merge` and the hidden `stampede prepush` among them). In short: 0 done, 1 Herdr, Herdr Core or a program failed (or `doctor` found a `PROBLEM`), 2 a usage error or a refusal with its reason on one line, 3 `tell` queued behind a question card or `wait` timed out.
 
 ## Helper scripts
 
-In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
+In [skills/grokbot-stampede/scripts/](../skills/grokbot-stampede/scripts/):
 
 | script | does | exit |
 |---|---|---|
@@ -21,7 +21,7 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 | `herdr-reopen-snapshot <ws> <job dir>` | reads the live workspace (read only) and writes `REOPEN.md` and `reopen.sh` in the job folder: the tabs holding the job's agents (from `agents.tsv`), never another's agent. Given a `--relay` job's `<hc-key>`, it writes that job's record from `agents.tsv` and `core.json` | 0, or 1 with the reason |
 | `<job>/reopen.sh` | recreates the workspace and resumes each agent's session; `--fresh` new sessions, `--prompt` re-sends the briefs, `--into <ws>` adds to an open workspace | 0, 2 a workspace with that label is open or policy refuses an agent, 3 a pane's folder is gone, 4 a tab did not open, 5 the new workspace could not be tagged for its bot, 64 usage |
 | `<job>/reopen.sh` (a Core job) | the same as `stampede reopen <job>`: brings back what is not live from `tree.json`, parents first, under the cap | as `stampede reopen` |
-| `<job>/reopen.sh` (a `--relay` job) | starts only what is not live, each once: the follower, the lead, then each worker; `--lead`, `--prompt` and `--fresh` as in [core-relay.md](../skills/herdr-fleet/references/core-relay.md#reopen) | 0, 1 a restart was not `STARTED`, 2 another caller is starting one, a folder is gone or policy refuses an agent, 3 the lead did not acknowledge a file |
+| `<job>/reopen.sh` (a `--relay` job) | starts only what is not live, each once: the follower, the lead, then each worker; `--lead`, `--prompt` and `--fresh` as in [core-relay.md](../skills/fleet/references/core-relay.md#reopen) | 0, 1 a restart was not `STARTED`, 2 another caller is starting one, a folder is gone or policy refuses an agent, 3 the lead did not acknowledge a file |
 | `herdr-doctor [--relay] [--tui\|--core\|--rex]` | read-only health check: `ok`, `warn`, `PROBLEM` lines; `-h` prints usage. It checks the stampede install and each backend that is installed (the Herdr TUI when `herdr` is on PATH, Herdr Core when `hc` is, Rex when its CLI is found, [The Rex CLI](REX.md#the-rex-cli)); one usable backend is enough, and `ok backend tui,core,rex` (or any of them) names where a job can run. `--tui`, `--core` or `--rex` checks that one only, each gap a `PROBLEM`. Rex: the CLI it used and where from (`ok rex at <path> (from <where>)`), API revision 24 or later (Rex 0.1.0-preview.25), and a server that answers. The event relay is checked when installed, or with `--relay`. It never starts a core or a Rex server | 0 ok, 1 a PROBLEM, 2 usage |
 | `herdr-events-owner <ws> [<bot>\|--clear]` | tags a workspace, or an open Herdr Core job's key `hc-<12 hex>` or Rex job's key `rex-<12 hex>`, with the bot its events go to (a Rex job's go to the bot in its `owner` file, whatever the tag says); `-h` prints usage | 0, or 2 refused |
 | `herdr-event-sweep` | run by the watchdog timer every 5 minutes: one look at the lead of each open Core job, and one `source` `hc` event per episode (`blocked`, `error`, `stale`, `dead`) ([remote/events-core.md](../remote/events-core.md#a-core-native-job-the-sweep)). `--alive` asks the selected core's socket for `hello`, never starting one; `--core-version` prints the running core's version; `--socket` prints its path | 0; `--alive` and `--core-version`: 0 up, 1 down; 2 usage |
@@ -35,7 +35,7 @@ In [skills/grokbot-herdr/scripts/](../skills/grokbot-herdr/scripts/):
 README.md  CHANGELOG.md  CONTRIBUTING.md  RELEASING.md  SECURITY.md  LICENSE  VERSION
 AGENTS.md  CLAUDE.md  SKILL.md  USING.md  config.example  install.sh  herdr-plugin.toml
 .github/                issue and pull request templates, workflows/ci.yml (macOS and Linux CI)
-skills/herdr-fleet/     fleet (SKILL.md), agents/openai.yaml (Codex display name),
+skills/fleet/           fleet (SKILL.md), agents/openai.yaml (Codex display name),
                         references/ (core.md for Core, core-relay.md for --relay, rex.md for Rex),
                         gemini-status/ (the Gemini extension that gives a Gemini lead a status),
                         scripts/fleet-job, fleet_job.py (the entry), fleet-watch.sh, and scripts/stampede/,
@@ -51,9 +51,11 @@ skills/herdr-fleet/     fleet (SKILL.md), agents/openai.yaml (Codex display name
                         (every key and its default), setup (stampede setup), pstack (pstack for coding jobs:
                         where each lead CLI has it, the brief's sentence, the line when it is missing);
                         core_native.py re-exports native
-skills/grokbot-herdr/   the bot front door: SKILL.md, scripts/ (herdr-send, herdr-trust, herdr-doctor,
+skills/grokbot-stampede/   the bot front door: SKILL.md, scripts/ (herdr-send, herdr-trust, herdr-doctor,
                         the relay, herdr-event-sweep: the Core sweep and probes,
                         herdr-event-core: a --relay job's follower, herdr-event-rex: the Rex watcher)
+skills/herdr-fleet/     alias for fleet, with links for existing callers
+skills/grokbot-herdr/   alias for grokbot-stampede, with links for existing callers
 skills/share-plan/      the plan review, on request
 skills/stampede/        the front door: "use stampede" in any chat starts a lead
 scripts/stampede        the command (also linked as fleet-job); answers --version and update
@@ -96,7 +98,8 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [docs/LINUX.md](LINUX.md) | stampede on Linux: what was verified and how, the install, the timers, what differs from macOS, the gaps |
 | [USING.md](../USING.md) | the one page an agent reads first to run a job: start it, the commands that follow, the job folder, the gates |
 | [SKILL.md](../SKILL.md) | the skill entry point, routing each role to its skill |
-| [fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for the [Herdr TUI](../skills/herdr-fleet/references/tui.md), [Herdr Core](../skills/herdr-fleet/references/core.md), [Rex](../skills/herdr-fleet/references/rex.md) and [Core relay](../skills/herdr-fleet/references/core-relay.md), with [failure modes](../skills/herdr-fleet/references/failure-modes.md) |
+| [fleet](../skills/fleet/SKILL.md) | the lead's playbook for the [Herdr TUI](../skills/fleet/references/tui.md), [Herdr Core](../skills/fleet/references/core.md), [Rex](../skills/fleet/references/rex.md) and [Core relay](../skills/fleet/references/core-relay.md), with [failure modes](../skills/fleet/references/failure-modes.md) |
+| [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) | how a bot starts and relays a job over SSH |
 | [docs/CLI.md](CLI.md) | every command: its flags, the status words it prints, and the exit codes |
 | [docs/CLI-JSON.md](CLI-JSON.md) | `--json`: the one object each command prints, its status values and facts |
 | [docs/CORE-NATIVE.md](CORE-NATIVE.md) | the shape of a Core job: the tree, labels, messages, events, the job folder and the commands, for a client that draws one |

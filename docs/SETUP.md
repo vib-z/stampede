@@ -53,8 +53,9 @@ stampede config set backend core     # optional: Herdr Core by default (the defa
 Then run the [health check](#health-check), set [your preferences](#your-preferences) with `stampede setup`, and do the [one-time settings](#unattended-agents). Read on here when the installer skips something, or to see what it changes.
 
 **What the installer does.** It makes links (pointers to files), so the files stay in this checkout (your copy of the stampede repo).
-- It links the four skills into `~/.claude/skills/` and `~/.codex/skills/`, each only when `~/.claude` or `~/.codex` exists. A skill is a set of instructions an agent reads. The four are `skills/stampede` (the front door, the part you talk to), [fleet](../skills/herdr-fleet/SKILL.md) (the lead's playbook, installed as `herdr-fleet`), `skills/grokbot-herdr` and `skills/share-plan`.
-- It links `scripts/stampede` (also as `fleet-job`, its first name) and every `skills/grokbot-herdr/scripts/herdr-*` helper into `~/.local/bin`.
+- It links four skills into `~/.claude/skills/` and `~/.codex/skills/` when the corresponding agent home exists. They are `stampede`, [fleet](../skills/fleet/SKILL.md), [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) and `share-plan`.
+- It also links two aliases. `herdr-fleet` opens `fleet` and `grokbot-herdr` opens `grokbot-stampede`. Each alias has its own name and points to the same instructions as the new skill.
+- It links `scripts/stampede` (also as `fleet-job`, its first name) and every `skills/grokbot-stampede/scripts/herdr-*` helper into `~/.local/bin`.
 - Your PATH (the list of folders your terminal looks in for commands) must hold `~/.local/bin`. If a bot will run stampede over SSH, set it for non-interactive SSH shells too.
 - On Linux, when the machine supports it, it sets up the event relay's schedule for its watchdog and flusher: two systemd timers, or one loop; and, for Rex jobs, the Rex watcher's systemd user service ([LINUX](LINUX.md#the-rex-watcher)). When `--replace` first saves an older unit file of stampede's, it prints `replaced <unit> (stampede's own unit; the old one is in <backup>)`. The rest: [LINUX, the event timers](LINUX.md#the-event-timers). On macOS you load them by hand ([watchdogs](../remote/watchdogs.md)).
 - When it finds the [Rex](REX.md) CLI and your settings file does not set `REX`, it adds one line, `REX='<path>'`, to `~/.config/stampede/config`, so any shell finds Rex ([The Rex CLI](REX.md#the-rex-cli)). It prints `saved REX=<path> in <file> (from <where>)`, or `skip saving REX: <why>` when it cannot (the file cannot be written, or would grow past what the scripts read); with `--dry-run`, `would save ...` takes the place of `saved ...`.
@@ -63,7 +64,7 @@ Then run the [health check](#health-check), set [your preferences](#your-prefere
 
 **Running it again** is safe.
 - A link already in place prints `ok`.
-- When you run it without `--replace` from a checkout Herdr manages (`<plugins>/github-installations/stampede-<id>/<N>-<M>/checkout`), a link to the same file in another `<N>-<M>/checkout` of that same install moves to this checkout, and prints `relinked`. With `--replace`, it backs that link up and replaces it instead. A clone relinks nothing.
+- When you run it without `--replace` from a checkout Herdr manages (`<plugins>/github-installations/stampede-<id>/<N>-<M>/checkout`), a link to the same file in another `<N>-<M>/checkout` of that same install moves to this checkout, and prints `relinked`. With `--replace`, it backs that link up and replaces it instead. A clone only relinks a helper that points to its own old `skills/grokbot-herdr/scripts/` path for that same command.
 - Anything else at that path prints `skip ... left as is (--replace backs it up and links)`. Your own copy of a skill or helper is never replaced.
 - If `~/.local/bin/stampede` still points elsewhere or is your own file, the final hint names that path and asks you to check `stampede --version`. It prints a command to preview a backup and replacement. The installer checks the path without running the kept command.
 
@@ -117,6 +118,8 @@ stampede never updates anything by itself. You update this way:
 |---|---|
 | a clone and `./install.sh` | `stampede update` |
 | `herdr plugin install vib-z/stampede` | `herdr plugin update stampede` (add `--yes` from a bot, a script or SSH) |
+
+If you pulled a clone with Git, run `./install.sh` in it to add `fleet` and `grokbot-stampede`. Restart your agent to refresh its skills. Existing links to `herdr-fleet`, `grokbot-herdr` and their scripts still work.
 
 **The daily check.** At most once a day, `stampede --version`, `stampede update --check` and `herdr-doctor` ask GitHub for the latest release.
 That is one request without a token, given 3 s in all (DNS, connect and the reply). The answer is kept for 24 h in `${XDG_CACHE_HOME:-~/.cache}/stampede/`. When a newer release is out, they print one line:
@@ -189,7 +192,7 @@ One usable backend is enough, and the last backend line names each usable one, s
 `--tui`, `--core` or `--rex` checks only that one, and each gap there is a `PROBLEM`; a bot runs that before a job on that backend. It also checks:
 - `herdr`, `jq`, `git` and `python3`, and the Herdr client and server versions;
 - `stampede --version` against the checkout's `VERSION`;
-- all four skill links, for each agent home folder that exists;
+- the four skills and two aliases in each agent home that exists. If only the old names are installed after a pull, it warns you to run `./install.sh` to add the new names. Old links keep working until then.
 - owner tags, worktrees and disk space;
 - for a GitHub-managed plugin, that `stampede` and the skill links point into the checkout `herdr plugin list --json` reports.
 
@@ -338,7 +341,7 @@ These two one-time steps let agents start and run without you visiting their pan
    - It marks the repo's main checkout trusted for Claude (`~/.claude.json`) and, when `~/.codex` exists, for Codex (`~/.codex/config.toml`).
    - Worktrees (extra working folders of the same repo) are covered.
    - It refuses a repo outside `FLEET_TRUST_ROOT` (default `~/code`).
-2. **Set Claude's settings** for auto mode and the lead's Herdr commands. Run the one command in [unattended-setup.md, The settings](../skills/herdr-fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) yourself, in a terminal.
+2. **Set Claude's settings** for auto mode and the lead's Herdr commands. Run the one command in [unattended-setup.md, The settings](../skills/fleet/references/unattended-setup.md#the-settings-claudesettingsjson-user-scope) yourself, in a terminal.
    - It adds the rules missing from `~/.claude/settings.json`, and makes the file when there is none.
    - It sets `skillOverrides["auto-mode-setup"]` to `off`, and keeps every other setting.
    - Before it changes the file, it saves a backup beside it, never over an older one.
@@ -452,4 +455,4 @@ Every other message, with its fix: [TROUBLESHOOT.md](TROUBLESHOOT.md).
 | `refused: there is no ~/code folder to trust repos under`, or `warn no ~/code (FLEET_TRUST_ROOT)` from `herdr-doctor` | the trust root (`FLEET_TRUST_ROOT`, default `~/code`) does not exist: create it or change the key |
 | `... not in the plugin checkout ...` from `herdr-doctor` | the links point at an old plugin checkout, which Herdr deletes at its next start: run the current one's installer ([Update](#update)) |
 | `stampede ask: the ask command is not installed (moshi-hook is not on PATH), so the owner could never answer: ...` (exit 2) | stampede asks nothing without `moshi-hook`. A Claude lead on the Herdr TUI asks on a question card in its pane instead, and you answer there. For questions on your phone, install Moshi or set `ask.command` (`FLEET_ASK_CMD`) |
-| a dialog at an agent's start | [unattended-setup.md](../skills/herdr-fleet/references/unattended-setup.md) and [failure-modes.md](../skills/herdr-fleet/references/failure-modes.md) |
+| a dialog at an agent's start | [unattended-setup.md](../skills/fleet/references/unattended-setup.md) and [failure-modes.md](../skills/fleet/references/failure-modes.md) |

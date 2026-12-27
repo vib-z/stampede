@@ -5,7 +5,7 @@ if, try, with or class body runs at load and counts as one; an import inside a f
 import ast, unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/herdr-fleet/scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/fleet/scripts'
 PACKAGE = SCRIPTS / 'stampede'
 LOWER = {'settings': set(), 'base': set(), 'out': set(), 'screen': set(), 'job': {'base', 'settings', 'screen'},
          'hcapi': {'base', 'job', 'settings', 'out'}, 'herdrapi': {'base'}, 'room': {'base', 'job'}}
