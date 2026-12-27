@@ -63,7 +63,7 @@ Each job has one state, in Faceplate's words:
 | state | when |
 |---|---|
 | `done` | `stampede finish` ran; its newest line is the summary. A gate it left open waits on nobody |
-| `blocked` | not finished, and a gate in the job has no recorded yes (`gates/<id>.json` with no `gates/<id>.approved`). A no is not written in the job folder, so a gate you refused stays here until the job finishes, even when the job asks again (a new gate) |
+| `blocked` | not finished, and a gate in the job has no recorded reply (`gates/<id>.json` with neither `.approved` nor `.feedback`). A no is not written in the job folder, so a gate you refused stays here until the job finishes, even when the job asks again (a new gate) |
 | `idle` | not finished, and nothing in the folder, or in its folders one level down, changed for a day |
 | `working` | any other job; its newest line is the last line of `inbox.log` |
 

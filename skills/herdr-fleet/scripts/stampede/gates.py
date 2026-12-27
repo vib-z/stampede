@@ -128,6 +128,11 @@ def skipped(why):
           'stampede merge still holds the merge gate', file=sys.stderr)
 
 
+def ask_usage(job, cmd):
+    return (f'{cmd} ask {job} --gate [--kind review|merge|push|push_default_branch|publish] --sha <commit> [--pr <n>] '
+            '"<the exact action>" (for a default branch push use --kind push_default_branch --target remote/branch)')
+
+
 def brief_text(job, cmd):
     """The lead's brief, on every backend: merge only with stampede merge, then which gates the owner switched off."""
     text = (f'Merge only with {cmd} merge {job} <pr> --sha <the reviewed commit> --review <the review report> --gate <gate>, never '
@@ -136,6 +141,13 @@ def brief_text(job, cmd):
             'recorded yes, never a typed one or your own card. Every review report, after every new commit (a rebase too), '
             'must carry Status: PASS or FINDINGS and Reviewed: <the full sha it reviewed> in its first 10 lines: put that in '
             'each review brief. ')
+    text += (f'Use the matching kind on an existing build gate only. Show "{owner_.BUILD_QUESTION}" with '
+             + ' / '.join(owner_.BUILD_OPTIONS.values()) + '. Ship is the existing yes. Read FEEDBACK and screenshots '
+             'on that gate. Choose the scope if omitted, without a follow-up. Quick means a fresh targeted-fix worker '
+             'and light tests only. Full means lead the work and run the full suite. Feedback alone never approves. '
+             'Only with a recorded after_checks go-ahead, run the required tests through '
+             f'{cmd} gate-ok {job} <gate> --sha <result> --check "<test command>" (repeat --check as needed). '
+             'Stop and tell the owner on failure. On APPROVED do only the named action at that SHA without asking again. ')
     gone = off(job)
     if gone:
         text += (f'The owner switched these gates off for this job: {", ".join(gone)}; those need no yes. Every other gate '
@@ -253,10 +265,24 @@ def merge(job, pr, sha, review, gate=None):
             'gate': gate if on else None}
 
 
-def ask_line(job, kind, sha, action, pr=None):
+def reply_commands(command, job_help):
+    p = command('approve-gate', 'Outside Herdr, record a yes or pass changes on the same gate.')
+    p.add_argument('job', help=job_help); p.add_argument('gate', help='gate id')
+    p.add_argument('--sha', required=True, help='original full commit id'); p.add_argument('--by', required=True, help='who answered')
+    p.add_argument('--digest', help='from the approve command the bot was handed')
+    p.add_argument('--changes', choices=('quick', 'full'), help='light targeted tests or the full suite')
+    p.add_argument('--feedback', help='owner notes or screenshot paths (without --changes the lead picks)')
+    p.add_argument('--after-checks', action='store_true', help='only for an explicit go-ahead in --feedback after passing checks')
+    p = command('gate-ok', 'Check approval for the exact commit the lead will act on.')
+    p.add_argument('job', help=job_help); p.add_argument('gate', help='gate id')
+    p.add_argument('--sha', required=True, help='the full commit id about to be acted on')
+    p.add_argument('--check', action='append', help='conditional reply only: run this test command without a shell (repeatable)')
+
+
+def ask_line(job, kind, sha, action, pr=None, target=None):
     """The stampede ask a refusal hands back, as one runnable line."""
     return shlex.join(['stampede', 'ask', str(job), '--gate', '--kind', kind, '--sha', sha, *(['--pr', str(pr)] if pr else []),
-                       action])
+                       *(['--target', target] if target else []), action])
 
 
 def default_branches(job, remote, url=None):
@@ -270,11 +296,12 @@ def default_branches(job, remote, url=None):
     return [head[len(prefix):]] if found.returncode == 0 and head.startswith(prefix) and head != prefix else ['main', 'master']
 
 
-def approved(job, sha, kind):
+def approved(job, sha, kind, target=None):
     """True when the job holds a gate of this kind approved at sha."""
     for path in sorted((Path(job) / 'gates').glob('*.json')):
         try:
-            if owner_.load_gate(job, path.stem).get('kind') != kind:
+            gate = owner_.load_gate(job, path.stem)
+            if gate.get('kind') != kind or gate.get('target', target) != target:
                 continue
             with contextlib.redirect_stdout(io.StringIO()):
                 owner_.gate_ok(job, path.stem, sha)
@@ -316,10 +343,10 @@ def prepush(remote, lines, env=None, url=None):
                 base_.append(job / 'gates.log', f'{stamp()} PUSH {sha} to {branch} without the push gate (off: {source})')
                 logged = True
             continue
-        if approved(job, sha, 'push_default_branch'):
+        if approved(job, sha, 'push_default_branch', f'{remote}/{branch}'):
             continue
         print(f'stampede prepush: a push of {sha} to {branch} needs the owner\'s yes. Ask it with the next line, then push '
-              'again once stampede gate-ok prints APPROVED:\n' + ask_line(job, 'push_default_branch', sha, f'push {sha} to {branch}'),
+              'again once stampede gate-ok prints APPROVED:\n' + ask_line(job, 'push_default_branch', sha, f'push to {branch}', target=f'{remote}/{branch}'),
               file=sys.stderr)
         return REFUSED
     return 0

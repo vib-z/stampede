@@ -117,7 +117,7 @@ A client that wants live changes follows Core: `hc events --label stampede.job=<
 | `front-door`, `outbox/`, `outbox.log` | the mark of a front-door job, and the items the lead posted for the owner (`outbox/.seen`: the last one `stampede wait` handed on) |
 | `queue/` | helper starts waiting for a free place under the cap, one `<time>-<name>.json` each, oldest first; `queue/dropped/` holds those whose parent was gone |
 | `asks/` | each question's waiter (`<id>.pid`, `.txt`, `.log`), and `<id>.answer` for an answer the lead could not take |
-| `gates/` | each gate asked and the owner's recorded yes |
+| `gates/` | each gate, [build replies and checks](CLI.md#build-replies), and any recorded approval |
 | `gates.log` | one line per gate switched off for the job (`<UTC time> OFF <name> (<layer>)`), and each merge or push made without one; read by people, never by stampede. The job's gates themselves are recorded outside the folder, in `$HERDR_EVENTS_DIR/gates/<key>.json` |
 | `merges.log` | one line per `stampede merge`: PR, reviewed commit, merge commit, method, review report, gate |
 | `screen/` | numbered PNGs for a [screen brief](GUIDE.md#start-with-a-screen-recording), absent for a plain ask |
@@ -171,6 +171,7 @@ A start over the cap is queued, not refused. The lead runs `stampede next <job>`
 
 - **The lead posts, never shows.** Its brief says: the plan, files, decisions and the report go out with `stampede post <job> "<text>" --file <path>`, a question with `stampede ask`, a gate with `stampede ask --gate`. Each is one item, `<job>/outbox/NNN.md` (its files in `outbox/NNN/`, a line in `outbox.log`). A question card or a file-send tool reaches no one: a native job has no hooks to turn them into posts. With `--review` the lead posts `plan.md` and ends its turn.
 - **The chat waits:** `stampede wait <job>` in the background prints each item it has not shown yet, then exits 0. It prints `BLOCKED <lead>: <kind>` with the tail of the lead's screen (`hc read`) when Core says the lead is `blocked`, and `LEAD_GONE <lead>` when Core holds no live lead; exit 3 after `--timeout` seconds (default 3600) with nothing new.
+- For a build the chat shows the [review choices](SAFETY.md#review-a-build) in the gate item and sends feedback on that item.
 - **The chat answers** by running each item's own line: a question's `fleet-job tell <job> lead "ANSWER <id> ...: <their words>"`; the plan's yes with `stampede approve <job> --item <n> --by "..."`, `<n>` the item that sent the plan, which takes only an item `wait` has handed on whose plan is `plan.md` as it stands; a gate's `approve-gate ... --by "owner in <chat>: <their words>"`, or its no line. All of these reach the lead as one `hc send` to its terminal (`SUBMITTED`); there is no inbox file.
 - **Only the recorded yes opens a gate.** `approve` and `approve-gate` refuse to run inside Herdr or a Core terminal; the lead acts only after `stampede gate-ok` prints `APPROVED`, and nothing typed into its terminal counts.
 - `finish` posts a `done` item, which `wait` hands on; no event goes to a bot or the default route.

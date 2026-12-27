@@ -296,7 +296,7 @@ class Hook(Scratch):
         sha = self.head()
         self.assertIn(f'stampede prepush: a push of {sha} to main needs the owner\'s yes. Ask it with the next line, then push '
                       f"again once stampede gate-ok prints APPROVED:\nstampede ask {self.job} --gate --kind push_default_branch "
-                      f"--sha {sha} 'push {sha} to main'\n", refused.stderr)
+                      f"--sha {sha} --target origin/main 'push to main'\n", refused.stderr)
         self.assertNotIn(sha, subprocess.run(['git', 'branch', '--list', 'main', '-v'], cwd=self.bare, capture_output=True,
                                              text=True).stdout)
         self.assertEqual(self.push('main', job=False).returncode, 0, 'the owner\'s own shell is never touched')

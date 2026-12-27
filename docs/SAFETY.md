@@ -26,7 +26,7 @@ Use a brief you made and checked. Its text becomes part of the job's instruction
 ## Who asks you
 
 `stampede new` writes down which bot started the job, in `<job>/owner`. It takes the name from `HERDR_EVENTS_OWNER`, else from the workspace's owner tag.
-The lead asks each gate with `stampede ask <job> --gate [--kind merge|push_default_branch] --sha <commit> [--pr <n>] "<the exact action>"`. The code itself checks those two kinds. A gate for anything else needs no kind (`stampede ask --help` lists every kind it takes).
+The lead asks for one exact action at one commit with [`stampede ask --gate`](CLI.md#build-replies). The gate kind tells the chat or phone which choices to show.
 
 Who asks you depends on how the job started:
 
@@ -35,6 +35,20 @@ Who asks you depends on how the job started:
 - **On Rex, started locally:** there is no phone yet, so `ask --gate` is refused. You answer the lead's own question card in its pane ([REX.md](REX.md#questions-and-gates)).
 - **By a front door** (`--front-door`, on the Herdr TUI, Herdr Core or Rex): the gate is a post in `<job>/outbox/`. The front door shows you the exact action. On your yes in its chat, it runs the post's approve line as written: `stampede approve-gate <job> <gate> --sha <commit> --digest <d> --by "owner in <chat>: '<your words>'"`.
   If you already gave a clear order there for that exact action, it counts, quoted. Anything vaguer goes back to you.
+
+## Review a build
+
+When your build is ready, the existing review, merge, push or publish gate shows the action and asks **How does it look?**
+
+- **Looks good, ship it** approves that action at the commit shown.
+- **A few quick fixes (light testing)** sends the feedback to a fresh worker with copies of the affected files. The worker runs a targeted check. The lead reviews and applies the edits.
+- **Bigger changes (full testing)** puts the lead in charge of the changes and the full test suite.
+
+You can reply in chat with notes or screenshots. If you omit the choice, the lead picks the scope. Feedback alone leaves the action on hold. A screenshot cannot authorise anything.
+
+On a push gate you can say "Fix the video, test it and push." The chat records your words and your permission for that push. The lead applies the fixes and runs the [required checks](CLI.md#build-replies). If they pass, the lead pushes the tested commit without asking again. If they fail, the lead stops and tells you.
+
+The chat interprets your words and the lead selects the tests. Stampede checks that the commands succeeded at one clean commit. It cannot tell whether the tests cover every change. A merge still needs a passing review for that exact commit. No other action gains approval.
 
 ## Which yes counts
 
@@ -58,11 +72,11 @@ Who asks you depends on how the job started:
   - Whatever the settings, the review report's header must say exactly `Status: PASS` and `Reviewed: <sha>` ([Troubleshoot](TROUBLESHOOT.md) has its format). The PR must be open, with that sha as its head.
   - With `gates.merge` on, the gate must be one asked with `--kind merge` for that PR, and approved at that sha.
   - Every new head, a rebase too, needs a review report that names it.
-  - Then it marks a draft ready and runs `gh pr merge <pr> --squash --match-head-commit <sha>` (`merge.method`). So a push after the review or the yes means a new review and a new ask.
+  - Then it marks a draft ready and runs `gh pr merge <pr> --squash --match-head-commit <sha>` (`merge.method`). A change after final approval needs a new review and a new ask.
 - **Push to the default branch** (the repo's main line, such as `main`).
   - `stampede new` installs a `pre-push` hook (marked `# stampede-hook`) in the repo's own hooks folder. It does so only when there is no `pre-push` and `core.hooksPath` is unset. A repo with a hook of its own gets no push gate from a hook, and `new` says so.
   - A push from your own shell outside a job (neither `STAMPEDE_JOB_KEY` nor `HERDR_WORKSPACE_ID` set) is never touched. Every agent of a Core or Rex job runs with `STAMPEDE_JOB_KEY` set to its job's key, so the hook knows it.
-  - A job's agent pushing to the default branch needs a gate asked with `--kind push_default_branch` and approved at the pushed commit.
+  - A job's agent pushing to the default branch needs a gate asked with `--kind push_default_branch` and approved at the pushed commit. A gate with a target also has to match the remote and branch.
   - The default branch is the one `stampede new` found for each remote (its HEAD), else `refs/remotes/<remote>/HEAD`, else `main` and `master`.
   - Only `stampede prepush`'s own refusal (exit 9) stops a push. A missing, old or failing stampede lets the push through, with one warning line.
 - **Close.** A whole job never closes from one of its own terminals. `stampede close` never ends a terminal that carries another job's key. It skips that terminal, its branch of the tree and the terminals above it (`SKIPPED ...`), and exits 1.

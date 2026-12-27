@@ -38,7 +38,7 @@ Use the named executable. Give each worker a self-contained brief.
 7. **Wait:** end your turn; hooks or Core's notes wake you. Ask the owner with `stampede ask` and keep working.
 8. **Review** as `review.step` says: [review.md](references/review.md).
 9. **Integrate:** review and apply edits, run required checks once, own shared git writes, push the branch and open a DRAFT PR. After deploy follow the brief.
-10. **Merge:** `stampede ask <job> --gate --kind merge --sha <sha> --pr <n> "<action>"`; once `stampede gate-ok` prints `APPROVED`, `stampede merge <job> <n> --sha <sha> --review <report> --gate <gate>`.
+10. **Build review:** use [the existing gate](references/gates.md#how-a-gate-is-asked-and-passed) for ship, quick fixes or full changes. Merge only with `stampede merge <job> <pr> --sha <sha> --review <report> --gate <gate>`.
 11. **Finish:** the register's final state, the reopen record, `stampede finish <job> "<one line>"` once, then ask whether to close.
 
 ## Hard rules

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Build review](docs/SAFETY.md#review-a-build) offers shipping, quick fixes or bigger changes at the existing gate. One chat reply can request fixes and authorise the named action if checks pass.
+
 - [Targeted fixes](docs/CLI.md#targeted-fixes) give a fresh, low-effort worker copies of named files. The worker makes one small change and checks it. The lead applies the edits.
 - [Post-deploy checks](docs/CLI.md#checks-after-a-deploy) default to a smoke check. Add `--post-deploy-full-suite` to `new` to request the full suite too.
 

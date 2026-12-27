@@ -37,11 +37,10 @@ LEAD_MODEL = 'test-lead-model'  # FLEET_LEAD_MODEL, as a front door sets it
 CODEX_LEAD_MODEL = 'gpt-6.3-astra'  # the built-in Codex lead, even when the front door sets a Claude model
 QUESTION, ANSWER, GATE, SUMMARY = 'Keep hello in the repo root?', 'yes, the root', 'Merge PR #3 into main', 'hello written'
 POST = 'PLAN READY: one worker writes hello'
-# a recorder in place of Moshi (FLEET_ASK_CMD): logs each card; answers a question with its first option, and a gate
-# (no options) with yes only once the test makes the file `yes` beside it, the owner's tap; no yes in 60 s is a no
+# Fake phone: take a question's first option, but wait for the owner's tap on a gate.
 ASK = '#!/bin/bash\nprintf "%s\\n" "$*" >> "$(dirname "$0")/asked"\nwhile [ $# -gt 0 ]; do\n' \
-      '  [ "$1" = --option ] && { echo "$2"; exit 0; }; shift\ndone\n' \
-      'for _ in $(seq 600); do [ -e "$(dirname "$0")/yes" ] && { echo yes; exit 0; }; sleep 0.1; done\nexit 1\n'
+      '  [ "$1" = --option ] && { if [[ "$*" == *"How does it look?"* ]]; then tap=$2; break; fi; echo "$2"; exit 0; }; shift\ndone\n' \
+      'for _ in $(seq 600); do [ -e "$(dirname "$0")/yes" ] && { echo "${tap:-yes}"; exit 0; }; sleep 0.1; done\nexit 1\n'
 
 
 # Moshi's own command, first on PATH, so a card meant for FLEET_ASK_CMD never reaches a real phone: it logs and fails
@@ -422,7 +421,7 @@ class Job:
             item = self.last_item()
             self.front('approve inside', 'approve', self.job, '--item', item, '--by', 'owner', where=inside)
             self.front('approve', 'approve', self.job, '--item', item, '--by', f"owner in {self.client} chat: 'yes'")
-            out = self.lead('gate', 'ask', self.job, '--gate', '--sha', SHA, '--pr', '3', GATE)[1]
+            out = self.lead('gate', 'ask', self.job, '--gate', '--kind', 'merge', '--sha', SHA, '--pr', '3', GATE)[1]
             self.ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
             wait('wait gate')
             argv = self.answer_line(3)

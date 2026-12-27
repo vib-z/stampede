@@ -43,10 +43,10 @@ herdr-event-flush  # send what is queued, oldest first
 - **From Herdr** also `workspace_label`, `tab`, `agent`, `previous_state` and `output_tail` (the pane's last 40 lines). **From Claude and Codex** `cwd`, `session_id` or `thread_id`, and `last_assistant_message` (its first 2000 characters).
 - **From Rex** as from Herdr, with `session`, `job` and `event_id` (per episode); `pane` is the block, `workspace` the key `rex-<12 hex>`.
 - **A question:** `job`, `agent` (the lead), `lead_pane`, `ask`, `question`, `options`, and `answer` (`stampede tell <job> lead "<the owner's words>"`). Ask the owner in chat, then run `answer` with their words.
-- **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action` (the exact action), `pr`, `sha`, `options` (`yes`, `no`), and two commands:
-  - `approve`: `stampede approve-gate <job> <gate> --sha <sha> --digest <d> --by "owner in <bot> chat"`. Run it as given, over plain SSH (never `hc exec`), only on the owner's yes to that gate. The digest is the gate as it was asked, so a gate changed since takes no yes.
-  - `deny`: `stampede tell <job> lead "<the owner's words>"`, for a no or anything else.
-  - Ask the owner in chat with the action, PR and commit. Never type a yes into a pane.
+- **A gate:** `job`, `agent`, `lead_pane`, `gate`, `action`, `pr`, `sha`, `options`, optional `kind` and `target`. Show these in chat.
+  - With `question` ("How does it look?"), show all three `options` on this gate. Use [build replies](../skills/grokbot-herdr/references/relay.md#build-replies) for fixes, notes, screenshots or a conditional go-ahead. Other gates keep yes and no.
+  - `approve` runs `stampede approve-gate` over plain SSH outside Herdr. Keep digest and SHA. Run as given only for an explicit yes or ship.
+  - `deny` passes a refusal to the lead. Never type a yes into a pane.
 - **A post:** `job`, `agent`, `lead_pane`, `text`, `outbox` (its number), `item` (`<job>/outbox/NNN.md`) and `files` (copies under `outbox/NNN/`, on the machine): a plan, files, a decision or a report. Show the owner its text and files; a yes to a plan is `stampede approve <job> --item <outbox> --by "owner in <bot> chat"`.
   - A held post goes out once its route has a URL; after 24 h in `dead/`, post it again (the lead's `UNDELIVERED` lines say which).
 - **Done:** `source` stampede, `state` done, and `summary`, the lead's one line. A second `finish` adds nothing. With `finish.auto_close` on (TUI jobs only) it has `auto_close` `pending`, then one `closed` (`summary` names `reopen.sh`) or `kept` (`summary` says why), with `workspace` and `owner`.

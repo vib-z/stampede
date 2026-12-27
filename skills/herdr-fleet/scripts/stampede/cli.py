@@ -378,13 +378,13 @@ GROUPS = (  # the top-level help, in the order an agent meets the commands; hook
     ('start a job', (('new', 'make a job folder and start its lead'),)),
     ('work in it', (('start', 'start a worker (or a restarted lead) in the job'),
                     ('tell', 'send a message to an agent of the job'),
-                    ('ask', 'ask the owner a question, or a gate: one exact action, yes or no'),
+                    ('ask', 'ask the owner a question or present one action for review'),
                     ('post', "put an item for the owner in the job's outbox"),
                     ('wait', 'a front door: wait for the next outbox item'),
                     ('next', 'a native job: start what waits in the queue'),
                     ('tree', 'a native job: its agents as Herdr Core holds them'))),
     ('gates', (('approve', "record the owner's yes to the plan"),
-               ('approve-gate', "a bot: record the owner's yes to one gate"),
+               ('approve-gate', "a bot: record the owner's reply to one gate"),
                ('gate-ok', 'exit 0 only when a gate has the owner\'s yes at this commit'),
                ('cancel', 'stop a question still waiting on the phone'),
                ('merge', 'merge a PR at its reviewed commit, past the merge gate'))),
@@ -593,15 +593,14 @@ def parse_and_run(argv):
                         'or --relay job reads it from its inbox file; every other agent gets it typed into its pane or terminal.')
     p.add_argument('job', help=JOB); p.add_argument('agent', help='the agent\'s name, or lead')
     p.add_argument('text', nargs='+', help='the message')
-    p = command('ask', 'Ask the owner a question and return at once: the answer comes to the lead\'s inbox (a native job:\n'
-                       'its terminal). With --gate, ask for a yes or no to one exact action at one commit.')
+    p = command('ask', 'Ask the owner a question or show a build for review. The reply goes to the lead.')
     p.add_argument('job', help=JOB)
     p.add_argument('--option', action='append', default=[], help='one answer to choose from (repeatable; not with --gate)')
     p.add_argument('question', nargs='+', help='the question, or with --gate the action')
-    p.add_argument('--gate', action='store_true', help='a gate: one exact action at one commit, yes or no')
-    p.add_argument('--sha', help='with --gate: the full commit id it is about'); p.add_argument('--pr', type=int, help='with --gate: the PR number')
-    p.add_argument('--kind', choices=gates_.names(), help='with --gate: which gate it is; stampede merge takes only a merge gate, '
-                   'and a job\'s push to the default branch only a push_default_branch gate')
+    p.add_argument('--gate', action='store_true', help='one exact action at one commit')
+    p.add_argument('--sha', help='with --gate: full commit id'); p.add_argument('--pr', type=int, help='with --gate: PR number')
+    p.add_argument('--kind', choices=[*gates_.names(), 'review', 'push'], help='review, merge, push, push_default_branch and publish offer fixes')
+    p.add_argument('--target', help='with --kind push_default_branch: remote/branch (default: origin and its known default branch)')
     p = command('post', 'Put an item for the owner in <job>/outbox/<n>.md, with its files copied beside it. A job a bot\n'
                         'started also sends that bot the item; a front door reads it with stampede wait.')
     p.add_argument('job', help=JOB); p.add_argument('text', nargs='+', help='the item\'s text')
@@ -625,14 +624,7 @@ def parse_and_run(argv):
                            'owner said yes, and again after any change to the plan.')
     p.add_argument('job', help=JOB); p.add_argument('--by', required=True, help='who said yes')
     p.add_argument('--item', help='the outbox item whose plan the owner said yes to (required in a bot\'s or a front door\'s job)')
-    p = command('approve-gate', 'A bot, outside Herdr: record the owner\'s yes, said in its chat, to one gate at one commit.')
-    p.add_argument('job', help=JOB); p.add_argument('gate', help='the gate\'s id (12 hex)')
-    p.add_argument('--sha', required=True, help='the full commit id the yes is for'); p.add_argument('--by', required=True, help='who said yes')
-    p.add_argument('--digest', help='the gate as it was asked, from the approve command the bot was handed')
-    p = command('gate-ok', 'The lead\'s check before it acts: exit 0 only when the owner\'s yes to this gate is recorded at\n'
-                           'this very commit.')
-    p.add_argument('job', help=JOB); p.add_argument('gate', help='the gate\'s id (12 hex)')
-    p.add_argument('--sha', required=True, help='the full commit id about to be acted on')
+    gates_.reply_commands(command, JOB)
     p = command('cancel'); p.add_argument('job', help=JOB); p.add_argument('ident', help='the question\'s id (ASKED prints it)')
     p = command('merge', 'Merge a PR at the commit its review passed: the report must say Status: PASS and Reviewed: <sha> in its\n'
                          'first 10 lines and the PR\'s head must be that sha; with the merge gate on (gates.merge), --gate must\n'
@@ -926,18 +918,27 @@ def run(a):
                      a.outlive_parent, a.program, a.clean_room, a.targeted_fix)
     if a.cmd == 'tell':
         return owner_.tell(a.job, a.agent, ' '.join(a.text)) or 0
-    if a.cmd == 'ask' and a.gate:
-        if a.option or not a.sha:
-            raise ValueError('a gate takes --sha and no --option: one exact action, yes or no; ask each choice as its own gate')
-        return owner_.ask_gate(a.job, ' '.join(a.question), a.sha, a.pr, a.kind)
-    if a.cmd == 'ask' and a.kind:
-        raise ValueError('--kind is for a gate: ask --gate --kind <name>')
     if a.cmd == 'ask':
+        if a.target is not None and a.kind != 'push_default_branch':
+            raise ValueError('--target needs --kind push_default_branch')
+        if a.gate:
+            if a.option or not a.sha:
+                raise ValueError('a gate takes --sha and no --option: the gate kind sets the choices')
+            return owner_.ask_gate(a.job, ' '.join(a.question), a.sha, a.pr, a.kind, a.target)
+        if a.kind:
+            raise ValueError('--kind is for a gate: ask --gate --kind <name>')
         return owner_.ask(a.job, ' '.join(a.question), a.option) and 0
     if a.cmd == 'approve-gate':
-        return owner_.approve_gate(a.job, a.gate, a.sha, a.by, a.digest)
+        return owner_.approve_gate(a.job, a.gate, a.sha, a.by, a.digest, a.feedback, a.changes, a.after_checks)
     if a.cmd == 'gate-ok':
-        return owner_.gate_ok(a.job, a.gate, a.sha)
+        try:
+            return owner_.gate_ok(a.job, a.gate, a.sha, a.check)
+        except owner_.CheckFailed as error:
+            try:
+                owner_.post(a.job, f'Checks failed for gate {a.gate} at {a.sha}. The action is on hold.')
+            except (OSError, ValueError) as delivery:
+                raise PermissionError(f'{error} Could not send the failure report: {delivery}') from None
+            raise
     if a.cmd == 'cancel':
         return owner_.cancel(a.job, a.ident)
     if a.cmd == 'approve':

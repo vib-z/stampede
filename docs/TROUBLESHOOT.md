@@ -107,6 +107,8 @@ A gate is a step that needs your yes ([Safety](SAFETY.md)).
 | `stampede merge: gh pr merge failed: <gh's line>` (exit 1), or `<job>/merges.log cannot be written (...): nothing was merged` | fix what gh names (auth, a protected branch, a head that moved), or make `merges.log` writable. Then merge again |
 | `stampede gate-ok: gate <id> changed after the yes`, or `stampede approve-gate: gate <id> changed while the owner was asked` | the gate's action, PR or route changed after you were asked: the lead asks again |
 | `stampede gate-ok: gate ... was approved for <sha>, not <sha>` | a push came after the yes: ask the gate again at the new commit |
+| `feedback alone gives no conditional go-ahead` | Feedback leaves the action on hold. Only the owner's explicit instruction on the [same gate](CLI.md#build-replies) can authorise action after checks. |
+| `checks failed for gate` | Stop and report the failure. Check `gates/<id>.check`. A failed attempt cannot approve a later commit. |
 | `stampede approve-gate: approve-gate needs --digest` | a bot built the command itself: run the gate event's `approve` line as given, which carries the digest |
 | `stampede approve-gate: approve-gate runs only outside Herdr` | it is the starting bot's command, over plain ssh, never `hc exec`. On the Herdr TUI, type yes in a Claude lead's pane instead, except for a merge or a push to the default branch ([Safety](SAFETY.md)) |
 | `stampede prepush: a push of <sha> to main needs the owner's yes. Ask it with the next line ...` | a job's agent pushed to the default branch. Run the `stampede ask ... --kind push_default_branch` line it prints, then push again once `gate-ok` prints `APPROVED`. Or push the work branch |
