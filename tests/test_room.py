@@ -194,5 +194,63 @@ class Rules(unittest.TestCase):
         return brief
 
 
+class TargetedFix(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.job, self.repo = self.root / 'job', self.root / 'repo'
+        self.job.mkdir()
+        (self.repo / 'src').mkdir(parents=True)
+        (self.job / 'workdir').write_text(str(self.repo))
+        (self.repo / 'src/site.css').write_text('body {}')
+        (self.repo / 'other').touch()
+
+    def test_only_the_named_file_enters_the_fix(self):
+        self.assertEqual(room_.fix_sources(self.job, ['src/site.css']),
+                         {Path('src/site.css'): self.repo / 'src/site.css'})
+
+    def test_rejects_paths_outside_scope_before_making_the_room(self):
+        (self.repo / 'link').symlink_to(self.repo / 'src')
+        (self.repo / 'alias').symlink_to(self.job / 'workdir')
+        for name in ('.hidden', 'AGENTS.md', 'src/CLAUDE.local.md', 'two\nlines'):
+            (self.repo / name).touch()
+        room = self.root / 'fix'
+        for name in ('', 'missing', 'src', '../job/workdir', str(self.repo / 'other'), 'src/../other', 'link/site.css',
+                     'alias', './other', '.hidden', 'AGENTS.md', 'src/CLAUDE.local.md', 'two\nlines'):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'targeted-fix'):
+                room_.enter(self.job, 'fix-a', 'claude', room, None, [], ['other', name])
+            self.assertFalse(room.exists())
+            self.assertFalse((self.job / 'rooms.json').exists())
+
+    def test_copies_are_independent_and_the_brief_sets_the_limits(self):
+        task = self.root / 'task.md'
+        task.write_text('Change the colour.\n')
+        folder, brief, reports = room_.enter(self.job, 'fix-a', 'codex', self.root / 'fix', task, [], ['src/site.css', 'other'])
+        self.assertEqual(reports, [str(folder / 'REPORT.md')])
+        self.assertEqual(set(p.relative_to(folder) for p in folder.rglob('*') if p.is_file()),
+                         {Path('BRIEF.md'), Path('files/src/site.css'), Path('files/other')})
+        (folder / 'files/src/site.css').write_text('body { color: red }')
+        self.assertEqual((self.repo / 'src/site.css').read_text(), 'body {}')
+        text = Path(brief).read_text()
+        for phrase in ('Change the colour.', 'files/src/site.css', 'files/other', 'one quick smoke check',
+                       'Do not build or start simulators', 'custom harnesses', 'full suites', 'benchmarks',
+                       'stop and report', 'REPORT.md', 'commit or deploy'):
+            self.assertIn(phrase, text)
+        self.assertNotIn(str(self.root), text)
+        self.assertEqual(task.read_text(), 'Change the colour.\n')
+        with self.assertRaisesRegex(ValueError, 'fresh, empty room'):
+            room_.enter(self.job, 'fix-b', 'codex', folder, brief, [], ['other'])
+        with self.assertRaisesRegex(ValueError, 'fresh worker name'):
+            room_.enter(self.job, 'fix-a', 'claude', self.root / 'another', task, [], ['other'])
+
+    def test_targeted_fix_keeps_the_room_brief_checks(self):
+        task = self.root / 'task.md'
+        task.write_text(f'Read {self.repo}/other for context.\n')
+        with self.assertRaisesRegex(ValueError, 'brief names a path'):
+            room_.enter(self.job, 'fix-a', 'codex', self.root / 'fix', task, [], ['other'])
+        self.assertFalse((self.root / 'fix').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

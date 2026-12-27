@@ -21,6 +21,9 @@ A front door is anything that can run a command on the machine where Herdr runs:
 
 ## Run
 
+Pass the owner's [post-deploy test choice](../docs/CLI.md#checks-after-a-deploy) to `new` with `--post-deploy-full-suite` or `--no-post-deploy-full-suite`. Leave both out to keep the configured choice.
+For a [targeted fix](../docs/CLI.md#targeted-fixes) in an open job, pass the request and file names to its lead with `tell`.
+
 If the owner asks for a [Faceplate board](../docs/DASHBOARD.md#the-board-for-each-job) for this job, add `--dashboard` to the start command. Otherwise leave it out.
 
 ```bash

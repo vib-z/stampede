@@ -15,7 +15,7 @@ The job folder is the one channel. It sits outside every repo, so it serves agen
 | `reports/<lane>.md` | each agent, one per lane | its last action: done, files touched, unverified, decisions |
 | `questions/<agent>.md` | any agent | a decision it cannot make; it carries on with other work |
 
-- Start every brief's Inputs with "Read `_common.md` first". Use absolute paths in prompts.
+- For a [clean room](../../../docs/CLI.md#clean-rooms), keep the brief self-contained and the report in the room. Otherwise start every brief's Inputs with "Read `_common.md` first". Use absolute paths in prompts.
 - A Stop hook announces a report each time it changes to `Status: DONE`, `PASS` or `FINDINGS`, so a second lane needs its own file (another `--report`).
 
 ## Messages

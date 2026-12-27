@@ -24,7 +24,7 @@ Ask these in chat, each with its recommended answer, then save them on the machi
 | Which agent leads a job? | claude | `--lead claude\|codex` (recommended), or any other agent (`--lead hermes`): on the Herdr TUI one Herdr starts, on Herdr Core and Rex one on `PATH` |
 | The lead's model? | the default of that agent | `--lead-model <model>` |
 | The lead's effort? | xhigh | `--lead-effort <level>` |
-| Every worker's effort? | medium | `--worker-effort <level>` |
+| Every worker's effort? | medium | `--worker-effort <level>` sets role defaults. [Targeted fixes](../../docs/CLI.md#targeted-fixes) use `dev.fix_effort`. |
 | Where do jobs run: the Herdr TUI or Herdr Core? | tui | `--backend tui\|core\|auto` |
 | When is the work reviewed: once at the end, each step, or never? | end | `--review end\|each\|none` |
 

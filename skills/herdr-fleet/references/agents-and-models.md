@@ -6,7 +6,8 @@ How to pick the agent, model and effort for each lane. The flags and quirks of e
 
 - `stampede start <job> <role>-<scope>` takes its kind, model and effort from the setting `roles.<role>` (the role is the name up to its first `-`), else `roles.default`. A flag given wins. A role's model and effort go only with its own kind.
 - `stampede config show` prints the current choice for every role and the layer that set it; `--set roles.build.effort=high` changes one for a command.
-- **Effort, by default:** a Claude or Codex lead at `xhigh` and every worker at `medium`. Per job `new --lead-effort <e>` or `new --set roles.<role>.effort=<e>`, per worker `start --effort <e>` ([Configure](../../../docs/CONFIGURE.md#effort-the-default-and-how-to-change-it)).
+- **Effort, by default:** a Claude or Codex lead at `xhigh` and worker roles at `medium`. Per job `new --lead-effort <e>` or `new --set roles.<role>.effort=<e>`, per worker `start --effort <e>` ([Configure](../../../docs/CONFIGURE.md#effort-the-default-and-how-to-change-it)).
+- A [targeted fix](../../../docs/CLI.md#targeted-fixes) takes the role's CLI and model. Use a fresh name and room. Its effort comes from `--effort`, else `dev.fix_effort` (default `low`).
 - The roles: `build` (implementation against the spec), `research` (with the browser), `review` and `qa` (another vendor than build), `design` (direction and design review), `copy` (docs and copy), `test` (tests and quick mechanical edits), `default` (any other).
 - **The lead:** `stampede new --lead <kind>` (the setting `lead.kind`): `claude` or `codex`, recommended, or any other agent: one Herdr starts on the TUI, one on `PATH` on Rex and Core. `--lead-model` and `--lead-effort` set the settings `lead.<its CLI>.model` and `.effort`, where stampede knows the flag; any other flag goes in `lead.<its CLI>.args` ([clis.md](clis.md#other-kinds)).
 - `FLEET_LEAD_MODEL` and `FLEET_LEAD_EFFORT` set them as a pair, only for the CLI the model belongs to: a `gpt-...` model sets a Codex lead, any other a Claude lead. A restarted lead keeps its CLI and model. `--fork` takes a Claude lead.
@@ -18,8 +19,8 @@ How to pick the agent, model and effort for each lane. The flags and quirks of e
 The default shape; the owner can change it per job.
 
 - **The lead thinks:** extra high effort. It plans once and writes a tight spec per task: what to build, which files, what done looks like, which tests to run.
-- **Workers do:** medium effort, reviewers and researchers too. Builders follow the spec and do not redesign it.
-- **Tests** run after each builder step (a cheap check the brief names); the lead runs the full checks once after integration.
+- **Workers do:** medium effort except for targeted fixes. Builders follow the spec and do not redesign it.
+- **Tests** run after each builder step (a cheap check the brief names); the lead runs required integration checks once. After an approved deploy, follow the brief for a smoke check alone or with the full suite.
 - **Review:** one pass on a different model than the builder, which does not share the builder's blind spots ([review.md](review.md)).
 - **Proof frames** only for UI changes the owner will look at.
 

@@ -406,6 +406,18 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
             f'Plan in {job / "plan.md"}: {layout}, then the tasks with the pane that does each, then any questions with a default. {gate} '
             + (BOARD_STEP if dashboard else '') + reach + ask +
             f'Answer a worker with: fleet-job tell {job} <agent> "<text>". {workers}'
+            + ('' if key else FIX_STEP) + post_deploy_step(job) + ' ' +
             f'For a merge or any other gate in fleet, {gate_route} {review_step(job)} {gates_.brief_text(job, "fleet-job")}'
             f'{settle}When idle, end your turn; {wake}.\n'
             f'When the job is done or stopped for good, run fleet-job finish {job} "<one line on where it ended>" once.\n')
+
+
+FIX_STEP = ('For a small isolated fix, use start --targeted-fix FILE --clean-room DIR with a fresh worker name, '
+            'a short brief and one quick smoke check. Review the copies under files/ and apply only the intended edits. ')
+
+
+def post_deploy_step(job: Path) -> str:
+    """The lead's check after an approved deployment."""
+    full = settings_.current(job).get('dev.post_deploy_full_suite')
+    check = 'run a smoke check and the full test suite' if full else 'run only a quick smoke check on the change'
+    return f'After an approved deploy, {check}. Report what ran and any failures or gaps. Keep required pre-deploy checks.'

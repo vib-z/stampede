@@ -240,6 +240,8 @@ class Outcomes(unittest.TestCase):
             brief = job.lead_brief()
             self.assertFalse((job.job / 'dashboard.toml').exists(), 'neither new nor the JSON reads create a board')
             self.assertNotIn('references/dashboard.md', brief)
+            self.assertIn('After an approved deploy, run only a quick smoke check', brief)
+            self.assertEqual('--targeted-fix' in brief, job.backend not in ROOM_REFUSED)
             self.assertIn('plan.md', brief)
             self.assertNotIn('poteto-mode', brief, 'no pstack on this machine')
             self.assertEqual(self.step(job, 'new')[2].count('note: pstack is not installed for a Claude lead, so this job runs '
@@ -289,6 +291,7 @@ class Outcomes(unittest.TestCase):
                 self.assertEqual(out.strip().splitlines()[-1], f'{Job.LEAD} {job.job}')
                 pointer = f'You are {Job.LEAD}. Read {job.job / "briefs" / (Job.LEAD + ".md")}'
                 brief = job.lead_brief()
+                self.assertIn('After an approved deploy, run a smoke check and the full test suite', brief)
                 if job.backend != 'native':
                     self.assertIn('fleet (skill ID herdr-fleet)', brief)
                 self.assertIn(f'"dashboard", {json.dumps(str(job.job))}, "--json"]', (job.job / 'dashboard.toml').read_text())
@@ -403,8 +406,8 @@ class Outcomes(unittest.TestCase):
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
-            if job.on_rex:  # both workers and the room split in the lead tab
-                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split', 'split'])
+            if job.on_rex:  # both workers and both rooms split in the lead tab
+                self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split', 'split', 'split'])
             self.no_key(job)
         self.outcome('O3', check)
 
@@ -431,7 +434,31 @@ class Outcomes(unittest.TestCase):
             self.assertEqual(cwd, str(job.room))
             self.assertNotIn('--add-dir', argv)
             self.assertTrue(job.backend == 'tui' or pointer in argv[-1], argv[-1])
-            self.assertEqual(json.loads((job.job / 'rooms.json').read_text()), {job.ROOM: str(job.room)})
+            self.assertEqual(json.loads((job.job / 'rooms.json').read_text()), {job.ROOM: str(job.room), job.FIX: str(job.fix)})
+        self.outcome('O3', check)
+
+    def test_o3_targeted_fix(self):
+        def check(job):
+            if job.backend in ROOM_REFUSED:
+                self.refused(job, 'start fix', ROOM_REFUSED[job.backend])
+                self.assertFalse(job.fix.exists())
+                return
+            self.ok(job, 'start fix', 'DELIVERED' if job.backend == 'tui' else f'STARTED {job.FIX}')
+            if job.backend == 'native':
+                run = next(r for r in job.calls('run') if job.labels(r).get('stampede.agent') == job.FIX)
+                argv = job.program(run)
+                self.assertEqual(job.option(run, '--cwd'), str(job.fix))
+            elif job.on_rex:
+                argv = job.rex_block(job.FIX)['argv']
+                self.assertEqual(job.rex_block(job.FIX)['cwd'], str(job.fix))
+            else:
+                argv = next(c for c in job.herdr_calls() if c.startswith(f'agent start {job.FIX} ')).split()
+            self.assertEqual(argv[argv.index('--effort') + 1], 'low')
+            self.assertNotIn('--add-dir', argv)
+            self.assertNotIn('--resume', argv)
+            self.assertIn(str(job.fix / 'BRIEF.md'), job.inbox(job.FIX) if job.backend == 'tui' else argv[-1])
+            self.assertEqual((job.fix / 'files/label.txt').read_text(), 'Order')
+            self.assertIn('one quick smoke check', (job.fix / 'BRIEF.md').read_text())
         self.outcome('O3', check)
 
     def no_key(self, job):
@@ -630,7 +657,7 @@ class Outcomes(unittest.TestCase):
             elif job.backend == 'native':  # one LIVE line per node of the record, nothing started
                 out = self.ok(job, 'reopen')
                 self.assertEqual(sorted(out.split()[1] for out in out.strip().splitlines()),
-                                 sorted([Job.LEAD, 'build-claude', 'build-codex', 'watch-ci', Job.ROOM]))
+                                 sorted([Job.LEAD, 'build-claude', 'build-codex', 'watch-ci', Job.ROOM, Job.FIX]))
                 self.assertTrue(all(row.startswith('LIVE ') for row in out.strip().splitlines()), out)
                 self.assertEqual(job.after_end, runs, 'nothing started')
                 self.refused(job, 'reopen refused', 'REFUSED build-claude:', 'workers.forbid',

@@ -262,7 +262,7 @@ The command prints your home folder in full where this page shows `~`, and the m
 | which agent leads a job | `--lead` | `claude` or `codex` (recommended), or any other agent, such as `hermes`: one Herdr starts for the Herdr TUI, one on `PATH` for Herdr Core and Rex | `lead.kind` |
 | the lead's model | `--lead-model` | a model of that agent program, where stampede knows its model flag | `lead.<kind>.model`, for the agent that leads |
 | the lead's effort | `--lead-effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, where stampede knows its effort flag | `lead.<kind>.effort` |
-| every worker's effort | `--worker-effort` | the same levels | `roles.<role>.effort`, for every role |
+| every worker's effort | `--worker-effort` | the same levels | `roles.<role>.effort`, for every role. [Targeted fixes](CLI.md#targeted-fixes) use `dev.fix_effort` separately. |
 | where jobs run | `--backend` | `tui`, `core`, `rex` or `auto` | `backend` |
 | when the work is reviewed | `--review` | `end`, `each` or `none` | `review.step` |
 

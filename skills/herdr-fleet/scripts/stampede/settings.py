@@ -52,7 +52,7 @@ LEAD_DEFAULT = {'model': '', 'effort': '', 'args': []}
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')
 CHOICES = {'backend': ('auto', 'tui', 'core', 'rex'), 'helpers.layout': ('grid', 'columns', 'rows'), 'review.step': ('end', 'each', 'none'),
            'merge.method': ('squash', 'merge', 'rebase'),
-           'workers.max_effort': (*EFFORTS, ''), 'dashboard.app': ('faceplate', 'text'),
+           'dev.fix_effort': EFFORTS, 'workers.max_effort': (*EFFORTS, ''), 'dashboard.app': ('faceplate', 'text'),
            'roles.kind': ('claude', 'codex', 'cursor', 'hermes', 'kimi')}  # roles.kind: every roles.<role>.kind
 
 

@@ -219,6 +219,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
    - You can change both, for one job, one worker or every job: [Configure](CONFIGURE.md#effort-the-default-and-how-to-change-it).
    - It writes `plan.md`: the tasks, who does each, questions with a safe default, and the gates. Then it starts work.
 3. **A worker only when it pays.** The lead starts a worker for one of these, each in its own Herdr pane:
+   - a [targeted fix](CLI.md#targeted-fixes) at low effort in a fresh room, with only the selected file copies and one smoke check;
    - parallel pieces of about 30 minutes or more (at most 4);
    - another model or tool;
    - one reviewer on another model;
@@ -231,12 +232,13 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
    - A bot gets a `question` or `gate` event. It asks you in chat, passes your answer back, and records a gate's yes with `approve-gate`.
    - A job you started on your own computer asks on your phone through Moshi.
    - The lead keeps working while it waits. An agent's own say-so never counts. Which yes counts where: [Safety](SAFETY.md).
+   - After an approved deploy the lead runs a smoke check. You can [request the full suite](CLI.md#checks-after-a-deploy) too.
 7. **The lead reports back once.** When the job is done, or stopped for good, the lead runs `stampede finish <job> "<summary>"`. That is the one done event a bot outside Herdr gets for the job.
    - While the job is open, plain turn ends stay on the computer. These still go out: blocked, permission prompts, StopFailure, a stale or dead pane, questions, gates and the lead's posts (`stampede post`).
    - By default, the lead then asks whether to close. With `finish.auto_close` on, a Herdr TUI job's own workspace closes by itself once nothing is left to lose or answer ([Configure](CONFIGURE.md#every-key-with-its-default)).
 8. **Workers exit once their work is merged** or accepted. By default nothing closes without your yes, and `reopen.sh` brings a closed job back.
 
-**The lead keeps the state; a worker gets a brief.** The lead holds your ask, the plan, the decisions and the judgement. A worker gets only its brief, so the brief must carry everything it needs.
+**The lead keeps the state; a worker gets a brief.** The lead holds your ask, the plan, the decisions and the judgement. Give each worker a self-contained brief. A targeted fix also gets copies of the files you name.
 A brief has seven sections: Goal, Why, Inputs, Constraints, Done when, Report back and If blocked, as in the [hand-off template](../skills/herdr-fleet/references/brief.md).
 A thin brief is the usual cause of weak work. `stampede start` refuses a brief with a missing or empty section, before it starts anything.
 Pick a strong planner for the lead, and a fast, capable model for the workers. Both are [settings](CONFIGURE.md), not code.

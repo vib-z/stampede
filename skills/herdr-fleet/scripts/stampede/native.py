@@ -411,7 +411,7 @@ def outcome(job, key, lead, address, brief, kind='claude', typed=False):
     return 1
 
 
-def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab_base=None, parent=None, outlive=False, program=(), room=None):
+def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, tab_base=None, parent=None, outlive=False, program=(), room=None, targets=()):
     """Queue one helper start, then drain the queue: it starts now when the cap allows, else waits for next."""
     if pane:
         raise base_.Retry('a native job hands nothing to a Herdr TUI pane: run that CLI as a program, as on the next line',
@@ -456,7 +456,9 @@ def start(job, name, kind, pane, brief, model, effort, reports, yolo_in, cwd, ta
         elif not agent(key, terminals, parent) and not any(r['name'] == parent for r in waiting):
             raise ValueError(f'no agent {parent} runs or waits in this job')
         if room is not None:  # last, under the lock: a start refused above makes no room and keeps a queued one's
-            folder, brief, reports = room_.enter(job, name, kind, room, brief, reports)
+            if targets and name in json.loads((job / 'tree.json').read_text())['nodes']:
+                raise ValueError('--targeted-fix needs a fresh worker name')
+            folder, brief, reports = room_.enter(job, name, kind, room, brief, reports, targets)
         else:
             room_.leave(job, name)
         request = dict(name=name, kind=kind, brief=brief, model=model, effort=effort, cwd=str(folder), tab=tab_base, parent=parent,

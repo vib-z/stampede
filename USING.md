@@ -1,7 +1,6 @@
 # Using stampede
 
-The lead writes `plan.md`, starts helpers and brings questions and gates to the owner.
-A job runs on the Herdr TUI (tabs and panes), Herdr Core (a tree of terminals) or [Rex](docs/REX.md) (a preview).
+The lead plans, starts helpers and brings questions and gates to the owner.
 
 ## Before you start
 
@@ -19,8 +18,9 @@ stampede new --file ask.md          # the Herdr TUI (default)
 stampede new --core --file ask.md   # Herdr Core, only when asked; --rex: Rex
 ```
 
+- For all tests [after deploy](docs/CLI.md#checks-after-a-deploy), add `--post-deploy-full-suite`.
 - Add `--dashboard` only for a requested [Faceplate board](docs/DASHBOARD.md).
-- Outside Herdr the TUI needs `--pane` or `--workspace`. Core and Rex take the git root (or `--cwd <repo>`); `stampede config set backend core` or `rex` sets your default.
+- Outside Herdr the TUI needs `--pane` or `--workspace`. Core and [Rex](docs/REX.md) take the git root (or `--cwd <repo>`); `stampede config set backend core` or `rex` sets your default.
 - It prints `<lead> <job dir>` (on Core after `STARTED <lead> (<address>)`), exit 0. A refusal exits 2, making nothing.
 - `BLOCKED` or `NOT READY`: the lead waits. Do what the line says; never start a second lead.
 - A chat relaying answers passes `--front-door` ([skills/stampede](skills/stampede/SKILL.md)).
@@ -35,6 +35,8 @@ stampede new --core --file ask.md   # Herdr Core, only when asked; --rex: Rex
 | `stampede post <job> "<text>" [--file <path>]` | the lead | the plan, a report; prints `POSTED <n>` |
 | `stampede finish <job> "<one line>"` | the lead | ends the job; prints `FINISHED <job dir>` |
 
+For a [targeted fix](docs/CLI.md#targeted-fixes), use `start --clean-room <dir> --targeted-fix <file>`.
+
 On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `-- <program>`) starts a helper, its model and effort from its role (`roles.build`).
 `stampede tree <job>` lists the tree. `stampede close <job> [<agent>]` ends a subtree or the job: ask the owner first (code only stops a close from inside the job).
 `stampede reopen <job>` brings back what stopped, and a whole job `close <job>` put away; a helper closed by name stays closed. A finished job reopens read-only.
@@ -47,13 +49,12 @@ On Herdr Core also: `stampede start <job> <role>-<scope> --brief <file>` (or `--
 
 Merges, pushes to shared branches, deploys, sends, spends and closes ([gates.md](skills/herdr-fleet/references/gates.md): the list, and how a gate passes). Merge with `stampede merge`, never `gh pr merge`. Who records the yes:
 
-- A job a bot started: the bot runs the `approve-gate` line it is handed.
-- A chat outside Herdr uses `--front-door` and does the same.
+- The bot or `--front-door` chat runs the `approve-gate` line it received.
 - A job started locally: the owner answers through `ask.command` (the phone by default), so it must work before the first gate.
 
 ## Go deeper
 
 - Starting a job: [skills/stampede](skills/stampede/SKILL.md). Leading one: [fleet](skills/herdr-fleet/SKILL.md), on Core [core.md](skills/herdr-fleet/references/core.md)
 - A bot over SSH: [skills/grokbot-herdr](skills/grokbot-herdr/SKILL.md). Showing the plan first: [skills/share-plan](skills/share-plan/SKILL.md)
-- Every command, its output and exit codes: [docs/CLI.md](docs/CLI.md). Changing stampede: [AGENTS.md](AGENTS.md). The rest: [README.md](README.md)
+- Commands: [docs/CLI.md](docs/CLI.md). Changing stampede: [AGENTS.md](AGENTS.md). The rest: [README.md](README.md)
 - `.ignore` keeps `film/`, `site/`, `assets/` and eval runs out of ripgrep.

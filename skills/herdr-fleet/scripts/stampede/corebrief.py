@@ -49,6 +49,7 @@ def lead_brief(job, lead, owner, review, fork, key, space, limit, front=False, s
                'no child\'s note into this terminal: to wait, run hc wait --children any --timeout 600 and read its answer (reason '
                'children or message is news, timeout a check-in), then run it again while children work. A message to you is still '
                'typed in.\n')
+            + f'{agents_.FIX_STEP}{agents_.post_deploy_step(job)}\n'
             + f'{agents_.review_step(job)}\n'
             f'Each helper writes its result in a file under {job / "reports"} and sends you one line with the path: read the file.\n'
             f'Talk to a child with hc send <address> "<text>" or {s} tell {job} <name> "<text>". See the tree with {s} tree {job}.\n'

@@ -1,4 +1,4 @@
-"""A clean room: a worker started in an empty folder outside every repo, with only its brief (start --clean-room).
+"""A clean room: a worker started in an empty folder outside every repo, with its brief and any targeted fix files.
 The folder rules, the brief copy and the job's record of which agent is in which room. Imports base and job only."""
 import fcntl, json, os, re
 from pathlib import Path
@@ -9,6 +9,23 @@ INSTRUCTIONS = ('CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', 'AGENTS.override.md
 KINDS = ('claude', 'codex')
 BRIEF, REPORT, QUESTIONS = 'BRIEF.md', 'REPORT.md', 'QUESTIONS.md'  # a room's own files: nothing it is told names the job folder
 DECLINED = Path('.claude/settings.local.json')  # where a Claude room declines the project MCP servers above it, as Esc at the prompt would
+
+
+def check_start(backend, lead, kind, pane, cwd, yolo_in, program):
+    """start --clean-room is for a claude or codex worker on the Herdr TUI, Rex or native Core: else one line on what to do."""
+    if lead:
+        raise ValueError('a clean room is for a worker, never the lead: start the lead without --clean-room')
+    if program:
+        raise ValueError('a clean room starts claude or codex with its brief, not a program: drop --clean-room or the program after --')
+    if kind not in KINDS:
+        raise ValueError(f'a clean room starts claude or codex, not {kind}: start it with --kind claude or --kind codex')
+    if cwd or yolo_in is not None:
+        raise ValueError('--clean-room is the folder the agent starts in: drop --cwd and --yolo-in')
+    if backend == 'core':
+        raise ValueError('a --core --relay job takes no clean room, and neither does an agent handed to a pane: start the room '
+                         'on a Herdr TUI, Rex or native Core job (new --core)')
+    if pane and backend != 'tui':
+        raise ValueError('--pane is for the Herdr TUI: on this job stampede opens the room\'s agent itself, so drop --pane')
 
 
 def refusal(job, folder, brief_text):
@@ -101,7 +118,7 @@ def report_paths(folder, reports):
     return reports
 
 
-def prepare(job, agent, folder, brief, kind=None):
+def prepare(job, agent, folder, brief, kind=None, sources=None):
     """Make the room and record it: refusal() first (ValueError with its line), then the folder, the brief copied in as
     BRIEF.md, and agent -> folder in <job>/rooms.json. Returns (the folder, its BRIEF.md), both absolute.
     A Claude room (kind claude) also declines every project MCP server of the folders above it (decline), so Claude
@@ -109,6 +126,15 @@ def prepare(job, agent, folder, brief, kind=None):
     text = checked_brief(job, folder, brief)
     folder = Path(folder).expanduser().resolve()
     folder.mkdir(parents=True, exist_ok=True)
+    if sources:
+        files = folder / 'files'
+        files.mkdir(mode=0o700)
+        for name, source in sources.items():
+            copy = files / name
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            with copy.open('xb') as out:
+                out.write(source.read_bytes())
+        text = fix_brief(text, sources)
     if not (folder / BRIEF).is_file() or (folder / BRIEF).read_text() != text:  # the same room, or --brief named the copy
         (folder / BRIEF).write_text(text)
     if kind == 'claude':
@@ -117,11 +143,12 @@ def prepare(job, agent, folder, brief, kind=None):
     return folder, folder / BRIEF
 
 
-def enter(job, agent, kind, folder, brief, reports):
+def enter(job, agent, kind, folder, brief, reports, targets=()):
     """A start into a room: (the folder, its BRIEF.md, its reports), made by prepare. The reports are its REPORT.md by
     default; a relative one is a file in the room; one outside the room is refused (ValueError) before anything is made."""
+    sources = check_fix(job, agent, folder, reports, targets) if targets else None
     reports = report_paths(folder, reports)
-    folder, copy = prepare(job, agent, folder, brief, kind)
+    folder, copy = prepare(job, agent, folder, brief, kind, sources)
     return folder, str(copy), reports
 
 
@@ -177,3 +204,47 @@ def of(job, agent):
 def add_dir(job, agent):
     """The flags that give an agent the job folder: none for an agent in a room, else ['--add-dir', <job>]."""
     return [] if of(job, agent) else ['--add-dir', str(Path(job).absolute())]
+
+
+def fix_sources(job: Path, targets: list[str]) -> dict[Path, Path]:
+    """Map each selected path relative to the repo to the source of its private copy."""
+    if not (Path(job) / 'workdir').is_file() or not job_.workdir(job).expanduser().is_absolute():
+        raise ValueError('--targeted-fix needs a job with a recorded repo')
+    root = job_.workdir(job).expanduser().resolve()
+    instructions = {f.lower() for f in INSTRUCTIONS}
+    sources = {}
+    for target in targets:
+        name = Path(target)
+        source = root / name
+        if (name.is_absolute() or any(part.startswith('.') for part in name.parts) or not target.isprintable()
+                or name.name.lower() in instructions or not source.is_file() or source.resolve() != source
+                or inside(source, Path(job).resolve())):
+            raise ValueError(f'--targeted-fix {target!r} needs a regular, non-hidden file relative to the repo, '
+                             'without links, parent steps or agent instructions')
+        if any(source.samefile(other) for other in sources.values()):
+            raise ValueError(f'--targeted-fix {target!r} names the same file twice')
+        sources[name] = source
+    return sources
+
+
+def check_fix(job, agent, folder, reports, targets):
+    if reports:
+        raise ValueError('--targeted-fix uses REPORT.md in the room: drop --report')
+    if agent == 'lead' or agent in job_.roster(job)[0] or of(job, agent):
+        raise ValueError('--targeted-fix needs a fresh worker name')
+    folder = Path(folder).expanduser().resolve()
+    if folder.is_dir() and any(folder.iterdir()):
+        raise ValueError('--targeted-fix needs a fresh, empty room')
+    return fix_sources(job, targets)
+
+
+def fix_brief(text, sources):
+    files = '\n'.join(f'- files/{path}' for path in sources)
+    return (f'{text.rstrip()}\n\n## Targeted fix limits\n'
+            f'Only make the requested fix in these copies in this room.\n{files}\n'
+            'Stay in this room. Do not fetch history, delegate, refactor other code, commit or deploy. '
+            'Run one quick smoke check on the change with tools already available. '
+            'Do not build or start simulators, create custom harnesses, run full suites or run benchmarks. '
+            'If the fix or check needs more, stop and report the blocker. '
+            'Write REPORT.md with Status: DONE, the edits, the check and its result or what remains unverified. '
+            'The lead reviews and applies the edits.\n')

@@ -29,6 +29,7 @@ stampede new --file /tmp/ask-<task>.md --pane <root pane id>   # or --workspace 
 HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cwd <repo>   # Herdr Core; Rex: --rex for --core
 ```
 
+   - Pass `--post-deploy-full-suite` or `--no-post-deploy-full-suite` on request. Relay small fixes to the current lead.
    - Use `--dashboard` only on request.
    - `--lead <kind>` when the owner asks for one; `--review` to show the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
    - Name each parallel step as a pane. No hidden subagents.
