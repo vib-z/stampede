@@ -355,7 +355,7 @@ class Update(unittest.TestCase):
                     self.assertIn(f'name: {skill}\n', entry.read_text())
             for name in paths[old]:
                 self.assertTrue((self.clone / 'skills' / old / name).samefile(self.clone / 'skills' / new / name))
-        self.assertEqual(commands.joinpath('herdr-send').resolve(), self.clone / 'skills/grokbot-stampede/scripts/herdr-send')
+        self.assertTrue(commands.joinpath('herdr-send').samefile(self.clone / 'skills/grokbot-stampede/scripts/herdr-send'))
         for name in ('stampede', 'fleet-job'):
             check = subprocess.run([str(commands / name), '--help'], env=env, capture_output=True, text=True, timeout=15)
             self.assertEqual(check.returncode, 0, check.stderr)
