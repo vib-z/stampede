@@ -514,6 +514,18 @@ def ask(job, question, options):
 HELD = ('merge', 'push_default_branch')  # gates the code checks itself: only their recorded yes opens them (gates.py)
 
 
+BUILD_KINDS = (*HELD, 'review', 'push', 'publish')
+BUILD_OPTIONS = {'ship': 'Looks good, ship it', 'quick': 'A few quick fixes (light testing)', 'full': 'Bigger changes (full testing)'}
+
+
+def record_feedback(job, gate, by, feedback, changes, after_checks):
+    raise NotImplementedError
+
+
+def check_feedback(job, gate, sha, check):
+    raise NotImplementedError
+
+
 def ask_gate(job, action, sha, pr=None, kind=None):
     """A gate is one exact action at one commit, answered yes or no. A bot-started job sends it to that bot as a gate
     event, and the bot records the owner's yes with approve-gate; a local job asks FLEET_ASK_CMD in the background.
