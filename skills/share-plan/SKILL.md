@@ -5,6 +5,7 @@ description: Use only when the owner explicitly asks to see or approve the plan 
 
 # Share the plan
 
+Resolve this folder's symlink before following relative links.
 For: a job whose owner asked to see the plan before any helper starts.
 Use only on that ask; otherwise the lead plans and goes.
 

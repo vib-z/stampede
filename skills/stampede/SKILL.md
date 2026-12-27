@@ -5,6 +5,7 @@ description: The stampede front door for any project chat. Use for "use stampede
 
 # stampede (front door)
 
+Resolve this folder's symlink before following relative links.
 Hand a big ask to a lead and relay between owner and lead. Never run the job yourself.
 See [CLI](../../docs/CLI.md). Read each line's first word, or use `--json`.
 
