@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLATFORM = ROOT / 'skills/grokbot-herdr/scripts/herdr-platform'
-FLUSH = ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush'
-WATCH = ROOT / 'skills/herdr-fleet/scripts/fleet-watch.sh'
+PLATFORM = ROOT / 'skills/grokbot-stampede/scripts/herdr-platform'
+FLUSH = ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush'
+WATCH = ROOT / 'skills/fleet/scripts/fleet-watch.sh'
 
 
 def bash(script, *args, env=None):

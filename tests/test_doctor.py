@@ -278,9 +278,9 @@ echo disabled; exit 1
         copy = self.home / 'short/herdr-doctor'
         if not copy.exists():
             copy.parent.mkdir()
-            copy.write_text((ROOT / 'skills/grokbot-herdr/scripts/herdr-doctor').read_text().replace('EXTRA_SECS=30', 'EXTRA_SECS=2'))
+            copy.write_text((ROOT / 'skills/grokbot-stampede/scripts/herdr-doctor').read_text().replace('EXTRA_SECS=30', 'EXTRA_SECS=2'))
             copy.chmod(0o755)
-            shutil.copy(ROOT / 'skills/grokbot-herdr/scripts/herdr-platform', copy.parent / 'herdr-platform')
+            shutil.copy(ROOT / 'skills/grokbot-stampede/scripts/herdr-platform', copy.parent / 'herdr-platform')
         began = time.monotonic()
         result = subprocess.run([str(copy)], env={**self.env, 'HERDR_DOCTOR_EXTRA': str(extra)}, capture_output=True, text=True, timeout=15)
         return result, time.monotonic() - began
@@ -352,23 +352,34 @@ echo disabled; exit 1
     def test_a_copy_outside_a_checkout_needs_only_a_working_version(self):
         copy = self.home / 'skill-copy/scripts/herdr-doctor'  # no VERSION three folders up
         copy.parent.mkdir(parents=True)
-        shutil.copy(ROOT / 'skills/grokbot-herdr/scripts/herdr-doctor', copy)
-        shutil.copy(ROOT / 'skills/grokbot-herdr/scripts/herdr-platform', copy.parent / 'herdr-platform')
+        shutil.copy(ROOT / 'skills/grokbot-stampede/scripts/herdr-doctor', copy)
+        shutil.copy(ROOT / 'skills/grokbot-stampede/scripts/herdr-platform', copy.parent / 'herdr-platform')
         self.fake('stampede', 'echo 9.9.9\n')
         result = subprocess.run([str(copy)], env=self.env, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('ok stampede 9.9.9', result.stdout)
 
+    def test_old_install_warns_until_reinstall_and_checks_the_aliases_too(self):
+        skills = self.home / '.codex/skills'
+        for name in ('fleet', 'grokbot-stampede'):
+            (skills / name).unlink()
+        result = self.doctor()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for name in ('fleet', 'grokbot-stampede'):
+            self.assertIn(f'warn ~/.codex/skills/{name} missing after a pull', result.stdout)
+        (skills / 'grokbot-herdr').unlink()
+        self.assert_problem(self.doctor(), '~/.codex/skills/grokbot-herdr not linked')
+
     def test_missing_broken_or_unlinked_skill_is_a_problem(self):
-        path = self.home / '.codex/skills/herdr-fleet'
+        path = self.home / '.codex/skills/fleet'
         path.unlink()
-        self.assert_problem(self.doctor(), '~/.codex/skills/herdr-fleet not linked')
+        self.assert_problem(self.doctor(), '~/.codex/skills/fleet not linked')
         path.symlink_to(self.home / 'missing')
-        self.assert_problem(self.doctor(), '~/.codex/skills/herdr-fleet not linked')
+        self.assert_problem(self.doctor(), '~/.codex/skills/fleet not linked')
         path.unlink()
         path.mkdir()
         (path / 'SKILL.md').write_text('a local copy')
-        self.assert_problem(self.doctor(), '~/.codex/skills/herdr-fleet not linked')
+        self.assert_problem(self.doctor(), '~/.codex/skills/fleet not linked')
 
     def test_links_outside_the_managed_plugin_checkout_are_a_problem(self):
         result = self.doctor(TEST_MANAGED=str(ROOT))
@@ -377,9 +388,11 @@ echo disabled; exit 1
         new = self.home / '.config/herdr/plugins/github-installations/stampede-x/2-0/checkout'
         new.mkdir(parents=True)  # Herdr updated the plugin; the links still point at the old checkout
         self.assert_problem(self.doctor(TEST_MANAGED=str(new)),
-                            f'~/.local/bin/stampede ~/.claude/skills/stampede ~/.claude/skills/herdr-fleet '
-                            f'~/.claude/skills/grokbot-herdr ~/.claude/skills/share-plan ~/.codex/skills/stampede '
-                            f'~/.codex/skills/herdr-fleet ~/.codex/skills/grokbot-herdr ~/.codex/skills/share-plan '
+                            f'~/.local/bin/stampede ~/.claude/skills/stampede ~/.claude/skills/fleet '
+                            f'~/.claude/skills/grokbot-stampede ~/.claude/skills/share-plan ~/.claude/skills/herdr-fleet '
+                            f'~/.claude/skills/grokbot-herdr ~/.codex/skills/stampede '
+                            f'~/.codex/skills/fleet ~/.codex/skills/grokbot-stampede ~/.codex/skills/share-plan '
+                            f'~/.codex/skills/herdr-fleet ~/.codex/skills/grokbot-herdr '
                             f'not in the plugin checkout {new}: bash {new}/install.sh relinks')
         self.assertNotIn('plugin checkout', self.doctor().stdout)  # a clone, no managed plugin: no check
 

@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / 'tests/evals'))
 import record  # noqa: E402
 
 STAMPEDE = ROOT / 'scripts/stampede'
-SCRIPTS = ROOT / 'skills/grokbot-herdr/scripts'
+SCRIPTS = ROOT / 'skills/grokbot-stampede/scripts'
 HOME = Path.home()
 EVENTS = Path(os.environ.get('HERDR_EVENTS_DIR') or HOME / '.config/herdr-events')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')

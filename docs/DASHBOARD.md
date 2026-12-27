@@ -79,7 +79,7 @@ stampede new --file ask.md --dashboard
 
 This request applies to one job on any backend. The command copies [dashboards/job.toml](../dashboards/job.toml) to `<job>/dashboard.toml` with the job's name and full paths for `stampede dashboard <job> --json`. A failed write never stops the job.
 
-After the plan and any required approval, the lead [adds panels](../skills/herdr-fleet/references/dashboard.md) for the work, such as a site's status or a research report. The lead checks the panels with `faceplate dash check`. Without Faceplate, the lead leaves the requested base board in place and continues.
+After the plan and any required approval, the lead [adds panels](../skills/fleet/references/dashboard.md) for the work, such as a site's status or a research report. The lead checks the panels with `faceplate dash check`. Without Faceplate, the lead leaves the requested base board in place and continues.
 
 **Open a board now or ask for one later.** Run `stampede dashboard <job>` with the folder that `stampede new` printed. A live view opens the existing board or creates the base board if missing. It keeps any panels the lead added. Inside Rex it opens in your own pane. Faceplate asks you to confirm the commands for each board and asks again for a new command.
 

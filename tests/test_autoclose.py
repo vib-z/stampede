@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(ROOT / 'skills/fleet/scripts'))
 from stampede import autoclose as autoclose_, herdrapi as herdrapi_, owner as owner_, settings as settings_  # noqa: E402
 
 

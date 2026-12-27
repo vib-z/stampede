@@ -4,7 +4,7 @@ from pathlib import Path
 os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'skills/herdr-fleet/scripts'
+SCRIPTS = ROOT / 'skills/fleet/scripts'
 sys.path.insert(0, str(SCRIPTS))
 from stampede import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, agents as agents_, owner as owner_, hooks as hooks_, tui as tui_, relay as relay_, cli as cli_, settings as settings_, send as send_
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -284,7 +284,7 @@ class Briefs(unittest.TestCase):
                 before = (job / 'agents.tsv').read_bytes()
                 herdr, log = fake_herdr(job.parent)
                 message = (f'brief {brief} is missing: Goal, Done when; '
-                           'fill them in on skills/herdr-fleet/references/brief.md and start again')
+                           'fill them in on skills/fleet/references/brief.md and start again')
                 argv = ['start', str(job), 'build-x', '--kind', kind, '--pane', 'w9:p3', '--brief', str(brief)]
                 with mock.patch.dict(os.environ, {'HERDR': herdr}):
                     with self.assertRaises(ValueError) as refused:
@@ -309,7 +309,7 @@ class Briefs(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, '')
         self.assertEqual(result.stderr, f'stampede start: brief {brief} is missing: Done when; '
-                         'fill them in on skills/herdr-fleet/references/brief.md and start again\n')
+                         'fill them in on skills/fleet/references/brief.md and start again\n')
         self.assertFalse(log.exists())
         self.assertFalse((job / 'hooks/build-x.json').exists())
         self.assertNotIn('build-x', job_.roster(job)[0])
@@ -896,7 +896,7 @@ class StampedeReview1(unittest.TestCase):
         self.assertFalse((folder / 'jobs-root').exists())
 
     def test_r6_the_references_start_agents_hooked_and_copy_no_env_file(self):
-        refs = ROOT / 'skills/herdr-fleet/references'
+        refs = ROOT / 'skills/fleet/references'
         for name in ('worked-example.md', 'tui.md', 'clis.md'):
             text = (refs / name).read_text()
             if name != 'clis.md':   # the CLIs page has no start recipe; it still may not copy an env file or start unhooked
@@ -1041,11 +1041,11 @@ class Gates(unittest.TestCase):
         tag = self.home / '.config/herdr-events/owners/w9'  # the bot tagged the workspace, so the lead's turn ends go to it too
         tag.parent.mkdir(parents=True)
         tag.write_text('owner=alpha\n')
-        post = ROOT / 'skills/grokbot-herdr/scripts/herdr-event-post'
+        post = ROOT / 'skills/grokbot-stampede/scripts/herdr-event-post'
         subprocess.run([str(post), 'source=claude', 'state=Stop', 'pane=w9:p1'], check=True)
         queue = self.home / 'events/queue'
         self.assertEqual(len(list(queue.glob('*.json'))), 3)
-        subprocess.run([str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], check=True, timeout=30)  # the route is down
+        subprocess.run([str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], check=True, timeout=30)  # the route is down
         states = sorted(json.loads(p.read_text())['payload']['state'] for p in queue.glob('*.json'))
         self.assertEqual(states, ['Stop', 'gate', 'gate'])
 
@@ -1328,7 +1328,7 @@ class Gates(unittest.TestCase):
         self.bot_job()
         self.quiet(owner_.ask_gate, self.job, 'Merge PR #12 into main', self.SHA, 12)
         (self.home / 'routes/alpha').unlink()  # the owner rotates the route while the gate waits
-        subprocess.run([str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], check=True, timeout=30)
+        subprocess.run([str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], check=True, timeout=30)
         self.assertEqual([json.loads(p.read_text())['payload']['state'] for p in (self.home / 'events/queue').glob('*.json')], ['gate'])
 
     # review-codex, round 3
@@ -1337,7 +1337,7 @@ class Gates(unittest.TestCase):
         self.quiet(owner_.ask_gate, self.job, 'Merge PR #12 into main', self.SHA, 12)
         self.quiet(owner_.ask, self.job, 'Keep it?', [])
         (self.home / 'routes/alpha').unlink()
-        flush, queue = [str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], self.home / 'events/queue'
+        flush, queue = [str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], self.home / 'events/queue'
         for _ in range(2):  # every flush holds them; the lead hears it once
             subprocess.run(flush, check=True, timeout=30)
         told = (self.job / 'inbox.log').read_text().splitlines()
@@ -1365,7 +1365,7 @@ class Gates(unittest.TestCase):
         post = [str(SCRIPTS / 'fleet-job'), 'post', str(self.job)]
         self.assertEqual(subprocess.run(post + ['PLAN READY: two lanes'], capture_output=True, text=True).returncode, 0)
         (self.home / 'routes/alpha').unlink()  # the owner rotates the route after the post was queued
-        flush, queue = [str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], self.home / 'events/queue'
+        flush, queue = [str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], self.home / 'events/queue'
         for _ in range(2):  # every flush holds it; the lead hears it once
             subprocess.run(flush, check=True, timeout=30)
         self.assertEqual([json.loads(p.read_text())['payload']['state'] for p in queue.glob('*.json')], ['post'])
@@ -1388,7 +1388,7 @@ class Gates(unittest.TestCase):
         result = subprocess.run([str(SCRIPTS / 'fleet-job'), 'post', str(self.job), 'Report ready'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         (self.home / 'routes/alpha').unlink()
-        flush, queue = [str(ROOT / 'skills/grokbot-herdr/scripts/herdr-event-flush')], self.home / 'events/queue'
+        flush, queue = [str(ROOT / 'skills/grokbot-stampede/scripts/herdr-event-flush')], self.home / 'events/queue'
         subprocess.run(flush, check=True, timeout=30)
         for path in queue.glob('*.json'):
             os.utime(path, (time.time() - 86460,) * 2)
@@ -1834,7 +1834,7 @@ class LeadChoice(unittest.TestCase):
     def test_a_typed_lead_of_another_kind_reads_the_playbook_by_its_path(self):
         _, job, _ = self.new(kind='hermes')
         text = (job / 'briefs/lead-fix-login-bug.md').read_text()
-        self.assertIn(f'follow fleet (skill ID herdr-fleet). Read {SCRIPTS.parent / "SKILL.md"} first.', text)
+        self.assertIn(f'follow the fleet skill. Read {SCRIPTS.parent / "SKILL.md"} first.', text)
         _, job, _ = self.new(kind='codex')   # Claude and Codex have the skill installed: their text stays
         self.assertNotIn(str(SCRIPTS.parent / 'SKILL.md'), (job / 'briefs/lead-fix-login-bug.md').read_text())
 

@@ -2,12 +2,12 @@
 
 `stampede` runs a job: it makes the job folder, starts the lead and its workers, carries messages, asks the owner and records the owner's yes. `fleet-job` is the same command under its first name. Every command explains itself: `stampede --help` lists them in the order an agent meets them, and `stampede <command> --help` gives its flags and an example. The whole flow for an agent is [USING.md](../USING.md).
 
-The entry is [fleet_job.py](../skills/herdr-fleet/scripts/fleet_job.py); the parser and its help are in [cli.py](../skills/herdr-fleet/scripts/stampede/cli.py). `stampede --version` (or `-V`) prints [VERSION](../VERSION), then on stderr the update line when a newer release is out. stampede needs Python 3.9 or later: an older `python3` first on PATH stops at once with `stampede needs Python 3.9 or later (this is <version>): ...` and exit 2.
+The entry is [fleet_job.py](../skills/fleet/scripts/fleet_job.py); the parser and its help are in [cli.py](../skills/fleet/scripts/stampede/cli.py). `stampede --version` (or `-V`) prints [VERSION](../VERSION), then on stderr the update line when a newer release is out. stampede needs Python 3.9 or later: an older `python3` first on PATH stops at once with `stampede needs Python 3.9 or later (this is <version>): ...` and exit 2.
 
 Four kinds of job, chosen at `new`, decide what some commands do:
 - **A Herdr TUI job:** `stampede new` inside Herdr. Each agent has a Herdr pane.
 - **A Core job** (native): `stampede new --core`. Each agent is a Herdr Core terminal; its shape is [CORE-NATIVE.md](CORE-NATIVE.md).
-- **A `--relay` job:** `stampede new --core --relay`, the earlier Core path ([core-relay.md](../skills/herdr-fleet/references/core-relay.md)).
+- **A `--relay` job:** `stampede new --core --relay`, the earlier Core path ([core-relay.md](../skills/fleet/references/core-relay.md)).
 - **A Rex job:** `stampede new --rex`, a preview. Each agent is a pane of the job's own Rex session ([REX.md](REX.md)).
 
 ## JSON output
@@ -61,7 +61,7 @@ A normal `stampede start` gives a Claude or Codex worker the job folder, even wi
 - **Worker.** Use `--kind claude` or `--kind codex`. The lead, programs after `--` and Core relay jobs cannot use this flag. Omit `--cwd` and `--yolo-in`.
 - **Folder.** Choose a new or empty folder outside every Git worktree, the job folder and its repo. Use a [location the worker's CLI trusts](TROUBLESHOOT.md#starting-and-running-a-job) to avoid a trust prompt. Stampede resolves `~` and links. The folder and its parents must contain none of `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `AGENTS.override.md`.
 - **Pane.** On the Herdr TUI, create the folder first. Pass `--pane <id>` for a pane opened there whose shell is still there. Rex and native Core start the worker in the room for you.
-- **Brief.** Use the [seven section headings](../skills/herdr-fleet/references/brief.md) with the room-specific instructions below. Leave out paths into the repo or job folder. Stampede checks the brief and copies it to `BRIEF.md`. A restart can reuse the room with the same brief.
+- **Brief.** Use the [seven section headings](../skills/fleet/references/brief.md) with the room-specific instructions below. Leave out paths into the repo or job folder. Stampede checks the brief and copies it to `BRIEF.md`. A restart can reuse the room with the same brief.
 - **Report.** Ask the worker to write `REPORT.md` in the room with `Status: DONE` in the first ten lines. Each `--report` path must stay inside the room. Relative paths start there. Stampede records the room in `<job>/rooms.json`.
 - **If blocked.** Replace the template's job-folder path with `QUESTIONS.md` in the room. Ask the worker to write its question there and end its turn. On native Core, the worker must also send its parent one line with the report path when done or stuck, as its first prompt explains.
 
@@ -95,7 +95,7 @@ stampede start <job> fix-label --brief <brief> --clean-room <room> --targeted-fi
 
 Use the current gate with `--kind review`, `merge`, `push`, `push_default_branch` or `publish`. These select the [build choices](SAFETY.md#review-a-build). They add no approval step or setting. Use `--pr` for a merge and `--target remote/branch` for a default push. The latter defaults to the job's recorded default branch for origin when available. A conditional default push needs a target. Untyped and other gates keep yes and no.
 
-The chat uses the [original answer command](../skills/grokbot-herdr/references/relay.md#build-replies). Add `--changes quick` or `--changes full` for a selection and `--feedback TEXT` for notes or screenshot paths. Feedback without a selection gives the lead the choice (`auto`). The reply stays in `gates/<id>.feedback`. The chat must include the owner's explicit words in `--feedback` to add `--after-checks`.
+The chat uses the [original answer command](../skills/grokbot-stampede/references/relay.md#build-replies). Add `--changes quick` or `--changes full` for a selection and `--feedback TEXT` for notes or screenshot paths. Feedback without a selection gives the lead the choice (`auto`). The reply stays in `gates/<id>.feedback`. The chat must include the owner's explicit words in `--feedback` to add `--after-checks`.
 
 Only for this conditional reply, the lead runs the required tests as part of the existing check. For example, after a targeted fix in this repo:
 

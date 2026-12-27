@@ -31,7 +31,7 @@ STAMPEDE = ROOT / 'scripts/stampede'
 FAKE_REX = ROOT / 'tests/fake_rex.py'
 CODEX_EMPTY = '\u203a Ask Codex to do anything\n\n  ? for shortcuts'  # an idle Codex at an empty prompt, as Rex captures it
 CARD = 'Which db?\nEnter to select'  # a Claude question card on screen
-BOT_SCRIPTS = ROOT / 'skills/grokbot-herdr/scripts'
+BOT_SCRIPTS = ROOT / 'skills/grokbot-stampede/scripts'
 OTHER_SHA = 'b' * 40
 LEAD_MODEL = 'test-lead-model'  # FLEET_LEAD_MODEL, as a front door sets it
 CODEX_LEAD_MODEL = 'gpt-6.3-astra'  # the built-in Codex lead, even when the front door sets a Claude model
@@ -384,7 +384,7 @@ class Job:
             return
         code, out, _ = self.front('workspace', 'herdr', 'workspace', 'create', '--cwd', self.repo, '--label', self.NAME, '--no-focus')
         root_pane = json.loads(out)['result']['root_pane']['pane_id'] if code == 0 else '-'
-        if self.bot and self.row['owner_from'] == 'tag':  # grokbot-herdr Step 3: tag the workspace before agents start
+        if self.bot and self.row['owner_from'] == 'tag':  # grokbot-stampede Step 4: tag the workspace before agents start
             self.front('tag', BOT_SCRIPTS / 'herdr-events-owner', self.WS, self.bot)
         self.front('new', 'new', '--file', ask, '--pane', root_pane, '--name', self.NAME, *lead)
 

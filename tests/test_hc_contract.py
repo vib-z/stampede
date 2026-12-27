@@ -9,14 +9,14 @@ sys.path.insert(0, str(ROOT / 'tests'))
 import hc_contract  # noqa: E402
 
 FAKE_HC = ROOT / 'tests/fake_hc.py'
-PACKAGE = ROOT / 'skills/herdr-fleet/scripts/stampede'
-PRODUCT = sorted(PACKAGE.glob('*.py')) + [ROOT / 'skills/grokbot-herdr/scripts/herdr-event-core',
-                                          ROOT / 'skills/grokbot-herdr/scripts/herdr-event-sweep',
-                                          ROOT / 'skills/grokbot-herdr/scripts/herdr-event-watchdog']
+PACKAGE = ROOT / 'skills/fleet/scripts/stampede'
+PRODUCT = sorted(PACKAGE.glob('*.py')) + [ROOT / 'skills/grokbot-stampede/scripts/herdr-event-core',
+                                          ROOT / 'skills/grokbot-stampede/scripts/herdr-event-sweep',
+                                          ROOT / 'skills/grokbot-stampede/scripts/herdr-event-watchdog']
 
 
 def follower():
-    path = ROOT / 'skills/grokbot-herdr/scripts/herdr-event-core'
+    path = ROOT / 'skills/grokbot-stampede/scripts/herdr-event-core'
     spec = importlib.util.spec_from_loader('herdr_event_core', importlib.machinery.SourceFileLoader('herdr_event_core', str(path)))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

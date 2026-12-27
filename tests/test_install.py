@@ -107,7 +107,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f'saved REX={rex} in {settings} (from REX_BIN_DIR)\n', result.stdout)
         self.assertEqual(settings.read_text(), f"REX='{rex}'  # the Rex CLI, saved by install.sh\n")
-        read = subprocess.run(['bash', '-c', '. "$1"; printf %s "$REX"', 'read', str(ROOT / 'skills/grokbot-herdr/scripts/herdr-platform')],
+        read = subprocess.run(['bash', '-c', '. "$1"; printf %s "$REX"', 'read', str(ROOT / 'skills/grokbot-stampede/scripts/herdr-platform')],
                               env=self.env, capture_output=True, text=True, timeout=15)
         self.assertEqual(read.stdout, str(rex), 'the relay scripts read it back, spaces and all')
         again = self.run_install()   # no REX_BIN_DIR now: the saved REX is what it finds
@@ -167,11 +167,11 @@ class Install(unittest.TestCase):
         bin_dir = self.home / '.local/bin'
         bin_dir.mkdir(parents=True)
         own = {  # links of the owner's that only look like stampede's: never moved
-            bin_dir / 'herdr-send': plugins / 'stampede-helper-abc/1-0/checkout/skills/grokbot-herdr/scripts/herdr-send',
+            bin_dir / 'herdr-send': plugins / 'stampede-helper-abc/1-0/checkout/skills/grokbot-stampede/scripts/herdr-send',
             bin_dir / 'herdr-trust': self.home / 'backup' / plugins.relative_to(self.home) /
-            'stampede-x/1-0/checkout/skills/grokbot-herdr/scripts/herdr-trust',
+            'stampede-x/1-0/checkout/skills/grokbot-stampede/scripts/herdr-trust',
             bin_dir / 'herdr-events-owner': plugins / 'stampede-x/1-0/checkout/scripts/owner-tool',
-            bin_dir / 'herdr-reopen-snapshot': self.home / 'my-clone/skills/grokbot-herdr/scripts/herdr-reopen-snapshot',
+            bin_dir / 'herdr-reopen-snapshot': self.home / 'my-clone/skills/grokbot-stampede/scripts/herdr-reopen-snapshot',
         }
         for link, target in own.items():
             link.symlink_to(target)
@@ -185,12 +185,26 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f'relinked {stampede}', result.stdout)
         for path, target in [(stampede, 'scripts/stampede'), (self.home / '.local/bin/fleet-job', 'scripts/stampede'),
-                             (self.home / '.local/bin/herdr-doctor', 'skills/grokbot-herdr/scripts/herdr-doctor'),
+                             (self.home / '.local/bin/herdr-doctor', 'skills/grokbot-stampede/scripts/herdr-doctor'),
                              *((self.home / '.claude/skills' / s, f'skills/{s}') for s in SKILLS)]:
             self.assertEqual(path.resolve(strict=True), second / target)
         for link, target in own.items():
             self.assertEqual(os.readlink(link), str(target))
             self.assertIn(f'skip {link}: something else is there; left as is', result.stdout)
+
+    def test_plugin_update_moves_only_its_own_legacy_helper_links(self):
+        first, second = self.managed_checkout(1), self.managed_checkout(2)
+        commands = self.home / '.local/bin'
+        commands.mkdir(parents=True)
+        legacy = first / 'skills/grokbot-herdr/scripts'
+        doctor, other = commands / 'herdr-doctor', commands / 'herdr-send'
+        doctor.symlink_to(legacy / doctor.name)
+        other.symlink_to(legacy / 'herdr-trust')
+        shutil.rmtree(first)
+        result = self.run_install('--no-supervise', root=second)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(doctor.resolve(strict=True), second / 'skills/grokbot-stampede/scripts/herdr-doctor')
+        self.assertEqual(os.readlink(other), str(legacy / 'herdr-trust'))
 
     def test_a_clone_install_relinks_nothing(self):
         stampede = self.home / '.local/bin/stampede'
@@ -247,7 +261,7 @@ class Install(unittest.TestCase):
                     checkout.mkdir(parents=True)
                     plugins = home / '.config/herdr/plugins/github-installations'
                     gone = {home / '.local/bin/stampede': checkout / 'scripts/stampede',
-                            home / '.claude/skills/herdr-fleet': checkout / 'skills/herdr-fleet'}
+                            home / '.claude/skills/fleet': checkout / 'skills/fleet'}
                     kept = {home / '.local/bin/my-helper': plugins / 'stampede-helper-abc/1-0/checkout/scripts/tool',
                             home / '.local/bin/other': home / 'plugin1/checkout/scripts/tool',
                             home / '.codex/skills/share-plan': home / 'plugin[12]/checkout-old/skills/share-plan'}
@@ -273,7 +287,7 @@ class Install(unittest.TestCase):
                     self.assertEqual((home / 'herdr-calls').read_text(), f'plugin {kind} stampede\n')
 
     def test_a_real_skill_folder_is_left_alone(self):
-        own = self.home / '.claude/skills/herdr-fleet'
+        own = self.home / '.claude/skills/fleet'
         own.mkdir(parents=True)
         result = self.run_install()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -318,8 +332,8 @@ class Install(unittest.TestCase):
         (bin_dir / 'herdr-send').write_text('an older copy of herdr-send')
         (bin_dir / 'fleet-job').symlink_to(other / 'fleet-job')
         (bin_dir / 'stampede').symlink_to(other / 'gone')
-        (self.home / '.claude/skills/herdr-fleet').mkdir(parents=True)
-        (self.home / '.claude/skills/herdr-fleet/SKILL.md').write_text('an older skill')
+        (self.home / '.claude/skills/fleet').mkdir(parents=True)
+        (self.home / '.claude/skills/fleet/SKILL.md').write_text('an older skill')
         (bin_dir / 'my-own-tool').write_text('never a target')
 
     def tree(self, skip=('.local/state', 'fake-bin')):
@@ -360,15 +374,15 @@ class Install(unittest.TestCase):
         bin_dir = self.home / '.local/bin'
         for name in ('stampede', 'fleet-job'):
             self.assertEqual((bin_dir / name).resolve(), ROOT / 'scripts/stampede', name)
-        self.assertEqual((bin_dir / 'herdr-send').resolve(), ROOT / 'skills/grokbot-herdr/scripts/herdr-send')
-        self.assertEqual((self.home / '.claude/skills/herdr-fleet').resolve(), ROOT / 'skills/herdr-fleet')
-        self.assertIn(f'replaced {bin_dir}/herdr-send -> {ROOT}/skills/grokbot-herdr/scripts/herdr-send '
+        self.assertEqual((bin_dir / 'herdr-send').resolve(), ROOT / 'skills/grokbot-stampede/scripts/herdr-send')
+        self.assertEqual((self.home / '.claude/skills/fleet').resolve(), ROOT / 'skills/fleet')
+        self.assertIn(f'replaced {bin_dir}/herdr-send -> {ROOT}/skills/grokbot-stampede/scripts/herdr-send '
                       f'(the old one is in {backup}/.local/bin/herdr-send)', result.stdout)
         self.assertEqual(len(re.findall(r'(?m)^replaced ', result.stdout)), 4)
         self.assertEqual((backup / '.local/bin/herdr-send').read_text(), 'an older copy of herdr-send')
         self.assertEqual(os.readlink(backup / '.local/bin/fleet-job'), str(self.home / 'old-checkout/scripts/fleet-job'))
         self.assertEqual(os.readlink(backup / '.local/bin/stampede'), str(self.home / 'old-checkout/scripts/gone'))
-        self.assertEqual((backup / '.claude/skills/herdr-fleet/SKILL.md').read_text(), 'an older skill')
+        self.assertEqual((backup / '.claude/skills/fleet/SKILL.md').read_text(), 'an older skill')
         self.assertEqual((bin_dir / 'my-own-tool').read_text(), 'never a target')
         installed = self.tree()
         again = self.run_install('--replace')                                  # nothing in the way: no second backup
@@ -419,7 +433,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn('could not write', result.stderr)
         script = self.rollback(result, 'stderr')
-        self.assertIn(f'replaced {self.home}/.claude/skills/herdr-fleet', result.stdout)   # one move, then the write failed
+        self.assertIn(f'replaced {self.home}/.claude/skills/fleet', result.stdout)   # one move, then the write failed
         self.undo(script)
         self.assertEqual(self.tree(), before)
 
@@ -528,7 +542,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         replaced = re.findall(r'(?m)^would replace (\S+) \(backup in (\S+)\)$', result.stdout)
         self.assertEqual(sorted(path for path, _ in replaced), sorted(str(self.home / p) for p in (
-            '.claude/skills/herdr-fleet', '.local/bin/fleet-job', '.local/bin/herdr-send', '.local/bin/stampede')))
+            '.claude/skills/fleet', '.local/bin/fleet-job', '.local/bin/herdr-send', '.local/bin/stampede')))
         self.assertRegex(replaced[0][1], rf'^{re.escape(str(self.home))}/\.local/state/stampede/backup-\d{{8}}-\d{{6}}$')
         self.assertIn(f'would link {self.home}/.local/bin/herdr-doctor', result.stdout)
         self.assertNotIn('rollback:', result.stdout)
@@ -551,7 +565,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('skip ~/.claude/skills: --no-skills', result.stdout)
         self.assertIn('skip ~/.codex/skills: --no-skills', result.stdout)
-        self.assertEqual((self.home / '.claude/skills/herdr-fleet/SKILL.md').read_text(), 'an older skill')
+        self.assertEqual((self.home / '.claude/skills/fleet/SKILL.md').read_text(), 'an older skill')
         self.assertFalse((self.home / '.claude/skills/stampede').exists())
         self.assertFalse((self.home / '.codex/skills').exists())
         self.assertEqual((self.home / '.local/bin/fleet-job').resolve(), ROOT / 'scripts/stampede')
@@ -670,7 +684,7 @@ class Install(unittest.TestCase):
 
     def test_a_folder_among_the_helpers_is_not_linked(self):
         root = self.managed_checkout(1)
-        (root / 'skills/grokbot-herdr/scripts/__pycache__').mkdir()
+        (root / 'skills/grokbot-stampede/scripts/__pycache__').mkdir()
         result = self.run_install(root=root)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(os.path.lexists(self.home / '.local/bin/__pycache__'))
@@ -847,7 +861,7 @@ class UnattendedSettings(unittest.TestCase):
     backs a changed file up under a name no backup has yet, and writes nothing when nothing would change."""
 
     def run_snippet(self, home):
-        page = (ROOT / 'skills/herdr-fleet/references/unattended-setup.md').read_text()
+        page = (ROOT / 'skills/fleet/references/unattended-setup.md').read_text()
         code = page.split("python3 - <<'EOF'\n", 1)[1].split('\nEOF\n', 1)[0]
         env = {'HOME': str(home), 'PATH': os.environ['PATH']}
         done = subprocess.run([sys.executable, '-'], input=code, env=env, capture_output=True, text=True, timeout=30)

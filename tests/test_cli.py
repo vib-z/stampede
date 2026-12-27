@@ -6,8 +6,8 @@ from unittest import mock
 os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'skills/herdr-fleet/scripts'
-BOT = ROOT / 'skills/grokbot-herdr/scripts'
+SCRIPTS = ROOT / 'skills/fleet/scripts'
+BOT = ROOT / 'skills/grokbot-stampede/scripts'
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT / 'tests'))
 from stampede import base as base_, check as check_, doctor as doctor_  # noqa: E402

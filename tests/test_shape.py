@@ -33,7 +33,7 @@ MODEL = re.compile(r"\b(claude-(opus|sonnet|haiku|fable)-[0-9][0-9-]*|gpt-[0-9][
 MODEL_OK = ("config.example", "skills/", "tests/")  # the only places a model name may appear
 SKILL_BYTES, PLAYBOOK_BYTES, LINE_CHARS = 6000, 8000, 400  # a playbook is read whole by an agent: short in bytes, not only lines
 # core-relay.md describes the deprecated --core --relay path and is deleted in v0.3.0: no byte or line-length limit until then.
-LONG_OK = {"skills/herdr-fleet/references/core-relay.md"}
+LONG_OK = {"skills/fleet/references/core-relay.md"}
 README_LINES, README_CHARS = 100, 200  # AGENTS.md section 1: the README is a short front page
 PAGES = ("docs/GUIDE.md", "docs/SETUP.md", "docs/CORE.md", "docs/SAFETY.md", "docs/CONFIGURE.md", "docs/TROUBLESHOOT.md",
          "docs/REFERENCE.md", "docs/STATUS.md", "USING.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE")
@@ -73,7 +73,7 @@ def text_files():
 
 
 def md_files():
-    return [p for p in files() if p.suffix == ".md"]
+    return sorted({p.resolve() for p in files() if p.suffix == ".md"})
 
 
 def rel(p):
@@ -289,7 +289,7 @@ class Shape(unittest.TestCase):
 
     def test_one_gate_list(self):
         """The gate list lives in gates.md alone; every other playbook links to it ("sitemap" marks a copy of the list)."""
-        gates = ROOT / "skills" / "herdr-fleet" / "references" / "gates.md"
+        gates = ROOT / "skills" / "fleet" / "references" / "gates.md"
         self.assertLess(len(gates.read_bytes()), 3000)
         self.assertIn("sitemap", gates.read_text(encoding="utf-8"))
         self.assertIn("reviewed commit is the commit the gate names", gates.read_text(encoding="utf-8"))  # merge only what was reviewed

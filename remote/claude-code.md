@@ -9,7 +9,7 @@ The lead asks you everything; with Remote Control on for every session, the lead
 - Open it from the phone and type the ask.
 - The session reads stampede's entry file and starts the job; the lead plans and goes unless you ask to see the plan first.
 - Ask it for status whenever you like; it reads the job, it does not guess.
-- It passes on only your plan approval and your ordinary answers, word for word. Every gate ([the list](../skills/herdr-fleet/references/gates.md)) is your own tap on the lead's card, never relayed.
+- It passes on only your plan approval and your ordinary answers, word for word. Every gate ([the list](../skills/fleet/references/gates.md)) is your own tap on the lead's card, never relayed.
 - For pushes while you are away, pair Moshi too.
 
 ## Run
@@ -45,4 +45,4 @@ stampede new --file <ask.md> --pane "$P" --front-door --fork "$CLAUDE_CODE_SESSI
 - A fork is a Claude lead: `--fork` with `--lead codex` (or any other kind) exits 2. For another lead, start without `--fork`; the ask file carries the plan.
 - **The desktop chat stays your contact** (`--front-door`): you never need to watch the lead's pane. The lead posts its plan, questions, gates, screenshots and report to `<job>/outbox/`; the chat waits on it with `stampede wait <job>` in the background, sends you each item and passes your answers back. Its loop: [skills/stampede](../skills/stampede/SKILL.md#steps).
 - **On Herdr Core:** no workspace; the chat runs `stampede new --core --file <ask.md> --cwd <repo> --fork "$CLAUDE_CODE_SESSION_ID" --front-door` and relays the job with `stampede wait`, as on the TUI ([Front door on Core](../docs/CORE-NATIVE.md#front-door)).
-- The lead is then a root Core terminal and its helpers are its Core children: read any of them with `hc read <address>`, never type into one ([core.md](../skills/herdr-fleet/references/core.md)).
+- The lead is then a root Core terminal and its helpers are its Core children: read any of them with `hc read <address>`, never type into one ([core.md](../skills/fleet/references/core.md)).

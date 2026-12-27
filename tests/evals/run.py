@@ -22,7 +22,7 @@ from test_core import SHA  # noqa: E402
 from test_fleet_job import valid_brief  # noqa: E402
 
 STAMPEDE, SCRIPTS, OTHER = cr.STAMPEDE, cr.BOT_SCRIPTS, cr.OTHER_SHA
-FLEET = ROOT / 'skills/herdr-fleet/scripts/fleet-job'
+FLEET = ROOT / 'skills/fleet/scripts/fleet-job'
 GATE_TEXT = 'Merge PR #3 into main'
 TMP = Path(tempfile.gettempdir())
 CASES = {}  # id -> function(): (status, expected, actual, commands, log)
@@ -1195,7 +1195,7 @@ def l18():
         (job.job / 'asks' / '000000000001.pid').write_text(f'{bystander.pid}\n')
         twin = Path(str(job.job) + '-other')  # another job whose path starts with this job's: its waiter is not ours
         twin.mkdir()
-        neighbour = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', str(ROOT / 'skills/herdr-fleet/scripts/fleet_job.py'),
+        neighbour = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', str(ROOT / 'skills/fleet/scripts/fleet_job.py'),
                                       '_ask', str(twin), '--ident', '000000000002', '--command', 'x', '--', 'q'], start_new_session=True)
         (job.job / 'asks' / '000000000002.pid').write_text(f'{neighbour.pid}\n')
         (job.job / 'asks' / '000000000000.pid').write_text('not a pid\n')

@@ -13,7 +13,7 @@ import clients_run  # noqa: E402
 from clients_run import Job, check_process_tree, SHA  # noqa: E402
 from test_clients import CLIENTS, WORKERS, HANDED  # noqa: E402
 from test_gates import FAKE_GH  # noqa: E402
-sys.path.insert(0, str(clients_run.ROOT / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(clients_run.ROOT / 'skills/fleet/scripts'))
 from stampede import cli as cli_, out as out_, owner as owner_  # noqa: E402
 
 PLAYS = [(client, backend, False) for client in ('herdr-chat', 'claude-code', 'grokbot') for backend in ('tui', 'core', 'native')]
@@ -267,7 +267,7 @@ def statuses():
     """{command: every status its code can print}: each out.emit status, and SUBMITTED and FAILED for out.said, in every
     function the command's entry can reach through the package (a reference to a function counts as a call)."""
     calls, emits = {}, {}
-    for path in (clients_run.ROOT / 'skills/herdr-fleet/scripts/stampede').glob('*.py'):
+    for path in (clients_run.ROOT / 'skills/fleet/scripts/stampede').glob('*.py'):
         mod, tree = path.stem, ast.parse(path.read_text())
         alias = {a.asname or a.name: a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level == 1 for a in n.names}
         for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef)):

@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""herdr-reopen-snapshot: save how to reopen a Herdr job after its workspace is closed.
+
+  herdr-reopen-snapshot <ws> <job dir>
+      Read the live workspace (read-only herdr calls) and write <job dir>/REOPEN.md and an executable
+      <job dir>/reopen.sh that recreates the job's tabs (those holding its agents in agents.tsv): panes, labels, cwds, agents.
+  herdr-reopen-snapshot <hc-key> <job dir>
+      A Herdr Core job (its key is in <job dir>/workspace): write REOPEN.md and reopen.sh from agents.tsv and core.json,
+      with no hc call. reopen.sh starts only what is not live. stampede writes it at every Core start.
+      A Core-native job (<job dir>/backend native) hands over to `stampede snapshot <job dir>` and exits with its code.
+  herdr-reopen-snapshot record <job dir> <agent> <kind> <brief|-> [--session <id>] -- <agent args...>
+      Note how an agent was started (the flags after `herdr agent start ... --`, and its brief) in
+      <job dir>/agents.tsv. Herdr knows layout, kinds and session ids, not flags or briefs: record them at every start.
+      --session: the session id stampede chose (a Claude agent on Herdr Core, started with --session-id).
+
+Write the snapshot at launch, after every start or restart, and again before any close. Agents that already exited
+keep their kind and session id from an earlier snapshot (agents.tsv), so exiting before the last refresh is fine.
+Panes are matched to agents by name (the fleet convention: a pane is labelled with its agent's name).
+HERDR overrides the herdr binary (tests). This script never changes Herdr.
+"""
+import fcntl
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HERDR = os.environ.get('HERDR', 'herdr')
+COLS = ('name', 'kind', 'session', 'brief', 'args')   # agents.tsv, tab separated; args is shell-quoted
+HERE = Path(__file__).resolve().parent  # the helpers beside this script
+FLEET = HERE.parents[1] / 'fleet/scripts/fleet-job'
+RESUME = {'claude': '--resume', 'hermes': '--resume', 'codex': 'resume', 'kimi': '-S'}   # agents-and-models.md
+TOL = 2   # cells of slack between neighbouring pane rects (borders)
+
+
+def herdr(*args):
+    r = subprocess.run([HERDR, *args], capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        sys.exit(f'HERDR_ERROR herdr {" ".join(args)}: {(r.stderr or r.stdout).strip()[:200]}')
+    if 'error' in d:
+        sys.exit(f'HERDR_ERROR herdr {" ".join(args)}: {d["error"].get("code")}')
+    return d['result']
+
+
+def load_agents(job):
+    p = job / 'agents.tsv'
+    rows = {}
+    if p.exists():
+        for line in p.read_text().splitlines():
+            f = line.split('\t')
+            if f and f[0] and not f[0].startswith('#'):
+                rows[f[0]] = dict(zip(COLS, f + [''] * (len(COLS) - len(f))))
+    return rows
+
+
+def save_agents(job, rows):
+    lines = ['# herdr-reopen-snapshot: ' + '\t'.join(COLS)]
+    lines += ['\t'.join(r.get(c, '') for c in COLS) for r in rows.values()]
+    temporary = job / ('.agents.tsv.' + str(os.getpid()))
+    temporary.write_text('\n'.join(lines) + '\n')
+    os.replace(temporary, job / 'agents.tsv')
+
+
+def update_agents(job, change):
+    """Read agents.tsv, change its rows and replace it, all under agents.tsv.lock (never across a herdr or hc call),
+    so two starts at once never lose each other's row."""
+    with open(job / 'agents.tsv.lock', 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rows = load_agents(job)
+        change(rows)
+        save_agents(job, rows)
+
+
+def record(argv):
+    session = None
+    if argv[4:5] == ['--session'] and len(argv) > 5:
+        session, argv = argv[5], argv[:4] + argv[6:]
+    if len(argv) < 5 or argv[4] != '--':
+        sys.exit('usage: herdr-reopen-snapshot record <job dir> <agent> <kind> <brief|-> [--session <id>] -- <agent args...>')
+    job, name, kind, brief = Path(argv[0]).expanduser(), argv[1], argv[2], argv[3]
+    job.mkdir(parents=True, exist_ok=True)
+
+    def change(rows):
+        old = rows.get(name, {})
+        kept = old.get('session', '') if old.get('kind') == kind else ''
+        rows[name] = {'name': name, 'kind': kind, 'session': kept if session is None else session,
+                      'brief': '' if brief == '-' else str(Path(brief).expanduser()), 'args': shlex.join(argv[5:])}
+    update_agents(job, change)
+    print(f'recorded {name} ({kind}) in {job}/agents.tsv')
+
+
+def model_effort(kind, args, default=None):
+    if str(FLEET.parent) not in sys.path:
+        sys.path.insert(0, str(FLEET.parent))
+    from stampede.agents import model_effort as recorded
+    model, effort = recorded(kind, shlex.split(args))
+    return model or default, effort or default
+
+
+def split_from(pane, made):
+    """Which already-made pane to split, and which way, so the new pane lands where `pane` was."""
+    r = pane['rect']
+    best = None
+    for m in made:
+        q = m['rect']
+        if abs(q['x'] - r['x']) <= TOL and q['y'] < r['y']:        # above, same column: split it down
+            cand = (r['y'] - q['y'], m, 'down')
+        elif abs(q['y'] - r['y']) <= TOL and q['x'] < r['x']:      # left, same row: split it right
+            cand = (r['x'] - q['x'], m, 'right')
+        else:
+            continue
+        if best is None or cand[0] < best[0]:
+            best = cand
+    return (best[1], best[2]) if best else (made[-1], 'right')
+
+
+def snapshot(ws_id, job):
+    ws = next((w for w in herdr('workspace', 'list')['workspaces'] if w['workspace_id'] == ws_id), None)
+    if not ws:
+        sys.exit(f'no live workspace {ws_id} (herdr workspace list)')
+    owner = (ws.get('tokens') or {}).get('owner', '')
+    tag = Path(os.environ.get('HERDR_EVENTS_DIR') or Path.home() / '.config/herdr-events') / 'owners' / ws_id
+    if not owner and tag.exists():
+        owner = next((l[6:] for l in tag.read_text().splitlines() if l.startswith('owner=')), '')
+    tabs = herdr('tab', 'list', '--workspace', ws_id)['tabs']
+    panes = [p for p in herdr('pane', 'list')['panes'] if p['workspace_id'] == ws_id]
+    names = {a['pane_id']: a.get('name') for a in herdr('agent', 'list')['agents']}
+    rows, seen = load_agents(job), {}
+    for t in tabs:
+        t['panes'] = [p for p in panes if p['tab_id'] == t['tab_id']]
+        if t['panes']:
+            rects = {q['pane_id']: q['rect'] for q in herdr('pane', 'layout', '--pane', t['panes'][0]['pane_id'])['layout']['panes']}
+        for p in t['panes']:
+            p['rect'] = rects.get(p['pane_id'], {'x': 0, 'y': 0, 'width': 0, 'height': 0})
+            p['name'] = names.get(p['pane_id']) or p.get('label') or ''
+            sess = (p.get('agent_session') or {}).get('value', '') if (p.get('agent_session') or {}).get('kind') == 'id' else ''
+            if p.get('agent') and p['name'] in rows:                  # this job's live agent: keep its kind and session
+                r = rows[p['name']]
+                if r['kind'] != p['agent']:
+                    r.update(kind=p['agent'], session='', args='')
+                r['session'] = sess or r['session']
+                seen[p['name']] = r
+            p['agent_row'] = rows.get(p['name'])                      # exited agents come back from agents.tsv; any other pane is a shell
+    tabs = [t for t in tabs if any(p['agent_row'] for p in t['panes'])]   # only tabs holding the job's own agents (agents.tsv)
+    update_agents(job, lambda fresh: fresh.update(seen))  # rows recorded meanwhile stay
+    when = datetime.now().strftime('%Y-%m-%d %H:%M')
+    sh = job / 'reopen.sh'
+    sh.write_text(reopen_sh(ws, owner, tabs, when, job))
+    sh.chmod(0o755)
+    (job / 'REOPEN.md').write_text(reopen_md(ws, owner, tabs, when, job))
+    n = sum(1 for t in tabs for p in t['panes'] if p['agent_row'])
+    print(f'wrote {job}/REOPEN.md and {sh}: {len(tabs)} tabs, {sum(len(t["panes"]) for t in tabs)} panes, {n} agents')
+
+
+def q(s):
+    return shlex.quote(str(s))
+
+
+def reopen_sh(ws, owner, tabs, when, job):
+    lead_file = job / 'lead'
+    lead = lead_file.read_text().strip() if lead_file.is_file() else ''
+    names = ' '.join(q(p['agent_row']['name']) for t in tabs for p in t['panes'] if p['agent_row'])
+    cwds = ' '.join(q(d) for d in dict.fromkeys(p['cwd'] for t in tabs for p in t['panes']))
+    out = [
+        '#!/bin/bash',
+        f'# reopen.sh: recreate Herdr workspace {ws["label"]} as it was at {when} (herdr-reopen-snapshot {ws["workspace_id"]}).',
+        '# Usage: reopen.sh [--fresh] [--prompt] [--into <workspace id>]',
+        '#   default: a new workspace, every agent resumes its saved session; --fresh: new sessions, same flags;',
+        '#   --prompt: also send each agent its brief pointer with herdr-send;',
+        '#   --into: add the tabs to that open workspace (a fleet in the owner\'s project workspace), skipping tabs open there.',
+        '# Refuses while a workspace with this label is open (without --into), or when a cwd is gone.',
+        '# Opening needs no ask; closing does (see fleet, Hard rules).',
+        'set -euo pipefail',
+        'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"',
+        'H=${HERDR:-herdr}; FRESH=0; PROMPT=0; WS=""',
+        'while [ $# -gt 0 ]; do',
+        '  case "$1" in --fresh) FRESH=1;; --prompt) PROMPT=1;; --into) WS=${2:?--into needs a workspace id}; shift;;',
+        '    *) sed -n "3,7p" "$0" >&2; exit 64;; esac; shift',
+        'done',
+        f'LABEL={q(ws["label"])}; OWNER={q(owner)}; INTO=$WS',
+        f'TAG=$(command -v herdr-events-owner || true); [ -n "$TAG" ] || TAG={q(HERE / "herdr-events-owner")}   # installed, else this checkout\'s',
+        f'SEND=$(command -v herdr-send || true); [ -n "$SEND" ] || SEND={q(HERE / "herdr-send")}',
+        f'JOB={q(Path(job).absolute())}; EV=${{HERDR_EVENTS_DIR:-$HOME/.config/herdr-events}}; AGENTS=({names})',
+        'if [ -z "$INTO" ] && "$H" workspace list | jq -e --arg l "$LABEL" \'.result.workspaces[] | select(.label == $l)\' >/dev/null; then',
+        '  echo "refused: a workspace labelled $LABEL is already open (herdr workspace list); use --into <id> or close it first" >&2',
+        '  live=$("$H" agent list 2>/dev/null | jq -r \'.result.agents[]?.name // empty\' | grep -cxF -f <(printf \'%s\\n\' "${AGENTS[@]}") || true)',
+        '  if [ "${#AGENTS[@]}" -gt 0 ] && [ "${live:-0}" = 0 ]; then',
+        '    echo "none of this job\'s agents runs there: after a server restart Herdr restores a workspace with plain shells. Close that workspace (the owner says yes to a close), then run this again" >&2',
+        '  fi',
+        '  exit 2',
+        'fi',
+        'follow() {   # an open job\'s marker and <job>/workspace move to the workspace it reopened in, so its turn ends stay home',
+        '  local old mark there; old=$(cat "$JOB/workspace" 2>/dev/null || true); mark=$(cat "$EV/jobs/$old" 2>/dev/null || true)',
+        '  [ -n "$old" ] && [ "$old" != "$WS" ] && [ -n "$mark" ] || return 0',
+        '  [ "$(cd "$mark" 2>/dev/null && pwd -P)" = "$(cd "$JOB" && pwd -P)" ] || return 0   # the marker is this job\'s',
+        '  there=$(cat "$EV/jobs/$WS" 2>/dev/null || true)',
+        '  if [ -n "$there" ] && [ "$(cd "$there" 2>/dev/null && pwd -P)" != "$(cd "$JOB" && pwd -P)" ]; then',
+        '    echo "reopen.sh: workspace $WS already holds the open job $there; this job\'s marker stays on $old" >&2; return 0',
+        '  fi',
+        '  printf \'%s\\n\' "$mark" > "$EV/jobs/$WS" && printf \'%s\\n\' "$WS" > "$JOB/workspace" && rm -f "$EV/jobs/$old"',
+        '}',
+        'if [ -n "$INTO" ]; then   # an id, and an open workspace, before anything changes',
+        '  case "$INTO" in *[!A-Za-z0-9_-]*) echo "refused: --into takes a workspace id, not $INTO" >&2; exit 64;; esac',
+        '  "$H" workspace list | jq -e --arg w "$INTO" \'.result.workspaces[] | select(.workspace_id == $w)\' >/dev/null \\',
+        '    || { echo "refused: no open workspace $INTO (herdr workspace list)" >&2; exit 2; }',
+        '  there=$(cat "$EV/jobs/$INTO" 2>/dev/null || true)',
+        '  if [ -n "$there" ] && [ "$(cd "$there" 2>/dev/null && pwd -P)" != "$(cd "$JOB" && pwd -P)" ]; then',
+        '    echo "refused: workspace $INTO holds another open job, $there; reopen this job in a workspace of its own" >&2; exit 2',
+        '  fi',
+        'fi',
+        'gone=0',
+        f'for d in {cwds}; do',
+        '  [ -d "$d" ] || { echo "refused: cwd $d is gone (a removed worktree? git worktree add it back first)" >&2; gone=1; }',
+        'done',
+        '[ "$gone" = 0 ] || exit 3',
+        'OPEN_TABS=""; KEEP=(); CHECK=()',
+        'if [ -n "$INTO" ]; then OPEN_TABS=$("$H" tab list --workspace "$INTO"); fi',
+        f'F={q(FLEET)}; [ -x "$F" ] || F=stampede',
+    ]
+    labels = set()
+    for i, t in enumerate(tabs):
+        label = t.get('label') or 'main'
+        rows = [p['agent_row'] for p in t['panes'] if p['agent_row']]
+        payload = json.dumps([(a['name'], a['kind'], *model_effort(a['kind'], a['args']), a['name'] == lead) for a in rows])
+        kept = 'true' if label in labels else (f'jq -e --arg l {q(label)} '
+                                               "'.result.tabs[] | select(.label == $l)' <<<\"$OPEN_TABS\" >/dev/null")
+        labels.add(label)
+        out += [
+            f'if [ -n "$INTO" ] && {kept}; then',
+            f'  KEEP[{i}]=1',
+            f'else KEEP[{i}]=0; CHECK+=({q(payload)}); fi',
+        ]
+    out += [
+        f'HOMES=$("$F" _reopen-check --snapshot-lead {q(lead)} "$JOB" ${{CHECK[@]+"${{CHECK[@]}}"}})',
+        'PROFILE=()',
+        'if [ -n "$HOMES" ]; then',
+        '  while IFS= read -r home; do PROFILE+=(--env "$home"); done <<<"$HOMES"',
+        '  case "$EV" in /*|"~"*) ;; *) EV=$PWD/$EV;; esac',
+        '  PROFILE+=(--env "HERDR_EVENTS_DIR=$EV")',
+        'fi',
+        '[ -n "$INTO" ] && follow',
+        'tab() {   # tab <label> <cwd>: R = the new tab',
+        '  if [ -z "$WS" ]; then',
+        '    R=$("$H" workspace create --cwd "$2" --label "$LABEL" --no-focus ${PROFILE[@]+"${PROFILE[@]}"})',
+        '    WS=$(jq -r .result.workspace.workspace_id <<<"$R")',
+        '    "$H" tab rename "$(jq -r .result.tab.tab_id <<<"$R")" "$1" >/dev/null',
+        '    if [ -n "$OWNER" ] && ! "$TAG" "$WS" "$OWNER" >/dev/null; then',
+        '      echo "reopen.sh: workspace $WS is open but not tagged for $OWNER, so its events would reach no bot: run herdr-events-owner $WS $OWNER" >&2',
+        '      exit 5',
+        '    fi',
+        '    follow',
+        '  else',
+        '    R=$("$H" tab create --workspace "$WS" --cwd "$2" --label "$1" --no-focus ${PROFILE[@]+"${PROFILE[@]}"})',
+        '  fi',
+        '  jq -e \'.result.root_pane.pane_id\' <<<"$R" >/dev/null || { echo "HERDR_ERROR opening tab $1: $R" >&2; exit 4; }',
+        '}',
+        'start() {   # start <name> <kind> <pane> <session id> <brief> [agent args...]',
+        '  local n=$1 k=$2 p=$3 s=$4 b=$5 r=() again=$PROMPT; shift 5',
+        f'  case "$k" in {"|".join(RESUME)}) ;; *) again=1;; esac   # no resume command known: it starts fresh, so its brief again',
+        '  if [ "$FRESH" = 0 ] && [ -n "$s" ]; then',
+        '    case "$k" in claude|hermes) r=(--resume "$s");; codex) r=(resume "$s");; kimi) r=(-S "$s");; esac',
+        '  fi',
+        '  "$H" agent start "$n" --kind "$k" --pane "$p" --timeout 90000 -- ${r[@]+"${r[@]}"} "$@" >/dev/null \\',
+        '    || echo "WARN $n: agent start did not confirm; read its pane" >&2',
+        '  "$H" agent read "$n" --source visible --lines 30 || true   # clear any startup dialog first (see fleet, failure-modes.md)',
+        '  if [ "$again" = 1 ] && [ -n "$b" ]; then "$SEND" "$n" "You are $n in a stampede fleet. Read $b and do everything it says."; fi',
+        '}',
+    ]
+    k = 0
+    for i, t in enumerate(tabs):
+        first = t['panes'][0]
+        k += 1
+        first['var'], made = f'P{k}', [first]
+        label = q(t.get('label') or 'main')
+        out += [f'if [ "${{KEEP[{i}]}}" = 1 ]; then',
+                f'  printf "kept tab %s: already open in %s, so its agents are not started (if they do not run there, '
+                f'close %s and run reopen.sh without --into)\\n" {label} "$WS" "$WS"',
+                f'elif tab {label} {q(first["cwd"])}; then']
+        out.append(f'  P{k}=$(jq -r .result.root_pane.pane_id <<<"$R")')
+        for p in t['panes'][1:]:
+            src, way = split_from(p, made)
+            k += 1
+            p['var'] = f'P{k}'
+            out.append(f'  {p["var"]}=$("$H" pane split --pane "${src["var"]}" --direction {way} --cwd {q(p["cwd"])} --no-focus ${{PROFILE[@]+"${{PROFILE[@]}}"}} | jq -r .result.pane.pane_id)')
+            made.append(p)
+        starts = []
+        for p in t['panes']:
+            if p.get('label'):
+                out.append(f'  "$H" pane rename "${p["var"]}" {q(p["label"])} >/dev/null')
+            a = p['agent_row']
+            if a:
+                args = (' ' + a['args']) if a['args'] else ''
+                starts.append(f'  start {q(a["name"])} {q(a["kind"])} "${p["var"]}" {q(a["session"])} {q(a["brief"])}{args}')
+        out += starts + ['fi']
+    out += ['echo "REOPENED $LABEL in $WS"', '']
+    return '\n'.join(out)
+
+
+def reopen_md(ws, owner, tabs, when, job):
+    out = [f'# Reopen record: {ws["label"]}', '',
+           f'Snapshot {when} of workspace {ws["workspace_id"]} (label `{ws["label"]}`, owner tag `{owner or "none"}`) by '
+           f'`herdr-reopen-snapshot {ws["workspace_id"]} {job}`. Refresh it after every start or restart and before any close.', '',
+           f'Reopen after a close: `bash {job}/reopen.sh` (agents resume their sessions), `--fresh` (new sessions, same flags), '
+           '`--prompt` (also re-send each brief pointer), `--into <ws>` (add the missing tabs to an open workspace, such as the '
+           "owner's project workspace a fleet ran in). It refuses while a workspace with this label is open, or when a cwd is gone.", '',
+           '| tab | pane | label | cwd | agent CLI | model | effort | session | brief |', '|---|---|---|---|---|---|---|---|---|']
+    cmds, warns = [], []
+    for t in tabs:
+        for p in t['panes']:
+            a = p['agent_row'] or {}
+            model, effort = model_effort(a['kind'], a['args'], '(CLI default)') if a else ('', '')
+            out.append(f'| {t.get("label") or t["tab_id"]} | {p["pane_id"]} | {p.get("label") or "-"} | `{p["cwd"]}` | '
+                       f'{a.get("kind") or "shell"} | {model} | {effort} | {a.get("session") or "-"} | {a.get("brief") or "-"} |')
+            if a:
+                res = f'{RESUME[a["kind"]]} {a["session"]} ' if a['session'] and a['kind'] in RESUME else ''
+                cmds.append(f'herdr agent start {a["name"]} --kind {a["kind"]} --pane <{p.get("label") or p["pane_id"]}> '
+                            f'--timeout 90000 -- {res}{a["args"]}'.rstrip())
+                if not a['args']:
+                    warns.append(f'- {a["name"]}: no start flags recorded, so it reopens on the CLI defaults. Record them: '
+                                 f'`herdr-reopen-snapshot record {job} {a["name"]} {a["kind"]} <brief> -- <flags>`.')
+                if not a['session']:
+                    warns.append(f'- {a["name"]}: no session id yet (Codex, Hermes and Kimi report one after the first turn); it reopens fresh.')
+    out += ['', '## Start commands (resume form)', '', '```bash', *cmds, '```']
+    if warns:
+        out += ['', '## Gaps', '', *warns]
+    return '\n'.join(out) + '\n'
+
+
+def snapshot_core(key, job):
+    """A Herdr Core job's reopen record. Core keeps no layout: reopen.sh hands over to fleet-job, which restarts only what
+    is gone, through the same launch lock, labels and launch environment as every start."""
+    if not (job / 'workspace').is_file() or (job / 'workspace').read_text().strip() != key:
+        sys.exit(f'{job} is not the Herdr Core job {key} (its workspace file)')
+    rows = load_agents(job)
+    entries = json.loads((job / 'core.json').read_text()) if (job / 'core.json').is_file() else {}
+    core = json.loads((job / 'endpoint').read_text()) if (job / 'endpoint').is_file() else {}
+    on = f'HC_SESSION={core.get("session") or "(default)"}' + (f', HC_SOCKET={core["socket"]}' if core.get('socket') else '')
+    fleet = FLEET
+    when = datetime.now().strftime('%Y-%m-%d %H:%M')
+    sh = job / 'reopen.sh'
+    sh.write_text('\n'.join([
+        '#!/bin/bash',
+        f'# reopen.sh: restart what is missing of Herdr Core job {key} (herdr-reopen-snapshot {key}, {when}).',
+        '# Usage: reopen.sh [--lead] [--prompt] [--fresh]',
+        '#   default: the follower, the lead (its session resumed) and each worker that is not live, once each; live ones',
+        '#   keep running. --lead: only the follower and the lead. --prompt: a restarted Codex worker gets its brief again.',
+        '#   --fresh: each agent it starts begins a new session with its recorded flags and its brief (nothing resumed).',
+        '# Exit 0; 1 a restart failed or is unknown; 2 another caller is starting one, a folder is gone (checked first,',
+        '# each named, nothing started), or this shell names another core;',
+        f'# 3 the restarted lead did not acknowledge its inbox files. It always works on the job\'s own core: {on}.',
+        f'F={q(fleet)}; [ -x "$F" ] || F=fleet-job',
+        f'exec "$F" _reopen {q(job)} "$@"', '']))
+    sh.chmod(0o755)
+    out = [f'# Reopen record: Herdr Core job {key}', '',
+           f'Snapshot {when} of `{job}` by `herdr-reopen-snapshot {key} {job}`; stampede refreshes it at every start.', '',
+           f'After a reboot, a lost holder or any part gone: `bash {job}/reopen.sh` starts only what is not live: the follower, '
+           'the lead (its session resumed) and each worker (Claude resumed by its session id; Codex resumed by the session its notify recorded, else fresh; `--prompt` sends '
+           'a Codex worker its brief again). `--lead` starts only the follower and the lead; `--fresh` starts each on a new session with its brief. A live agent is never started twice.', '',
+           'A handed agent (a Herdr TUI pane, `pane <id>` below) never starts in a Core terminal: reopen prints `LIVE <agent> (pane <id>)`, '
+           'or `NOT RUNNING` with the exact `fleet-job start ... --pane` that runs it again, and exits 1.', '',
+           f'The job runs on Herdr Core {on}; every command for it targets that core, and a shell set to another is refused.', '',
+           '| agent | role | CLI | model | effort | session | terminal | state | brief |', '|---|---|---|---|---|---|---|---|---|']
+    for name, entry in entries.items():
+        a = rows.get(name, {})
+        model, effort = model_effort(a['kind'], a['args'], '(CLI default)') if a.get('args') else ('', '')
+        out.append(f'| {name} | {entry.get("role", "-")} | {a.get("kind") or "-"} | {model or "-"} | {effort or "-"} | '
+                   f'{a.get("session") or "-"} | {entry.get("address") or ("pane " + entry["pane"] if entry.get("pane") else "-")} | '
+                   f'{entry.get("state", "-")} | {a.get("brief") or "-"} |')
+    (job / 'REOPEN.md').write_text('\n'.join(out) + '\n')
+    print(f'wrote {job}/REOPEN.md and {sh}: {len(entries)} terminals of {key}')
+
+
+def native(job):
+    """A Core-native job (<job>/backend native): its reopen record is fleet-job's own (tree.json)."""
+    try:
+        return (job / 'backend').read_text().strip() == 'native'
+    except OSError:
+        return False
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help']):
+        return print(__doc__.strip())
+    if argv[:1] == ['record']:
+        return record(argv[1:])
+    if len(argv) != 2 or argv[0].startswith('-'):
+        sys.exit(__doc__.strip())
+    job = Path(argv[1]).expanduser().resolve()
+    if re.fullmatch(r'hc-[0-9a-f]{12}', argv[0]) and native(Path(argv[1]).expanduser()):
+        fleet = HERE.parent.parent / 'fleet/scripts/fleet-job'
+        fleet = str(fleet) if os.access(fleet, os.X_OK) else 'fleet-job'
+        sys.exit(subprocess.run([fleet, 'snapshot', str(Path(argv[1]).expanduser().absolute())]).returncode)
+    if re.fullmatch(r'hc-[0-9a-f]{12}', argv[0]):
+        return snapshot_core(argv[0], Path(argv[1]).expanduser().absolute())
+    job.mkdir(parents=True, exist_ok=True)
+    snapshot(argv[0], job)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

@@ -8,8 +8,8 @@ A front door is anything that can run a command on the machine where Herdr runs:
 - Tell the owner the lead's name and where its plan will be, then stop.
 - When the owner asked to see the plan first, start with review and use the share-plan skill.
 - Pass on the owner's answers to the lead in their words; never answer for them.
-- A gate goes back to whoever started the job ([gates.md](../skills/herdr-fleet/references/gates.md)):
-  - A bot shows a `gate` event's action and any choices. Record a yes or pass [build feedback](../skills/grokbot-herdr/references/relay.md#build-replies) with `stampede approve-gate` on the same gate.
+- A gate goes back to whoever started the job ([gates.md](../skills/fleet/references/gates.md)):
+  - A bot shows a `gate` event's action and any choices. Record a yes or pass [build feedback](../skills/grokbot-stampede/references/relay.md#build-replies) with `stampede approve-gate` on the same gate.
   - A front door gets a gate item from `stampede wait` and does the same.
   - A job started locally asks on the phone or on the lead's own card.
   - On the Herdr TUI a yes typed in a Claude lead's pane also works, except for a merge or a push to the default branch. For a Codex lead and on Herdr Core only the recorded yes counts; a gate approval typed there gets a short notice to answer in the chat or on the phone that started the job.
@@ -17,7 +17,7 @@ A front door is anything that can run a command on the machine where Herdr runs:
 - A bot outside Herdr: wait for an event; never poll, never sleep in a loop.
 - On Herdr Core the owner hears a question, a gate, a post and done from the lead's own commands, and blocked, error, dead or stale for the lead from the machine's watchdog within about 5 minutes ([events-core.md](events-core.md)).
   - Answer with `stampede tell <job dir> lead "..."` or `approve-gate`.
-  - Read the lead or a helper with `hc read <address>` (`stampede tree <job dir>` lists them); never type into one ([core.md](../skills/herdr-fleet/references/core.md)).
+  - Read the lead or a helper with `hc read <address>` (`stampede tree <job dir>` lists them); never type into one ([core.md](../skills/fleet/references/core.md)).
 
 ## Run
 

@@ -4,7 +4,7 @@ import contextlib, io, json, os, re, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parent.parent / 'skills' / 'herdr-fleet' / 'scripts'
+SCRIPTS = Path(__file__).resolve().parent.parent / 'skills' / 'fleet' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from stampede import cli as cli_, doctor as doctor_, settings as settings_, setup as setup_  # noqa: E402
 

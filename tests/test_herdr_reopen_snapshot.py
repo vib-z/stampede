@@ -1,4 +1,4 @@
-"""grokbot-herdr's herdr-reopen-snapshot against fixture JSON: REOPEN.md and reopen.sh, then reopen.sh against a fake herdr (stdlib)."""
+"""grokbot-stampede's herdr-reopen-snapshot against fixture JSON: REOPEN.md and reopen.sh, then reopen.sh against a fake herdr (stdlib)."""
 import json
 import os
 import subprocess
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-herdr/scripts/herdr-reopen-snapshot'
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-stampede/scripts/herdr-reopen-snapshot'
 
 # Logs every call. Reads come from state.json, an answer for the call's target first ('agent get w9:p4'); creates hand
 # out new ids numbered by the call count.

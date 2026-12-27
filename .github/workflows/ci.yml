@@ -19,7 +19,7 @@ jobs:
           brew install herdr jq
           herdr --version
       - name: relay sample payloads
-        run: bash skills/grokbot-herdr/scripts/test-relay.sh
+        run: bash skills/grokbot-stampede/scripts/test-relay.sh
       - name: start the Herdr server
         run: |
           nohup herdr server > "$RUNNER_TEMP/herdr.log" 2>&1 &
@@ -58,7 +58,7 @@ jobs:
       - name: tests
         run: python3 -m unittest discover tests
       - name: relay sample payloads
-        run: bash skills/grokbot-herdr/scripts/test-relay.sh
+        run: bash skills/grokbot-stampede/scripts/test-relay.sh
       - name: install, dry run
         run: ./install.sh --dry-run
       - name: install, timers left off

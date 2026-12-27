@@ -1,0 +1,121 @@
+# Every stampede setting, with its default. This file is the list of keys: a key not here is not a setting.
+# Set one in ~/.config/stampede/config.toml (you), <repo>/.stampede.toml (a project), the environment or --set key=value.
+
+backend = "tui"                  # where new runs a job given no --core, --pane or --workspace: tui (the Herdr TUI; outside a Herdr pane new refuses), or core (Herdr Core), or auto if you ask for it (the TUI inside a Herdr pane, else Core) (user only)
+jobs_root = "~/code/herdr-jobs"  # every job folder goes in <root>/jobs/<date>-<owner or local>-<slug>, never in a repo (user only; env FLEET_JOBS_ROOT)
+trust_root = "~/code"            # herdr-trust trusts repos only under this folder; a Core job's repo must be there (user only; env FLEET_TRUST_ROOT)
+
+[profile]  # User only. Set a home folder for every agent of that CLI in a job. Empty keeps the CLI's usual home.
+codex = ""   # CODEX_HOME
+claude = ""  # CLAUDE_CONFIG_DIR
+
+[lead]
+kind = "claude"  # the lead's CLI when stampede new has no --lead: claude or codex (recommended), or any other agent: one Herdr starts on the Herdr TUI, one whose CLI is on PATH on Herdr Core and Rex; --core --relay takes claude or codex, --fork claude (env FLEET_LEAD_KIND)
+forbid = []      # models that may not lead a job: new and a restarted lead refuse one, however it was chosen (user only; env FLEET_LEAD_FORBID, comma-separated)
+allow = []       # when set, the only models that may lead a job: new and a restarted lead refuse any other, however it was chosen (user only; env FLEET_LEAD_ALLOW, comma-separated)
+
+# [lead.<kind>] for a lead of any kind: model and effort (strings; empty is the CLI's own default), and args, a list of
+# the CLI's own flags added after stampede's, such as args = ["--model", "<model>"] for a CLI stampede has no model flag for,
+# on every backend (args is user only: never taken from a repo's .stampede.toml).
+[lead.claude]
+model = "claude-opus-5-5"  # a Claude lead's model (env FLEET_LEAD_MODEL, when it is not a gpt-... model)
+effort = "xhigh"           # a Claude lead's effort (env FLEET_LEAD_EFFORT, with that model or none)
+
+[lead.codex]
+model = "gpt-6.3-astra"  # a Codex lead's model (env FLEET_LEAD_MODEL, when it is a gpt-... model)
+effort = "xhigh"       # a Codex lead's effort (env FLEET_LEAD_EFFORT, with a gpt-... model)
+
+[dev]  # coding jobs: a feature, a fix, a refactor or a code review
+pstack = true  # true: when pstack (working rules for a coding agent) is installed for the lead's CLI, the lead's brief tells it to use pstack for coding work, and when it is not, new says in one line how to install it; false: neither
+fix_effort = "low"  # start --targeted-fix uses this effort unless you give --effort
+post_deploy_full_suite = false  # after an approved deploy, ask the lead for a smoke check only, or the full suite too if true
+
+[workers]
+forbid = []      # exact models workers may not use (user only)
+max_effort = ""  # highest worker effort allowed; empty leaves it open (user only)
+
+# Effort defaults to xhigh for the lead on either CLI and medium for each worker.
+# stampede start <job> <role>-<scope>: the kind, model and effort a helper gets when start names none; add a role of your own as [roles.<name>]
+
+[roles.default]  # any role not listed below
+kind = "claude"
+model = "claude-opus-5-5"
+effort = "medium"
+
+[roles.build]  # implementation against the lead's spec
+kind = "claude"
+model = "claude-opus-5-5"
+effort = "medium"
+
+[roles.research]  # research with the browser
+kind = "claude"
+model = "claude-opus-5-5"
+effort = "medium"
+
+[roles.review]  # independent review: another vendor than build
+kind = "codex"
+model = "gpt-6.2-astra"
+effort = "medium"
+
+[roles.design]  # design direction and design review
+kind = "codex"
+model = "gpt-6.2-astra"
+effort = "medium"
+
+[roles.qa]  # QA: another vendor than build
+kind = "codex"
+model = "gpt-6.2-astra"
+effort = "medium"
+
+[roles.copy]  # docs and copy
+kind = "claude"
+model = "claude-opus-5-5"
+effort = "medium"
+
+[roles.test]  # tests and quick mechanical edits
+kind = "claude"
+model = "claude-sonnet-5-5"
+effort = "medium"
+
+[review]
+step = "end"  # the review the lead's brief asks for: end (one pass at the end, by roles.review), each (one per pull request or step) or none
+
+[ask]
+command = "moshi-hook ask --require-remote --source fleet --timeout 24h"  # stampede ask runs this for a question or a gate in a local job; the question and options are appended (user only; env FLEET_ASK_CMD)
+
+[brief]
+sections = ["Goal", "Why", "Inputs", "Constraints", "Done when", "Report back", "If blocked"]  # the headings every worker's brief must fill
+
+[helpers]
+max = 12       # a Core job: helpers that may work at once in the lead's tree; more starts queue; <job>/max-helpers wins (env STAMPEDE_MAX_HELPERS)
+layout = "grid"  # a Core or Rex job: how a tab's panes split: grid (2 right of 1, 3 below 2, 4 below 1; on Rex, the largest pane, right if wide, else below), columns (each right of the one before) or rows (each below)
+tab_panes = 4  # a Core job: live terminals per layout tab label (main, main-2, ...) before the next (env STAMPEDE_TAB_PANES)
+
+[timeouts]
+wait = 3600      # seconds stampede wait runs before it gives up (exit 3); --timeout per call
+hc_call = 60     # seconds one hc call may take on top of what the command itself waits for
+leave = 15       # seconds an idle agent has to leave after /exit or /quit, at stampede close
+hold_settle = 5  # seconds a terminal must have been at rest before its turn count can start a hold
+
+[gates]  # true: the owner's recorded yes is needed (skills/fleet/references/gates.md); false opts out, and is logged (user only)
+merge = true                # stampede merge needs an approved gate at the reviewed commit
+push_default_branch = true  # the pre-push hook stops a job's agent pushing to the default branch without a gate
+deploy = true               # a deploy: the lead asks
+publish = true              # publishing anything: the lead asks
+send = true                 # sending email or messages: the lead asks
+spend = true                # any spend: the lead asks
+close = true                # closing a helper's terminals: the lead asks (a whole job never closes from inside it, except by finish.auto_close)
+
+[merge]
+method = "squash"  # how stampede merge merges: squash, merge or rebase
+
+[dashboard]  # what stampede dashboard opens: a live board of your jobs (docs/DASHBOARD.md) (user only)
+app = "faceplate"  # faceplate: the board in Faceplate (github.com/vib-z/faceplate) when it is on PATH, else the jobs as text with the install line; text: always the jobs as text
+board = ""         # the Faceplate board it opens: a file, or a name in Faceplate's library (~/.config/faceplate/dashboards/NAME.toml); empty: dashboards/stampede.toml in this checkout
+
+[claude]  # every Claude agent a job starts (user only)
+idle_compaction = true  # false: start each one with "idleCompaction": false in its settings file, so Claude Code (2.1.290 or later) does not compact it while it waits; true leaves Claude Code's own setting
+
+[finish]  # what stampede finish does after its done event (user only)
+auto_close = false  # true: close the job's own Herdr TUI workspace by itself once every agent is idle, every git folder is clean, no gate waits on you and the reopen record is written
+close_after = 600   # seconds the workspace stays open after every agent went idle, so the bot or you can read the last screen

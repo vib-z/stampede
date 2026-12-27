@@ -1,0 +1,220 @@
+#!/bin/bash
+# herdr-event-post: relay a JSON event to the Grok Bot webhook routine.
+# Usage: echo '{"source":"x","pane":"w1:p1","state":"done"}' | herdr-event-post
+#    or: herdr-event-post '{"...json..."}'   or: herdr-event-post key=value ...
+#    --strict first (stampede's questions and gates): only the owner's own route, never default or the fallback; no de-dupe;
+#    exit 3 when that route has no URL, 4 when the queue write fails, 6 for a malformed workspace, 0 only once queued.
+#    --owned: only the owner's route, never default or the fallback; with no route of its own, or no URL there, it is
+#    held on this machine as a dead letter and logged. Every event of a Rex job (workspace rex-<12 hex>) goes so, to the
+#    bot in that job's own owner file; a Rex job with none keeps its events here.
+#    --echo: also print each line it logs, so the caller can say what became of the event.
+#    --queue-only: queue it and return; the caller runs herdr-event-flush (a Rex job's finish, after its lock).
+#    De-dupe is per destination, and an event counts as sent only once it is queued: a failed queue write, a hold or a
+#    send elsewhere suppresses no later copy. One with an event_id (the follower, the Rex watcher) exits 5 when the
+#    queue write fails, so its sender tries it again; 0 means queued, or meant to stay on the machine.
+# Routes: $HERDR_EVENTS_ROUTES_DIR (default $HERDR_EVENTS_DIR/routes)/<owner|default> (URL=, KEY=); owners/<workspace-id> holds owner=<bot-slug>
+# HERDR_EVENTS_DIR (default ~/.config/herdr-events) holds owners/, jobs/, handed/ and the default routes/.
+# HERDR_EVENTS_FALLBACK_ROUTE (default unset): a route file's name in the routes folder. An owner with no route file of
+# its own goes there instead of default, and a Codex turn outside Herdr (source codex-desktop, which
+# herdr-event-codex-notify sends only when it is set) goes there; unset, or not such a name, codex-desktop is skipped.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/bin:/bin:$PATH"
+_src=${BASH_SOURCE[0]}; [ -L "$_src" ] && _src=$(readlink "$_src")
+case $_src in /*) ;; *) _src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "$_src")";; esac
+. "$(dirname "$_src")/herdr-platform"
+LOG=$(herdr_events_log)
+STATE_DIR="$HOME/.local/state/herdr-events"
+DEDUPE_SECS=120
+mkdir -p "$STATE_DIR" "$(dirname "$LOG")"
+log(){ printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG"; [ "${ECHO:-0}" = 1 ] && printf '%s\n' "$*"; return 0; }
+
+STRICT=0; OWNED=0; ECHO=0; QONLY=0
+while :; do case "${1:-}" in --strict) STRICT=1; shift;; --owned) OWNED=1; shift;; --echo) ECHO=1; shift;; --queue-only) QONLY=1; shift;; *) break;; esac; done
+refuse(){ log "refused (strict): $2"; echo "herdr-event-post: $2" >&2; exit "$1"; }
+if [ "$#" -eq 0 ]; then payload=$(cat)
+elif [ "$#" -eq 1 ] && printf '%s' "$1" | jq -e . >/dev/null 2>&1; then payload=$1
+else
+  payload='{}'
+  for kv in "$@"; do payload=$(jq -c --arg k "${kv%%=*}" --arg v "${kv#*=}" '.[$k]=$v' <<<"$payload"); done
+fi
+if ! payload=$(jq -c . <<<"$payload" 2>/dev/null) || [ -z "$payload" ]; then [ "$STRICT" = 1 ] && refuse 2 "invalid json"; log "skip: invalid json"; exit 0; fi
+payload=$(jq -c --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg m "${HERDR_EVENTS_MACHINE:-$(short_host)}" '. + {machine:$m, timestamp:$ts}' <<<"$payload")
+summary=$(jq -r '"\(.source//"?") pane=\(.pane//.session_id//"-") state=\(.state//"-")"' <<<"$payload")
+
+# Workspace, for the job marker and for routing.
+D="${HERDR_EVENTS_DIR:-$HOME/.config/herdr-events}"; RD="${HERDR_EVENTS_ROUTES_DIR:-$D/routes}"
+owner=$(jq -r '.owner // empty' <<<"$payload")
+ws=$(jq -r '.workspace // empty' <<<"$payload")
+# An explicit workspace names files (owner tag, job marker) only when well formed: a Core key is hc- and 12 lowercase
+# hex, a Rex job's key rex- and 12 lowercase hex; anything else holding characters outside [A-Za-z0-9_-] is no
+# workspace either. --strict refuses it (6).
+malformed=0; rexish=0
+case "$ws" in rex-*) rexish=1;; esac
+case "$ws" in
+  hc-*) [[ "$ws" =~ ^hc-[0-9a-f]{12}$ ]] || malformed=1;;
+  rex-*) [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]] || malformed=1;;
+  *[!A-Za-z0-9_-]*) malformed=1;;
+esac
+if [ "$malformed" = 1 ]; then
+  [ "$STRICT" = 1 ] && refuse 6 "malformed workspace $(printf '%q' "$ws" | cut -c1-60): want a workspace id, hc-<12 hex> or rex-<12 hex>"
+  log "dropped malformed workspace $(printf '%q' "$ws" | cut -c1-60): $summary"
+  ws=""; payload=$(jq -c 'del(.workspace)' <<<"$payload")
+fi
+# An event of a Rex pane (a rex- key, source rex, or a pane block:<id>) goes only to its Rex job's bot (below). One with
+# no valid rex-<12 hex> key binds to no job: it is dropped here, strict or not, and never reaches another route.
+[ "$(jq -r '(.source // "") == "rex" or ((.pane // "") | tostring | startswith("block:"))' <<<"$payload")" = true ] && rexish=1
+if [ "$rexish" = 1 ] && ! [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]]; then
+  [ "$STRICT" = 1 ] && refuse 6 "an event of a Rex pane with no valid Rex job key: want rex-<12 hex>"
+  log "rex-dropped (an event of a Rex pane with no valid Rex job key: it binds to no job, so nothing leaves this machine): $summary"; exit 0
+fi
+# The fallback route is only the name of a route in the routes folder (herdr_fallback_route); anything else
+# is ignored, and events go as they would without it.
+fallback=$(herdr_fallback_route "$RD")
+if [ -n "${HERDR_EVENTS_FALLBACK_ROUTE:-}" ] && [ -z "$fallback" ]; then
+  log "ignored HERDR_EVENTS_FALLBACK_ROUTE $(printf '%q' "$HERDR_EVENTS_FALLBACK_ROUTE" | cut -c1-60): not a route file in $RD"
+fi
+esource=$(jq -r '.source // empty' <<<"$payload")
+if [ "$esource" = codex-desktop ] && [ -z "$fallback" ]; then log "skip: codex turn with no herdr pane (no fallback route): $summary"; exit 0; fi
+# a Herdr pane w1:p2 names its workspace; a Core terminal hc:<key>/<address> names its job's key, when well formed
+[ -z "$ws" ] && ws=$(jq -r '.pane // empty | if startswith("hc:") then (capture("^hc:(?<k>hc-[0-9a-f]{12})/").k // empty) else split(":")[0] end' <<<"$payload")
+if [ -z "$ws" ] && [ "$esource" != codex-desktop ]; then  # cwd match against herdr agents (never for a Codex turn outside Herdr)
+  cwd=$(jq -r '.cwd // empty' <<<"$payload")
+  [ -n "$cwd" ] && ws=$(herdr agent list 2>/dev/null | jq -r --arg c "$cwd" '[.result.agents[]|select(.cwd==$c or .foreground_cwd==$c).workspace_id]|first // empty')
+fi
+read -r pane state ntype < <(jq -r '[.pane//.session_id//"-", .state//"-", .notification_type//"-"] | @tsv' <<<"$payload")
+# A Herdr TUI pane a Herdr Core job handed an agent to (marked $D/handed/<pane> until the job's finish): its follower
+# reports it, as source hc, so every other event about that pane (Herdr's plugin, the watchdog, a hook) stays here.
+if [ "$esource" != hc ] && [[ "$pane" =~ ^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$ ]] && [ -f "$D/handed/$pane" ]; then
+  log "handed-skip (its Herdr Core job's follower reports it): $summary"; exit 0
+fi
+# An open job marks $D/jobs/<workspace>. While that file is there, a plain turn end
+# stays on the machine: the lead sends one done with fleet-job finish. Blocked, permission, StopFailure,
+# stale, dead, questions, gates and finish still post. No marker: unchanged.
+plain=0
+case "$esource:$state:$ntype" in
+  herdr:done:*|herdr:idle:*|hc:done:*|hc:idle:*|rex:done:*|rex:idle:*|claude:Stop:*|codex:agent-turn-complete:*) plain=1;;
+  claude:Notification:idle_prompt) plain=1;;
+esac
+job_open=0
+case "$ws" in
+  ''|*[!A-Za-z0-9_-]*) ;;
+  *) [ "$esource" != stampede ] && [ "$plain" = 1 ] && [ -f "$D/jobs/$ws" ] && job_open=1;;
+esac
+if [ "$job_open" = 1 ]; then log "job-skip (turn end while a job is open): $summary workspace=$ws"; exit 0; fi
+
+# A Rex job's key (rex-<12 hex>): only the bot in that job's own owner file hears its events, from every source (the
+# watcher, stampede, the agents' Claude and Codex hooks), open or finished. The job is the event's own (the hooks name
+# it from STAMPEDE_JOB_DIR), else the open job's marker, and counts only when its workspace file names this key. The
+# owner tag, which can change, is never read for it. No owner, or no such job: nothing leaves this machine.
+if [[ "$ws" =~ ^rex-[0-9a-f]{12}$ ]]; then
+  owner=""
+  for j in "$(jq -r '.job // empty' <<<"$payload")" "$(head -1 "$D/jobs/$ws" 2>/dev/null)"; do
+    [ -n "$j" ] && [ "$(head -1 "$j/workspace" 2>/dev/null)" = "$ws" ] || continue
+    owner=$(head -1 "$j/owner" 2>/dev/null | tr -d '[:space:]'); break
+  done
+  if ! [[ "$owner" =~ ^[a-z0-9][a-z0-9_-]{0,40}$ ]]; then
+    [ "$STRICT" = 1 ] && refuse 3 "Rex job $ws has no bot of its own: its events stay on this machine"
+    log "rex-local (a Rex job with no bot of its own: nothing leaves this machine): $summary workspace=$ws"; exit 0
+  fi
+  [ "$STRICT" = 1 ] || OWNED=1
+  payload=$(jq -c --arg o "$owner" '.owner=$o' <<<"$payload")
+fi
+
+# --- the destination: the owner's route, default, the fallback, or (--owned) a dead letter here ---
+QH="${HERDR_EVENTS_HOME:-$HOME/.herdr-events}"
+if [ -z "$owner" ] && [ -n "$ws" ] && [ -r "$D/owners/$ws" ]; then owner=$(sed -n 's/^owner=//p' "$D/owners/$ws" | head -1); fi
+route="default"; held=0
+if [ -n "$owner" ] && [ -r "$RD/$owner" ]; then route="$owner"
+elif [ "$OWNED" = 1 ]; then held=1
+elif [ -n "$fallback" ] && { [ -n "$owner" ] || [ "$esource" = codex-desktop ]; }; then route="$fallback"; fi
+if [ "$STRICT" = 1 ] && { [ -z "$owner" ] || [ "$route" != "$owner" ]; }; then refuse 3 "no route of its own for owner ${owner:-(none)} in $RD"; fi
+URL=""; KEY=""
+[ "$held" = 0 ] && [ -r "$RD/$route" ] && . "$RD/$route"
+url=0; [ -n "$URL" ] && url=1
+unset URL KEY   # only whether the route has a URL is kept: the queue holds the route's name, never its URL or key
+[ "$held" = 0 ] && [ "$url" = 0 ] && [ "$OWNED" = 1 ] && held=1
+[ "$held" = 1 ] && route="${owner:-}"   # what the dead letter names, for whoever sends it on later
+dest="route:$route"; [ "$held" = 1 ] && dest="held:$route"
+payload=$(jq -c --arg o "${owner:-}" --arg w "$ws" --arg r "$route" '. + {owner:(if $o=="" then null else $o end), route:$r} + (if (.workspace//"")=="" and $w!="" then {workspace:$w} else {} end)' <<<"$payload")
+summary="$summary owner=${owner:--} route=$route"
+if [ "$held" = 0 ] && [ "$url" = 0 ]; then [ "$STRICT" = 1 ] && refuse 3 "route $route has no URL"; log "logged-only (no route URL):$summary"; exit 0; fi
+
+# de-dupe identical pane+state within DEDUPE_SECS, per destination: every gate and every question is its own event.
+# Blocked and permission prompts for one pane are one wake for DEDUPE_SECS, whichever source arrives first.
+key=$(jq -r '"\(.source//"")|\(.pane//.session_id//"")|\(.state//"")\(if (.gate//.ask) then "|"+(.gate//.ask) else "" end)"' <<<"$payload")
+kind=$(printf '%s %s' "$state" "$ntype" | tr '[:upper:]' '[:lower:]')
+case "$kind" in
+  *blocked*|*permission*) [ "$pane" != "-" ] && key="attention|$pane";;
+esac
+# A Codex turn outside Herdr has no pane: its thread and turn are what tell two of them apart.
+[ "$esource" = codex-desktop ] && key="$key|$(jq -r '"\(.thread_id//"")|\(.turn_id//"")"' <<<"$payload")"
+# Each finish is its own event. Two jobs can end within the same 120 s; so can their workspaces close (closed, kept),
+# and their leads' inbox lines stay unread (blocked).
+if [ "$esource" = stampede ] && case "$state" in done|closed|kept|blocked) true;; *) false;; esac; then
+  key="$key|$(jq -r '.job // empty' <<<"$payload")|$(jq -r '.summary // empty' <<<"$payload")"
+fi
+# A Herdr Core job's follower and the Rex watcher name each episode (event_id): two episodes are two events, the
+# same one is one.
+eid=$(jq -r '.event_id // empty' <<<"$payload")
+[ -n "$eid" ] && key="$key|$eid"
+# Its blocked or permission episode also answers for the pane's plain attention key (recorded with its event_id), so
+# the agent's own hook and the follower are one wake for one episode, whichever comes first; a later episode is new.
+akey=""; [ -n "$eid" ] && [ "${key#attention|}" != "$key" ] && akey="$dest|attention|$pane"
+# Every key names its destination: an event sent to one route, or held here, never stands for one meant for another.
+key="$dest|$key"
+DB="$STATE_DIR/dedupe.tsv"; now=$(date +%s)
+exec 9>"$STATE_DIR/dedupe.lock"; locked=1
+# Without the lock the de-dupe file is only read, never rewritten: a lost update could let a repeat through later, so
+# this event goes out (at worst twice) and the file stays as the lock holder leaves it.
+hold_lock 9 || { locked=0; log "lock-not-taken (the de-dupe lock was held past 5 s, or there is no lock tool): sent without recording it for de-dupe: $summary"; }
+touch "$DB"
+seen(){ awk -F'\t' -v k="$1" -v n="$now" -v w="$2" '$1==k && n-$2<w {f=1} END{exit !f}' "$DB"; }
+if [ "$STRICT" = 0 ] && seen "$key" "$DEDUPE_SECS"; then log "dedupe-skip: $summary"; exit 0; fi
+merged=0   # the agent's own hook (a record with no event_id) already sent this episode to this destination
+[ -n "$akey" ] && awk -F'\t' -v k="$akey" -v n="$now" -v w="$DEDUPE_SECS" '$1==k && n-$2<w {hit=1; by=$3} END{exit !(hit && by=="")}' "$DB" && merged=1
+# One event per turn: herdr done/idle, claude Stop and codex agent-turn-complete report the same turn end within
+# a second or two. Keep the first per pane for TURN_SECS. Claude's idle_prompt Notification comes 60 s after a turn
+# end and only repeats it, so drop it when that pane's turn end went out in the last IDLE_SECS.
+TURN_SECS=15; IDLE_SECS=300
+tkey=""; [ "$pane" != "-" ] && tkey="$dest|turn-end|$pane"
+if [ -n "$tkey" ]; then
+  case "$state" in
+    done|idle|Stop|agent-turn-complete) if seen "$tkey" "$TURN_SECS"; then log "dedupe-skip (turn end sent): $summary"; exit 0; fi;;
+    Notification) if [ "$ntype" = idle_prompt ] && seen "$tkey" "$IDLE_SECS"; then log "dedupe-skip (idle after turn end): $summary"; exit 0; fi; tkey="";;
+    *) tkey="";;
+  esac
+fi
+seen_now(){   # the de-dupe record of this event, written only once it is queued, and only under the lock
+  [ "$locked" = 1 ] || return 0
+  local tmp="$DB.tmp.$$"
+  awk -F'\t' -v n="$now" -v k="$key" -v t="$tkey" -v a="$akey" '$1!=k && $1!=t && (a=="" || $1!=a) && n-$2<600' "$DB" >"$tmp"
+  printf '%s\t%s\n' "$key" "$now" >>"$tmp"; [ -n "$tkey" ] && printf '%s\t%s\n' "$tkey" "$now" >>"$tmp"
+  [ -n "$akey" ] && printf '%s\t%s\t%s\n' "$akey" "$now" "$eid" >>"$tmp"
+  mv "$tmp" "$DB"
+}
+if [ "$merged" = 1 ]; then seen_now; log "dedupe-skip (its hook sent this episode): $summary"; exit 0; fi
+if [ "$held" = 1 ]; then  # --owned with no route of its own: a dead letter here, never another bot's route; not queued, so not recorded
+  f="$QH/dead/$(date +%s)-$$-$RANDOM.json"
+  if mkdir -p "$QH/dead" 2>/dev/null && jq -c --arg r "${owner:-}" '{route:$r, payload:.}' <<<"$payload" >"$f" 2>/dev/null; then
+    log "held (no route of its own for owner ${owner:-(none)} in $RD): dead letter $(basename "$f"): $summary"; exit 0
+  fi
+  rm -f "$f"; log "hold-failed (no route for owner ${owner:-(none)}, and no dead letter written): $summary"; [ -n "$eid" ] && exit 5; exit 0
+fi
+# durable queue: write atomically, then flush (fast path). Queue holds route name only, never URL/KEY; an --owned
+# event is marked owned, so the flusher holds it here if its route loses its URL, never drops or reroutes it.
+mkdir -p "$QH/queue" 2>/dev/null || { [ "$STRICT" = 1 ] && refuse 4 "cannot make $QH/queue"; }
+# The order is in the name: one jq reading of now gives the key (herdr_qkey_def) and the file's content together,
+# so text order is post order whatever the pid (two posts in one microsecond are concurrent: no order to keep).
+# "-u" sorts after "-<pid>", so a file of the old shape, <second>-<pid>-<random>, goes before a new one of its second.
+# _qbuf holds the whole event: unset first, so an exported variable of that name in the caller's environment cannot
+# carry it into every child (a large event could then start no mv), and unset again before anything is started.
+unset -v _qbuf; qname=""
+if _qbuf=$(jq -rc --arg r "$route" --arg o "$OWNED" "$herdr_qkey_def"' (now|qkey), ({route:$r, payload:.} + (if $o == "1" then {owned:true} else {} end)|tojson)' <<<"$payload") &&
+   [[ $_qbuf == *$'\n'* ]] && [[ ${_qbuf%%$'\n'*} =~ $herdr_qkey_re ]] && qname="${_qbuf%%$'\n'*}-$$-$RANDOM.json" &&
+   printf '%s\n' "${_qbuf#*$'\n'}" >"$QH/queue/.tmp-$qname" && { unset -v _qbuf; mv "$QH/queue/.tmp-$qname" "$QH/queue/$qname"; }; then
+  seen_now
+  log "queued $qname: $summary"
+else unset -v _qbuf; [ -n "$qname" ] && rm -f "$QH/queue/.tmp-$qname"; [ "$STRICT" = 1 ] && refuse 4 "queue write failed"; log "queue-write-failed: $summary"
+  [ -n "$eid" ] && exit 5; exit 0; fi
+exec 9>&-   # the de-dupe record is written: release its lock before the network
+[ "$QONLY" = 1 ] || "$HOME/.local/bin/herdr-event-flush" </dev/null >/dev/null 2>&1
+exit 0

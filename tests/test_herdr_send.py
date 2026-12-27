@@ -1,4 +1,4 @@
-"""grokbot-herdr's herdr-send (stampede's send.py) against a fake herdr: when it may send ctrl+c or Enter, when it
+"""grokbot-stampede's herdr-send (stampede's send.py) against a fake herdr: when it may send ctrl+c or Enter, when it
 refuses, and how it confirms a submit from the status and the screen (stdlib)."""
 import contextlib
 import io
@@ -12,9 +12,9 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / 'skills/grokbot-herdr/scripts/herdr-send'
+SCRIPT = ROOT / 'skills/grokbot-stampede/scripts/herdr-send'
 FAKE = Path(__file__).resolve().parent / 'fake_herdr.py'
-sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(ROOT / 'skills/fleet/scripts'))
 from stampede import send as send_  # noqa: E402
 
 # Logs every call; status and screen come from FAKE_STATUS and FAKE_SCREEN. With FAKE_DROP_ENTER set, the prompt
@@ -452,7 +452,7 @@ class Box(unittest.TestCase):
 
 
 class Shim(unittest.TestCase):
-    """The herdr-send script runs send.py from the herdr-fleet skill beside it, through its link too."""
+    """The herdr-send script runs send.py from the fleet skill beside it, through its link too."""
 
     def test_the_script_runs_send(self):
         with tempfile.TemporaryDirectory() as d:

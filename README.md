@@ -19,6 +19,7 @@ One agent, the lead, makes a plan and brings in helpers when the work can be spl
 You can watch Claude Code, Codex and Cursor in separate panes in [Herdr](https://herdr.dev), the default terminal app.
 By default, the lead asks a different AI model to review the work.
 If you started in a chat, you get questions and the final report there.
+The lead uses [fleet](skills/fleet/SKILL.md) and a bot that connects over SSH uses [grokbot-stampede](skills/grokbot-stampede/SKILL.md).
 
 ## What you need
 

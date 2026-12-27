@@ -100,7 +100,7 @@ def i02(ev, a):
     first = ev.sh(['bash', str(ROOT / 'install.sh')], env=env, cwd=ROOT)
     links = sorted(p.name for p in BIN.iterdir() if p.is_symlink() and str(p.resolve()).startswith(str(ROOT)))
     skills = {app: sorted(p.name for p in (HOME / app / 'skills').glob('*') if p.is_symlink()) for app in ('.claude', '.codex')}
-    loop = ev.sh(['bash', '-c', f'. {shlex.quote(str(ROOT / "skills/grokbot-herdr/scripts/herdr-platform"))}; event_loop_running && '
+    loop = ev.sh(['bash', '-c', f'. {shlex.quote(str(ROOT / "skills/grokbot-stampede/scripts/herdr-platform"))}; event_loop_running && '
                                 f'echo "loop pid $(cat {shlex.quote(str(STATE / "herdr-events/supervise.pid"))})" || echo "no loop"'])
     second = ev.sh(['bash', str(ROOT / 'install.sh')], env=env, cwd=ROOT)
     changed = [row for row in second[1].splitlines() if row and not row.startswith(('ok ', 'Next,'))]
@@ -108,7 +108,7 @@ def i02(ev, a):
     ok = (first[0] == 0 and 'started the event loop' in first[1] and 'linked' in first[1] and 'loop pid' in loop[1]
           and second[0] == 0 and not changed and 'ok event loop' in second[1]
           and {'stampede', 'fleet-job', 'herdr-doctor', 'herdr-send', 'herdr-event-post', 'herdr-event-flush', 'herdr-event-supervise'} <= set(links)
-          and all(set(skills[app]) >= {'stampede', 'herdr-fleet', 'grokbot-herdr', 'share-plan'} for app in skills))
+          and all(set(skills[app]) >= {'stampede', 'fleet', 'grokbot-stampede', 'share-plan', 'herdr-fleet', 'grokbot-herdr'} for app in skills))
     systemd = 'systemctl answers' if subprocess.run(['bash', '-c', 'systemctl --user show-environment'], capture_output=True).returncode == 0 else 'no systemctl --user'
     return ev.result('pass' if ok else 'fail', f'first run: {len(links)} command links, skills linked for .claude and .codex, '
                      f'{"started the event loop" if "started the event loop" in first[1] else "no event loop"} ({systemd}); '

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Install stampede from this checkout: link its four skills into Claude Code and Codex, and its commands into
+# Install stampede from this checkout: link its four skills and two aliases into Claude Code and Codex, and its commands into
 # ~/.local/bin. Safe to re-run. Never replaces what is already there, except its own link into another checkout of this
-# same Herdr plugin install (Herdr deletes that one at its next start); never installs Herdr or an agent CLI.
+# same Herdr plugin install or a renamed helper in this checkout. Never installs Herdr or an agent CLI.
 # --replace takes over an older install: whatever else is at a target (a copy, a link elsewhere, a folder) is moved into
 # one backup folder for this run, then linked; that folder's rollback.sh puts everything back. Nothing is deleted.
 # --no-skills links the commands only.
@@ -24,10 +24,16 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 INSTALL=""
 [[ "$ROOT" =~ ^(.+/plugins/github-installations/stampede-[^/]+)/[0-9]+-[0-9]+/checkout$ ]] && INSTALL=${BASH_REMATCH[1]}
 ours() {  # ours <link value> <target>: the same file in another checkout of this install; compared literally, no glob
-  local rest
+  local rest old="" target=${2#"$ROOT"/}
+  if [[ "$target" == skills/grokbot-stampede/scripts/* ]]; then
+    old="skills/grokbot-herdr/scripts/${target##*/}"
+    [ "$1" != "$ROOT/$old" ] || return 0
+  fi
   [ -n "$INSTALL" ] && [[ "$1" == "$INSTALL"/* ]] || return 1
   rest=${1#"$INSTALL"/}
-  [[ "$rest" =~ ^[0-9]+-[0-9]+/checkout/ ]] && [ "${rest#"${BASH_REMATCH[0]}"}" = "${2#"$ROOT"/}" ]
+  [[ "$rest" =~ ^[0-9]+-[0-9]+/checkout/ ]] || return 1
+  rest=${rest#"${BASH_REMATCH[0]}"}
+  [ "$rest" = "$target" ] || { [ -n "$old" ] && [ "$rest" = "$old" ]; }
 }
 BASE="${XDG_STATE_HOME:-$HOME/.local/state}/stampede/backup-$(date +%Y%m%d-%H%M%S)"
 BACKUP=$BASE
@@ -139,9 +145,9 @@ link() {  # link <target> <path>
 for app in .claude .codex; do
   [ "$SKILLS" = 1 ] || { echo "skip ~/$app/skills: --no-skills"; continue; }
   [ -d "$HOME/$app" ] || { echo "skip ~/$app/skills: no ~/$app"; continue; }
-  for skill in stampede herdr-fleet grokbot-herdr share-plan; do link "$ROOT/skills/$skill" "$HOME/$app/skills/$skill"; done
+  for skill in stampede fleet grokbot-stampede share-plan herdr-fleet grokbot-herdr; do link "$ROOT/skills/$skill" "$HOME/$app/skills/$skill"; done
 done
-for f in "$ROOT/scripts/stampede" "$ROOT"/skills/grokbot-herdr/scripts/*; do
+for f in "$ROOT/scripts/stampede" "$ROOT"/skills/grokbot-stampede/scripts/*; do
   [ -f "$f" ] || continue   # files only: a __pycache__ folder left by the tests is not a command
   case "${f##*/}" in test-*) continue;; esac
   link "$f" "$HOME/.local/bin/${f##*/}"
@@ -159,7 +165,7 @@ write_unit() {  # write_unit <path> <text>. A file without the stampede marker i
   mkdir -p "$(dirname "$1")" || stopped "could not make $(dirname "$1")"
   printf '%s\n' "$2" > "$1" || stopped "could not write $1"
 }
-. "$ROOT/skills/grokbot-herdr/scripts/herdr-platform"   # event_loop_running
+. "$ROOT/skills/grokbot-stampede/scripts/herdr-platform"   # event_loop_running
 replace_unit() {  # write_unit under --replace: an older marked unit is saved to the backup first; the same one is kept
   local saved=""
   if [ -e "$1" ] && printf '%s\n' "$2" | cmp -s - "$1"; then echo "ok $1"; return 0; fi
@@ -291,7 +297,7 @@ linux_rex_watcher() {
   [ "$(uname -s)" = Linux ] || return 0
   [ "$NO_SUPERVISE" = 1 ] && return 0
   login_home || { echo "skip the Rex watcher: HOME is not this user's login home"; return 0; }
-  local esc cli helper="$ROOT/skills/grokbot-herdr/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
+  local esc cli helper="$ROOT/skills/grokbot-stampede/scripts/herdr-event-rex" unit h="$HOME/.local/bin/herdr-event-rex" linked was ran loaded
   herdr_rex_cli || { echo "skip the Rex watcher: $herdr_rex_fix; then run install.sh again"; return 0; }
   cli=$herdr_rex
   case $cli in

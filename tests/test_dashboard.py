@@ -12,7 +12,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 STAMPEDE = ROOT / 'scripts/stampede'
-sys.path.insert(0, str(ROOT / 'skills/herdr-fleet/scripts'))
+sys.path.insert(0, str(ROOT / 'skills/fleet/scripts'))
 from stampede import doctor as doctor_, job as job_  # noqa: E402
 
 try:

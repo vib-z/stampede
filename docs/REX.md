@@ -346,4 +346,4 @@ The trust boundary is your Unix account, as on Herdr. A job's records, its key a
 | no Rex server | `Rex is not running: open the Rex app (stampede never starts its server)` |
 
 Planned, in [STATUS.md](STATUS.md): reopen, the phone, Cursor, Hermes and Kimi workers, and starting a job here that runs on another computer.
-The design, with the four questions answered before the build: [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md). The lead's playbook: [references/rex.md](../skills/herdr-fleet/references/rex.md).
+The design, with the four questions answered before the build: [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md). The lead's playbook: [references/rex.md](../skills/fleet/references/rex.md).

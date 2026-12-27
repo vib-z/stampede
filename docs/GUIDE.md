@@ -48,8 +48,8 @@ Real jobs showed all four ([docs/RUNS.md](RUNS.md)). So in stampede the lead pla
 | part | what it does |
 |---|---|
 | [`stampede`](../skills/stampede/SKILL.md) (skill) | the front door: say "use stampede" in any project chat. It writes your ask to a file, opens a Herdr workspace for the project and starts the lead |
-| [fleet](../skills/herdr-fleet/SKILL.md) | the lead's playbook for Herdr, Rex and Herdr Core. Its skill ID is `herdr-fleet` |
-| [`grokbot-herdr`](../skills/grokbot-herdr/SKILL.md) | the front door for a bot that reaches your computer over SSH |
+| [fleet](../skills/fleet/SKILL.md) | the lead's playbook for Herdr, Herdr Core and Rex |
+| [`grokbot-stampede`](../skills/grokbot-stampede/SKILL.md) | the steps a bot follows to start and relay a job over SSH on any of those three backends |
 | [`share-plan`](../skills/share-plan/SKILL.md) | shows you the plan before any agent starts, only when you ask |
 | [`stampede`](../scripts/stampede) (command) | the command itself: `new`, `start`, `tell`, `ask`, `cancel`, `approve` and more ([docs/CLI.md](CLI.md)) |
 
@@ -196,7 +196,7 @@ The logos belong to their owners and imply no endorsement ([sources](images/logo
 - **On by default.** When pstack is installed for the lead's agent program, the lead's brief (its first instructions) tells it to load pstack for coding work: a feature, a fix, a refactor or a code review. The lead reads your ask and decides whether the job is coding work. For any other job it leaves pstack alone.
 - **Not installed?** The job runs as before. `stampede new` prints one line with the command that installs pstack, and `stampede doctor` shows the same as a `warn`. How to install it: [Setup](SETUP.md#pstack).
 - **Switch it off** for every job with `stampede setup --pstack no`, for one project with `pstack = false` under `[dev]` in its `.stampede.toml`, or for one job with `stampede new --file ask.md --set dev.pstack=false`. The setting is [`dev.pstack`](CONFIGURE.md#every-key-with-its-default).
-- **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/herdr-fleet/references/pstack.md).
+- **In a fleet**, stampede's rules keep the extra agents pstack starts as Herdr panes you can watch: [references/pstack.md](../skills/fleet/references/pstack.md).
 
 **Faceplate.** `stampede dashboard` shows your jobs in [Faceplate](https://github.com/vib-z/faceplate), made by the same author as stampede. Jobs waiting for your yes come first. Boards can never answer a gate.
 
@@ -240,7 +240,7 @@ These are the steps of the [diagram above](#how-it-flows). They are the same for
 8. **Workers exit once their work is merged** or accepted. By default nothing closes without your yes, and `reopen.sh` brings a closed job back.
 
 **The lead keeps the state; a worker gets a brief.** The lead holds your ask, the plan, the decisions and the judgement. Give each worker a self-contained brief. A targeted fix also gets copies of the files you name.
-A brief has seven sections: Goal, Why, Inputs, Constraints, Done when, Report back and If blocked, as in the [hand-off template](../skills/herdr-fleet/references/brief.md).
+A brief has seven sections: Goal, Why, Inputs, Constraints, Done when, Report back and If blocked, as in the [hand-off template](../skills/fleet/references/brief.md).
 A thin brief is the usual cause of weak work. `stampede start` refuses a brief with a missing or empty section, before it starts anything.
 Pick a strong planner for the lead, and a fast, capable model for the workers. Both are [settings](CONFIGURE.md), not code.
 
@@ -336,10 +336,10 @@ stampede new: --fork forks a Claude chat, so it takes a Claude lead, not codex: 
 ```
 
 **Any other agent can lead.** On the Herdr TUI, any agent Herdr starts: `--lead hermes`, `--lead grok`, `--lead opencode` and so on (`herdr agent start --help` lists them). On Herdr Core (`--core`) and on Rex (`--rex`), any agent whose CLI is on your `PATH`; one that is not is refused before anything is made. Only the earlier `--core --relay` path keeps to Claude or Codex. Workers stay as they are on each backend.
-It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also gives the path to [fleet](../skills/herdr-fleet/SKILL.md), since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
-stampede starts it in its CLI's auto mode with its model and effort flags where it knows them: one row per CLI in `leads.py` (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/herdr-fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)).
+It is started like a Codex lead: its brief pointer goes in at the start (on the Herdr TUI typed once it is ready; on Rex and Herdr Core as its first prompt where its CLI takes one, else typed once it is ready); its inbox is typed into its pane; and only the recorded yes counts for a gate. On the Herdr TUI and Rex its brief also gives the path to [fleet](../skills/fleet/SKILL.md), since that agent may not have the skill installed; on Herdr Core its brief holds every command it needs.
+stampede starts it in its CLI's auto mode with its model and effort flags where it knows them: one row per CLI in `leads.py` (Gemini, Grok, Hermes, Cursor and Kimi: [clis.md](../skills/fleet/references/clis.md)). For any other agent it adds no flags of its own: put the CLI's own flags in the setting `lead.<kind>.args` ([Configure](CONFIGURE.md#every-key-with-its-default)).
 Some agents report no status, so stampede cannot see whether they work or wait; `new` then prints one more line that says so, and what stampede does instead ([Rex](REX.md#a-lead-other-than-claude), [Herdr Core](CORE-NATIVE.md#a-lead-of-any-cli)).
-Gemini reports none of its own. To give a Gemini lead a status, run once `gemini extensions link <checkout>/skills/herdr-fleet/gemini-status`, `<checkout>` being your stampede checkout (Gemini asks for your consent and lists its hooks); `gemini extensions uninstall stampede-status` undoes it. Without it a Gemini lead still leads.
+Gemini reports none of its own. To give a Gemini lead a status, run once `gemini extensions link <checkout>/skills/fleet/gemini-status`, `<checkout>` being your stampede checkout (Gemini asks for your consent and lists its hooks); `gemini extensions uninstall stampede-status` undoes it. Without it a Gemini lead still leads.
 
 ```console
 $ stampede new --file ask.md --lead fable
@@ -360,7 +360,7 @@ A Claude lead on the Herdr TUI has the same deliverer as a backup. Claude Code's
 If a lead's lines stay unread for 4 hours, the deliverer sends one `blocked` event (`kind` `undelivered`).
 Since this text is typed in, such a lead acts on a gate only after `stampede gate-ok` prints `APPROVED`.
 
-**The lead plans and starts a reviewer.** The lead reads `ask.md`, writes `plan.md` and goes on at once. Here it writes `briefs/review-hello.md` on the [hand-off template](../skills/herdr-fleet/references/brief.md), then starts one reviewer on another model:
+**The lead plans and starts a reviewer.** The lead reads `ask.md`, writes `plan.md` and goes on at once. Here it writes `briefs/review-hello.md` on the [hand-off template](../skills/fleet/references/brief.md), then starts one reviewer on another model:
 
 ```console
 $ J=~/code/herdr-jobs/jobs/2026-10-29-local-make-hello-txt-with-hi
@@ -464,7 +464,7 @@ APPROVED 83307febaa1a at <commit>
 - If the lead is held at a card anyway, `stampede wait` and `stampede tell` say `BLOCKED_ON_CARD`.
 - The lead's `finish` posts a `done` item, and `stampede wait` says `LEAD_GONE` when Herdr no longer has the lead.
 
-The front door's loop: [skills/stampede](../skills/stampede/SKILL.md#steps). The lead's side: [front-door.md](../skills/herdr-fleet/references/front-door.md).
+The front door's loop: [skills/stampede](../skills/stampede/SKILL.md#steps). The lead's side: [front-door.md](../skills/fleet/references/front-door.md).
 
 **On Herdr Core** the same loop runs with `--core --front-door` on `stampede new`, from a chat outside Herdr. Here is one run against the test suite's fake `hc` (a stand-in for Herdr Core), every command from outside Herdr:
 
@@ -519,7 +519,7 @@ A front door is the chat or bot you ask. Every front door writes the ask and run
 | Claude desktop or the Claude app | Remote Control into a session on the machine | the lead's row in the Claude app, plus Moshi | [remote/claude-code.md](../remote/claude-code.md) |
 | Codex desktop or the ChatGPT app | Codex on the connected machine | Moshi | [remote/codex.md](../remote/codex.md) |
 | Cursor | a Cursor chat on the machine runs the same two commands | Moshi | [remote/other.md](../remote/other.md) |
-| **Grok Bot** (preferred bot) | the bot reaches your Mac over SSH and Tailscale | the Grok chat, woken by a webhook | [remote/grokbot/](../remote/grokbot/README.md), [grokbot-herdr](../skills/grokbot-herdr/SKILL.md) |
+| **Grok Bot** (preferred bot) | the bot reaches your Mac over SSH and Tailscale | the Grok chat, woken by a webhook | [remote/grokbot/](../remote/grokbot/README.md), [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) |
 | any other bot | the same as Grok Bot | its webhook | [remote/other.md](../remote/other.md) |
 | a whole remote computer | Herdr, the CLIs and stampede on one computer | any of the above | [remote/any-machine/](../remote/any-machine/README.md) |
 

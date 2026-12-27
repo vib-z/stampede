@@ -46,13 +46,13 @@ When behaviour, a front door, client or worker kind changes, update `tests/test_
 
 ## 2. Skills and playbooks
 
-Change `skills/stampede`, `skills/herdr-fleet`, `skills/grokbot-herdr` and `skills/share-plan` here first. Machines link to a checkout via `install.sh` (`--replace` takes over an older install). Put front-door guides in `remote/`.
+Change `skills/stampede`, `skills/fleet`, `skills/grokbot-stampede` and `skills/share-plan` here first. Machines link to a checkout via `install.sh` (`--replace` takes over an older install). Put front-door guides in `remote/`.
 
 Each agent sees its own file and brief. Make each usable alone, link to one source per rule and leave history and rationale in Git. Credit outside roles and skills with owner, license and pinned commit. Keep skill files within 140 lines and other playbooks within 160. See `tests/test_shape.py` for byte and line-length limits.
 
 ## 3. Privacy and Git
 
 - Use environment settings with defaults in [config.example](config.example). Keep individual values in the owner's config.
-- Scan before every push. Exclude secrets, env files, keys, tokens, personal paths, names, hosts, owner tags and private repo or skill names. The names herdr-fleet, grokbot-herdr and share-plan are permitted.
+- Scan before every push. Exclude secrets, env files, keys, tokens, personal paths, names, hosts, owner tags and private repo or skill names. The names fleet, grokbot-stampede, herdr-fleet, grokbot-herdr and share-plan are permitted.
 - Commit only your own changes on a branch. Exclude caches, scratch files and media over 10 MB. Open a draft PR. Only the owner decides on merging to main or making the repo public.
 - Leave the owner's private skills repo to its own jobs in its own checkout.

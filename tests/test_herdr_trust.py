@@ -1,4 +1,4 @@
-"""grokbot-herdr's herdr-trust in a throwaway HOME: trusts the main checkout's root once, keeps the rest (stdlib)."""
+"""grokbot-stampede's herdr-trust in a throwaway HOME: trusts the main checkout's root once, keeps the rest (stdlib)."""
 import json
 import os
 import subprocess
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-herdr/scripts/herdr-trust'
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/grokbot-stampede/scripts/herdr-trust'
 
 
 class HerdrTrust(unittest.TestCase):

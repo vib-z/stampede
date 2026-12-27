@@ -15,7 +15,7 @@ Your own yes, every time, before:
 - closing panes, tabs, a workspace or a Core job (`stampede close`).
 
 Pushing the job's own work branch and opening a draft PR need no ask.
-The one list, and what never counts as a yes: [gates.md](../skills/herdr-fleet/references/gates.md).
+The one list, and what never counts as a yes: [gates.md](../skills/fleet/references/gates.md).
 
 ## Screen recordings
 

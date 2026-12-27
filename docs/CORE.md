@@ -16,7 +16,7 @@ Both Core paths pass the [account folders](CONFIGURE.md#account-folders) chosen 
 - It has no workspaces, tabs or panes.
 
 On top of Core, stampede adds only the space's name, the owner tag, the reopen record, your gates (steps that need your yes), a cap on helpers and the layout labels.
-The shape a client reads (labels, parent links, events): [docs/CORE-NATIVE.md](CORE-NATIVE.md). The lead's playbook: [references/core.md](../skills/herdr-fleet/references/core.md). For Core's own basics, read `hc --skill`.
+The shape a client reads (labels, parent links, events): [docs/CORE-NATIVE.md](CORE-NATIVE.md). The lead's playbook: [references/core.md](../skills/fleet/references/core.md). For Core's own basics, read `hc --skill`.
 
 ## When a job runs on Herdr Core
 
@@ -182,4 +182,4 @@ stampede reopen: the job is finished, so it reopens for reading only: --fresh an
 ## The earlier path: `--core --relay`
 
 `stampede new --core --relay` starts a Core job the earlier way: a follower terminal per job, inbox files and hooks. It is deprecated (on its way out) and goes in the next minor release.
-Until then, it is the one way to hand Cursor, Hermes or Kimi workers to Herdr TUI panes. Its reference: [references/core-relay.md](../skills/herdr-fleet/references/core-relay.md).
+Until then, it is the one way to hand Cursor, Hermes or Kimi workers to Herdr TUI panes. Its reference: [references/core-relay.md](../skills/fleet/references/core-relay.md).

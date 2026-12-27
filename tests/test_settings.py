@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 os.environ['STAMPEDE_NO_UPDATE_CHECK'] = '1'  # new checks for a newer release first: never from a test
 
-SCRIPTS = Path(__file__).resolve().parent.parent / 'skills' / 'herdr-fleet' / 'scripts'
+SCRIPTS = Path(__file__).resolve().parent.parent / 'skills' / 'fleet' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from stampede import settings as st, agents as agents_, job as job_, owner as owner_, hcapi as hcapi_, native as native_, cli as cli_, relay as relay_, doctor as doctor_
 
@@ -27,7 +27,7 @@ ratio = 0.5
 on = true
 list = [1, -2, 3e2, "a \\"b\\""]
 '''
-# the table in skills/herdr-fleet/references/agents-and-models.md, Pick for the task: every worker at medium, review on the other vendor
+# the table in skills/fleet/references/agents-and-models.md, Pick for the task: every worker at medium, review on the other vendor
 ROLES = {'default': ('claude', 'claude-opus-5-5', 'medium'), 'build': ('claude', 'claude-opus-5-5', 'medium'),
          'research': ('claude', 'claude-opus-5-5', 'medium'), 'review': ('codex', 'gpt-6.2-astra', 'medium'),
          'design': ('codex', 'gpt-6.2-astra', 'medium'), 'qa': ('codex', 'gpt-6.2-astra', 'medium'),
@@ -71,7 +71,7 @@ class Settings(unittest.TestCase):
             'lead.codex.model': 'gpt-6.3-astra', 'lead.codex.effort': 'xhigh',
             'lead.allow': [], 'dev.pstack': True, 'dev.fix_effort': 'low', 'dev.post_deploy_full_suite': False,
             'workers.forbid': [], 'workers.max_effort': '',
-            'ask.command': 'moshi-hook ask --require-remote --source herdr-fleet --timeout 24h',
+            'ask.command': 'moshi-hook ask --require-remote --source fleet --timeout 24h',
             'brief.sections': ['Goal', 'Why', 'Inputs', 'Constraints', 'Done when', 'Report back', 'If blocked'],
             **{f'roles.{role}.{field}': value for role, row in ROLES.items() for field, value in zip(('kind', 'model', 'effort'), row)},
             'review.step': 'end', 'helpers.max': 12, 'helpers.layout': 'grid', 'helpers.tab_panes': 4,

@@ -86,7 +86,7 @@ effort = "medium"
 step = "end"  # the review the lead's brief asks for: end (one pass at the end, by roles.review), each (one per pull request or step) or none
 
 [ask]
-command = "moshi-hook ask --require-remote --source herdr-fleet --timeout 24h"  # stampede ask runs this for a question or a gate in a local job; the question and options are appended (user only; env FLEET_ASK_CMD)
+command = "moshi-hook ask --require-remote --source fleet --timeout 24h"  # stampede ask runs this for a question or a gate in a local job; the question and options are appended (user only; env FLEET_ASK_CMD)
 
 [brief]
 sections = ["Goal", "Why", "Inputs", "Constraints", "Done when", "Report back", "If blocked"]  # the headings every worker's brief must fill
@@ -102,7 +102,7 @@ hc_call = 60     # seconds one hc call may take on top of what the command itsel
 leave = 15       # seconds an idle agent has to leave after /exit or /quit, at stampede close
 hold_settle = 5  # seconds a terminal must have been at rest before its turn count can start a hold
 
-[gates]  # true: the owner's recorded yes is needed (skills/herdr-fleet/references/gates.md); false opts out, and is logged (user only)
+[gates]  # true: the owner's recorded yes is needed (skills/fleet/references/gates.md); false opts out, and is logged (user only)
 merge = true                # stampede merge needs an approved gate at the reviewed commit
 push_default_branch = true  # the pre-push hook stops a job's agent pushing to the default branch without a gate
 deploy = true               # a deploy: the lead asks
