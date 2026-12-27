@@ -19,7 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from events_log import events_log
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ('stampede', 'herdr-fleet', 'grokbot-herdr', 'share-plan')
+ALIASES = {'herdr-fleet': 'fleet', 'grokbot-herdr': 'grokbot-stampede'}
+SKILLS = ('stampede', *ALIASES.values(), 'share-plan', *ALIASES)
 
 
 class Install(unittest.TestCase):
@@ -46,6 +47,21 @@ class Install(unittest.TestCase):
         for part in ('scripts', 'skills'):
             shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns('__pycache__'))
         return root
+
+    def test_both_clients_can_address_each_skill_and_alias_by_its_own_name(self):
+        (self.home / '.codex').mkdir()
+        result = self.run_install('--no-supervise')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for app in ('.claude', '.codex'):
+            skills = self.home / app / 'skills'
+            self.assertCountEqual((p.name for p in skills.iterdir()), SKILLS)
+            for name in SKILLS:
+                entry = skills / name / 'SKILL.md'
+                self.assertIn(f'name: {name}', entry.read_text().split('---')[1].splitlines())
+            for old, new in ALIASES.items():
+                alias = skills / old / 'SKILL.md'
+                self.assertFalse(alias.samefile(skills / new / 'SKILL.md'))
+                self.assertIn(f'../{new}/SKILL.md', alias.read_text())
 
     def test_links_skills_and_commands_and_is_idempotent(self):
         kept = self.home / '.local/bin/herdr-send'
