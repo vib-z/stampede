@@ -238,12 +238,11 @@ def anchors(job, data, tab, beside):
         laid = rects(rex('session', 'inspect', data['session'], '--json', server=data.get('server'), as_json=True), data['tabs'].get(tab))
     except RexError:
         return later
-    ours = [(round(laid[b][2] * laid[b][3], 6), n, b) for n, b in enumerate(beside) if b in laid]
-    if not ours:
+    sizes = {b: laid[b][2:] for b in beside if b in laid}
+    if not sizes:
         return later
-    block = max(ours)[2]
-    width, height = laid[block][2:]
-    return [(block, 'right' if 2 * width > height else 'below')] + [a for a in later if a[0] != block]
+    block, direction = base_.grid_split(sizes, 'below')
+    return [(block, direction)] + [a for a in later if a[0] != block]
 
 
 def open_pane(job, agent, tab, cwd, argv):

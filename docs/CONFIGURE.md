@@ -63,7 +63,7 @@ claude = "~/.claude-work"
 - Give an absolute path or a path starting with `~/`. On the computer that runs `new`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` override the file. A `--set` on `new` wins over both. To pick the usual personal folders explicitly, use `--set profile.codex=~/.codex` and `--set profile.claude=~/.claude`.
 - With no selection, each CLI keeps its usual environment. A selection applies to the lead, workers, reviewers and restarts, including reopen where supported. Each CLI reads its own folder. Other CLIs keep their own sign-ins.
 - Check `stampede config show --job <job>` for the saved paths. The [owner record](SAFETY.md) holds the expanded paths, never sign-in details. The job keeps using those paths if the settings change. Changing the sign-in inside a folder affects every job using it.
-- On the Herdr TUI, a job with an account folder opens a new shell for each agent. Pass the pane to split beside as `--pane`. For a new lead tab, use `--workspace`. Stampede also passes `HERDR_EVENTS_DIR` to each of these shells so helpers can find the owner record. Avoid shell startup commands that overwrite the chosen variables.
+- On the Herdr TUI, a job with an account folder opens a new shell for each agent. For helpers, pass the last agent pane in the tab as `--pane` and let stampede [place the new pane](#helper-panes). For a new lead tab, use `--workspace`. Stampede also passes `HERDR_EVENTS_DIR` to each of these shells so helpers can find the owner record. Avoid shell startup commands that overwrite the chosen variables.
 
 ## Effort: the default, and how to change it
 
@@ -116,7 +116,7 @@ A role's effort goes only with its own CLI. Outside targeted fixes, with `--kind
 | `ask.command` | `moshi-hook ask --require-remote --source fleet --timeout 24h` | `FLEET_ASK_CMD` | what `stampede ask` runs, for a question or a gate, in a job started here (a bot's job asks its bot). The options and the question are added at the end (user only) |
 | `brief.sections` | the seven headings of the [hand-off template](../skills/fleet/references/brief.md) | | the sections every worker's brief must fill |
 | `helpers.max` | `12` | `STAMPEDE_MAX_HELPERS` | a Core job: how many helpers may work at once in the lead's tree, at any depth; a start over it is queued (`--max-helpers` or `<job>/max-helpers` per job) |
-| `helpers.layout` | `grid` | | a Core or Rex job: how a tab's panes split: `grid` (2 right of 1, 3 below 2, 4 below 1; on Rex, each new pane splits the tab's largest, right when it is wide, else below), `columns` (each right of the one before) or `rows` (each below the one before) |
+| `helpers.layout` | `grid` | | [Helper panes](#helper-panes) on Herdr TUI, Rex and Core. Choose `grid`, `columns` or `rows` |
 | `helpers.tab_panes` | `4` | `STAMPEDE_TAB_PANES` | a Core job: live terminals per layout tab label (`main`, `main-2`, ...) before a helper goes to the next |
 | `timeouts.wait` | `3600` | | seconds `stampede wait` waits before exit 3 (`--timeout` per call) |
 | `timeouts.hc_call` | `60` | | seconds one `hc` call may take on top of what the command itself waits for |
@@ -132,6 +132,16 @@ A role's effort goes only with its own CLI. Outside targeted fixes, with `--kind
 | `claude.idle_compaction` | `true` | | `false`: every Claude agent a job starts gets `"idleCompaction": false` in its settings file, so Claude Code (2.1.290 or later) does not [compact it while it waits](https://code.claude.com/docs/en/settings-reference.md#idlecompaction) for its next prompt. `true` leaves Claude Code's own setting, which compacts a long conversation idle for about an hour (user only) |
 | `finish.auto_close` | `false` | | `true`: after `stampede finish`, a Herdr TUI job's own workspace closes by itself once every agent is idle and `finish.close_after` has passed. It stays open, with the reason in `<job>/close.log` and a `kept` event, when any pane is not one of the job's agents, an agent is working or blocked, a git folder its panes use has uncommitted or untracked files, a gate waits on you, another job is open there, or the reopen record fails. Otherwise it writes the reopen record, clears the owner tag, closes the workspace and sends a `closed` event. Herdr Core jobs are left alone (user only) |
 | `finish.close_after` | `600` | | seconds the workspace stays open after every agent went idle, so a bot or you can read the lead's last screen (user only) |
+
+## Helper panes
+
+On the Herdr TUI, pass the last agent pane in the tab to [`start --pane`](CLI.md#start-a-job). Stampede keeps focus where it is. The new shell uses the given pane's folder even when the split goes elsewhere in the tab.
+
+- `grid` uses the largest live agent pane of this job in the tab. The newest wins a tie. Stampede compares the pane's width and height as fractions of the space the job occupies. It splits right if twice the width exceeds the height, otherwise down. With equal splits, agent 2 goes right of 1, 3 below 2 and 4 below 1.
+- `columns` splits the given pane to the right. `rows` splits it down.
+- If Herdr cannot show the layout, `grid` splits the given pane to the right. A prepared shell without account folders starts the worker in place.
+
+[Rex](REX.md#the-parts-of-a-rex-job) uses the same grid rule with its own window sizes. [Herdr Core](CORE-NATIVE.md#layout-labels) records layout labels.
 
 ## Environment only, with defaults
 

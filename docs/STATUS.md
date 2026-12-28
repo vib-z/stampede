@@ -1,5 +1,7 @@
 # Status and roadmap
 
+On 28 Dec 2026, [Herdr TUI helpers](CONFIGURE.md#helper-panes) follow the same grid rule as Rex. The [client tests](CLIENTS.md) check the split order. In an isolated Herdr 0.9.5 session with stand-in agents, four agents filled a 120 by 40 tab in four 60 by 20 panes, with and without account folders. A check with four real agent CLIs remains planned.
+
 On 27 Dec 2026 the lead and bot skills became [fleet](../skills/fleet/SKILL.md) and [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) for Herdr, Herdr Core and Rex.
 [Install](../tests/test_install.py) and [update](../tests/test_update.py) tests check both clients' skill names, the aliases and existing links. The [client tests](CLIENTS.md) check generated briefs. A live upgrade of an owner's install remains untested.
 
@@ -16,7 +18,7 @@ The dashboard and installer tests also pass inside a Rex pane. They set up their
 
 [Account folders](CONFIGURE.md#account-folders) apply to each job. On 19 Dec 2026 a live Rex Codex lead and its helper wrote sessions under the selected work folder, even after the helper's caller dropped `CODEX_HOME`. A separate job used the default folder. Tests with fakes cover Herdr TUI and Core launches, pstack checks and reopen. The TUI tests cover a custom events folder and clean-room refusals before a split. Core tests also cover Claude session lookup for jobs created before account folders. Live checks for Claude, the TUI and Core remain.
 
-Rex workers share the lead tab by default, in a grid: a new pane splits the tab's largest pane, to the right when it is wide and below when it is tall. Native Core already groups the job in `main`. On the TUI the lead chooses the pane.
+Rex workers share the lead tab by default, in a grid: a new pane splits the tab's largest pane, to the right when it is wide and below when it is tall. Native Core already groups the job in `main`.
 
 The [command reference](CLI.md#clean-rooms) covers `start --clean-room`. Stampede no longer ships a separate clean-room playbook.
 

@@ -160,8 +160,21 @@ class Job:
         repo, ws = str(self.repo), self.WS
         panes = [{**pane(f'{ws}:p{n}', f'{ws}:t{1 + (n > 1)}', name, repo, kind, 's-' + name), 'workspace_id': ws}
                  for n, (name, kind) in enumerate([(self.LEAD, self.lead_kind or 'claude')] + [('build-' + k, k) for k in self.kinds], 1)]
+        layout = {f'{ws}:p1': [rect(f'{ws}:p1', 0, 0, 200, 40)],
+                  f'{ws}:p2': [rect(f'{ws}:p{n}', 0, 13 * (n - 2), 200, 12) for n in range(2, 2 + len(self.kinds))]}
+        if self.backend == 'tui':
+            panes = [p for p in panes if p['label'] == self.LEAD or p['agent'] in self.takes]
+            for p in panes:
+                p['tab_id'] = f'{ws}:t1'
+            # The last agent sees the tab before the next split. The lead sees the final grid at snapshot time.
+            one, two, three, four = [p['pane_id'] for p in panes]
+            left = rect(one, 0, 0, 100, 40)
+            right = [rect(two, 100, 0, 100, 20), rect(three, 100, 20, 100, 20)]
+            layout = {one: [rect(one, 0, 0, 100, 20), rect(four, 0, 20, 100, 20), *right],
+                      two: [left, rect(two, 100, 0, 100, 40)], three: [left, *right]}
         (self.herdr / 'state.json').write_text(json.dumps({
             'pane get': {'pane': {**panes[0], 'foreground_cwd': repo}}, 'pane list': {'panes': panes},
+            **{'pane get ' + p['pane_id']: {'pane': {**p, 'foreground_cwd': repo}} for p in panes},
             'agent wait': {'agent': {'agent_status': 'idle'}}, 'agent get': {'agent': {'agent_status': 'idle'}},
             'agent read': empty_screen(self.lead_kind) if self.lead_kind not in (None, 'claude') else '› Ask Codex to do anything',
             'agent prompt': {'type': 'agent_prompted'},
@@ -173,8 +186,7 @@ class Job:
                for p in panes if p['agent'] in self.handed},
             'workspace list': {'workspaces': [{'workspace_id': ws, 'label': self.NAME}]},
             'tabs': {ws: [{'tab_id': f'{ws}:t1', 'label': 'lead'}, {'tab_id': f'{ws}:t2', 'label': 'build'}]},
-            'layout': {f'{ws}:p1': [rect(f'{ws}:p1', 0, 0, 200, 40)],
-                       f'{ws}:p2': [rect(f'{ws}:p{n}', 0, 13 * (n - 2), 200, 12) for n in range(2, 2 + len(self.kinds))]}}))
+            'layout': layout}))
 
     # environments
     def client_env(self, where=None):
@@ -516,7 +528,10 @@ class Job:
             return
         for n, kind in enumerate(self.kinds, 2):
             brief = valid_brief(self.job, 'build-' + kind)
-            where = ('--pane', f'{self.WS}:p{n}') if self.backend == 'tui' or kind in self.handed else ()
+            if self.backend == 'tui':
+                where = ('--pane', f'{self.WS}:p{n - 1}')
+            else:
+                where = ('--pane', f'{self.WS}:p{n}') if kind in self.handed else ()
             if kind in self.handed:
                 self.lead('start ' + kind + ' on core', 'start', self.job, 'build-' + kind, '--kind', kind, '--brief', brief)
             cap = ('--set', 'workers.max_effort=medium') if kind == 'cursor' else ()

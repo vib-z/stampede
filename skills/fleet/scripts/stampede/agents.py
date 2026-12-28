@@ -324,10 +324,12 @@ def lead_brief(job, lead, owner, review, fork, key=None, front=False, kind='clau
     gate_ok_cmd = f'fleet-job gate-ok {job} <gate> --sha <the commit you act on>'
     layout = 'the layout (workspace, tabs, panes with app and model)'
     tabs = 'Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.'
-    workers = f'{tabs} Split beside the last agent in that tab and pass the new pane to fleet-job start with --pane. '
+    workers = (f'{tabs} Pass the last agent pane in that tab as --pane to fleet-job start. Do not split first. '
+               'It uses helpers.layout to split the largest job pane right or down by default. ')
     if not key and not rex and job_.profile_env(job):
-        workers = (f'{tabs} This job has account folders. Pass the last pane as --pane to fleet-job start. '
-                   'It splits beside that pane with the saved folders. Do not split first. ')
+        workers += 'This job has account folders. Even a prepared shell gets a new split with the saved folders. '
+    else:
+        workers += 'For a separate folder or a new tab, pass a shell opened there as --pane. '
     if key:
         gate_route = (f'ask it with {ask_gate_cmd}; it goes back to {owner}, which asks the owner in chat. ' if owner else
                       f'ask it with {ask_gate_cmd} (a phone card). ')

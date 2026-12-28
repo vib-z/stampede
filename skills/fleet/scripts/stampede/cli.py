@@ -71,7 +71,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         else:
             tui_.pane_room(pane, room)
             room_.report_paths(room, reports)
-    pane = tui_.profile_pane(job, pane, room if targets else None, worker=not lead)
+    pane = tui_.start_pane(job, pane, room if targets else None, worker=not lead)
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal
     before = (room_.of(job, agent), hooks.read_text() if hooks.is_file() else None)
@@ -290,7 +290,7 @@ def new(ask_file, workspace, name=None, review=False, pane=None, fork=None, core
     settings_.save(job, settings)
     gates_.begin(job, settings, repo)
     if info:
-        pane = tui_.profile_pane(job, pane, repo)
+        pane = tui_.start_pane(job, pane, repo)
         herdrapi_.herdr('tab', 'rename', info['tab_id'], 'lead')
     else:
         pane = herdrapi_.herdr('tab', 'create', '--workspace', workspace, '--cwd', str(repo), '--label', 'lead', '--no-focus',
@@ -568,7 +568,7 @@ def parse_and_run(argv):
     p.add_argument('agent', help='its name, <role>-<scope> in lowercase, such as build-api')
     p.add_argument('--kind', help='its CLI: claude, codex, cursor, hermes or kimi for a worker (see above for where each runs; a lead: see above); default: the '
                    'setting roles.<role>.kind, the role being the name up to its first -, else roles.default.kind')
-    p.add_argument('--pane', help='the Herdr TUI pane (with account folders, split beside it). In a --core --relay job, the pane a cursor, hermes or kimi '
+    p.add_argument('--pane', help='a job agent in the target tab or a prepared shell (account folders always open a fresh shell). In a --core --relay job, the pane a cursor, hermes or kimi '
                    'agent is handed to')
     p.add_argument('--brief', help='its brief file (a worker\'s needs the sections of skills/fleet/references/brief.md)')
     p.add_argument('--tab', help='workstream tab (default: lead on Rex, main on native Core)')
@@ -580,7 +580,7 @@ def parse_and_run(argv):
                    '(repeat for each file, default effort low, override with --effort, report in REPORT.md)')
     p.add_argument('--clean-room', metavar='DIR', help='a worker that starts in DIR, an empty folder outside every repo, '
                    'with its brief and any --targeted-fix copies, no job folder (a claude or codex worker on the Herdr TUI, Rex or '
-                   'a native job; TUI: --pane in DIR or a split beside it for a profiled fix; not with --cwd or --yolo-in)')
+                   'a native job; TUI: --pane in DIR or an agent pane for a profiled fix; not with --cwd or --yolo-in)')
     p.add_argument('--model', help='its model (default: the role\'s, roles.<role>.model, when the kind is the role\'s; a restarted '
                    'lead keeps the lead\'s)')
     p.add_argument('--effort', help='its reasoning effort, where the CLI takes one (default: the role\'s, as for --model: '
