@@ -1807,11 +1807,11 @@ class AnyLead(NativeCase):
             self.assertTrue(hcapi_.ready(None, 't1', working=True))
             self.assertFalse(hcapi_.ready(None, 't1', seconds=0.6), 'a typed lead still waits for idle')
         self.shape(on_run={LEAD: {'status': {'state': 'working'}}})
-        with mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', first=())}), mock.patch.object(hcapi_.time, 'sleep') as slept:
+        with mock.patch.dict(leads_.ROWS, {'kimi': leads_.Lead('kimi', first=())}), mock.patch.object(hcapi_, 'time', wraps=hcapi_.time) as clock:
             code, out = self.new(kind='kimi')
         self.assertEqual(code, 0, out)
         self.assertEqual(out.strip().splitlines()[-2:], [f'STARTED {LEAD} (t1)', f'{LEAD} {self.job}'])
-        self.assertFalse(slept.called, 'no wait past the first look')
+        clock.sleep.assert_not_called()
 
     def test_tell_alive_blocked_and_wait_for_a_lead_with_no_status(self):
         self.assertEqual(self.silent()[0], 0)
