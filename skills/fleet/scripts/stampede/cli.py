@@ -71,7 +71,7 @@ def start(job, agent, kind, pane, brief, model=None, effort=None, reports=(), yo
         else:
             tui_.pane_room(pane, room)
             room_.report_paths(room, reports)
-    pane = tui_.profile_pane(job, pane, room if targets else None)
+    pane = tui_.profile_pane(job, pane, room if targets else None, worker=not lead)
     yolo_in = tui_.pane_yolo(pane, yolo_in, lead)
     hooks = Path(job) / 'hooks' / (agent + '.json')  # its Stop hook's report path, and its room: back as they were on a refusal
     before = (room_.of(job, agent), hooks.read_text() if hooks.is_file() else None)

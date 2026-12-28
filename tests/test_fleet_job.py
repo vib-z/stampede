@@ -377,6 +377,30 @@ class Command(unittest.TestCase):
         self.assertEqual(job_.slug('Fix the login bug on the billing page, please'), 'fix-login-bug-billing')
 
 
+class TuiGrid(unittest.TestCase):
+    def test_four_agents_make_a_two_by_two_grid(self):
+        from unittest import mock
+        job = job_with([('lead-demo', 'claude'), ('build-one', 'codex'), ('build-two', 'claude')])
+        panes = [{'pane_id': f'w9:p{n}', 'label': name, 'agent': kind}
+                 for n, (name, kind) in enumerate(job_.roster(job)[0].items(), 1)]
+        rects = [{'pane_id': p['pane_id'], 'rect': dict(x=x, y=y, width=60, height=h)}
+                 for p, (x, y, h) in zip(panes, [(0, 0, 40), (60, 0, 20), (60, 20, 20)])]
+        calls = []
+
+        def herdr(*args):
+            if args[:2] == ('pane', 'list'):
+                return {'panes': panes}
+            if args[:2] == ('pane', 'layout'):
+                return {'layout': {'panes': rects}}
+            calls.append(args)
+            return {'pane': {'pane_id': 'w9:p4'}}
+
+        with mock.patch.object(herdrapi_, 'herdr', herdr), mock.patch.object(tui_, 'shell_env', return_value={'CODEX_HOME': '/team'}):
+            tui_.profile_pane(job, 'w9:p3', '/repo', worker=True)
+        self.assertEqual(calls, [('pane', 'split', '--pane', 'w9:p1', '--direction', 'down', '--cwd', '/repo',
+                                  '--no-focus', '--env', 'CODEX_HOME=/team')])
+
+
 class Fixes(unittest.TestCase):
     def run_new(self, status, env=(), start_error=None, screen=None, **kw):
         import contextlib, io

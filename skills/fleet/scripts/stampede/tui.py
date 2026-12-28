@@ -435,7 +435,12 @@ def shell_env(job):
     return env
 
 
-def profile_pane(job, pane, cwd=None):
+def worker_split(job, pane) -> tuple[str, str]:
+    """Choose the job pane and split direction for a new helper in this tab."""
+    return pane, 'right'
+
+
+def profile_pane(job, pane, cwd=None, *, worker=False):
     """Herdr takes --env only when it opens a shell. Leave the supplied pane and its environment alone."""
     profile = shell_env(job)
     if not profile:
@@ -443,7 +448,8 @@ def profile_pane(job, pane, cwd=None):
     if not cwd:
         anchor = herdrapi_.herdr('pane', 'get', pane)['pane']
         cwd = anchor.get('foreground_cwd') or anchor['cwd']
-    return herdrapi_.herdr('pane', 'split', '--pane', pane, '--direction', 'right', '--cwd', str(cwd), '--no-focus',
+    pane, direction = worker_split(job, pane) if worker else (pane, 'right')
+    return herdrapi_.herdr('pane', 'split', '--pane', pane, '--direction', direction, '--cwd', str(cwd), '--no-focus',
                             *env_flags(profile))['pane']['pane_id']
 
 
