@@ -25,9 +25,9 @@ herdr agent list | jq -r '.result.agents[] | "\(.pane_id) \(.name // "-") \(.age
 
 - **Workspace = project.** Reuse the project's workspace, else `herdr workspace create --cwd <repo> --label <project> --no-focus`.
 - **Tab = workstream:** `herdr tab create --workspace <ws> --cwd <dir> --label <name> --no-focus`. `stampede new` gives the lead a tab `lead` or uses `--pane`.
-- **First tab:** Split beside the last agent in the lead tab. Keep the job in one tab. Open another only for a separate workstream or when the tab holds four agents.
+- **First tab:** Keep one tab until it has four agents or you start a separate workstream.
 - **Pane = one agent,** named `<role>-<scope>` (`build-api`, `review-api`), matching `[a-z][a-z0-9_-]{0,31}`, unique. `stampede start` renames the pane and gives Claude the same `-n` name.
-- **Geometry:** the pane's own rect is `herdr pane layout --pane <id> | jq '.result.layout.panes[] | select(.pane_id=="<id>") | .rect'` (`.result.layout.area` is the tab). Split right while both halves keep 80 columns, else down while both keep 15 rows. Always `--no-focus` and an explicit `--cwd`.
+- **Geometry:** Pass the last agent pane in the tab as `--pane`. Do not split it first. [`helpers.layout`](../../../docs/CONFIGURE.md#helper-panes) places the helper. Check with `herdr pane layout --pane <id>`.
 - **Limits:** at most 4 parallel pieces, and 6 copies of a repeated task at once. A sub-lead only past 10 items, or for a workstream of 3 or more parallel pieces.
 
 ## Where agents work
@@ -40,15 +40,14 @@ herdr agent list | jq -r '.result.agents[] | "\(.pane_id) \(.name // "-") \(.age
 ## Start an agent
 
 ```bash
-W=<abs work dir>; B=<abs job folder>
-# LAST is the last agent pane. With account folders, skip the split and use P=$LAST.
-P=$(herdr pane split --pane "$LAST" --direction right --cwd "$W" --no-focus | jq -r .result.pane.pane_id)
+B=<abs job folder>
+P=<last agent pane id>
 stampede start "$B" research-web --pane "$P" --brief "$B/briefs/research-web.md" --report reports/research-web.md
 herdr agent read research-web --source visible --lines 30
 herdr-reopen-snapshot "$HERDR_WORKSPACE_ID" "$B"
 ```
 
-- With [account folders](../../../docs/CONFIGURE.md#account-folders), `new` and `start` split beside `--pane`.
+- For a different worktree or a new tab, pass a shell opened there with `--cwd` and `--no-focus`. With [account folders](../../../docs/CONFIGURE.md#account-folders), stampede opens a fresh shell there.
 - `start` adds auto mode, hooks and the record, then sends the pointer. The role sets the defaults.
 - Before the first start in a repo: `herdr-trust <repo dir>` (its worktrees are covered).
 - `BLOCKED <agent>: clear the startup dialog ...`: clear it ([unattended-setup.md](unattended-setup.md#startup-dialogs-the-lead-clears)), then send the printed `stampede tell` line.

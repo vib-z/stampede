@@ -3,7 +3,7 @@ import fcntl, json, os, re, signal, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
-from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_, send as send_
+from . import base as base_, job as job_, hcapi as hcapi_, herdrapi as herdrapi_, out as out_, send as send_, settings as settings_
 
 HERDR_SEND = base_.SCRIPTS.parent.parent / 'grokbot-stampede/scripts/herdr-send'
 
@@ -435,15 +435,47 @@ def shell_env(job):
     return env
 
 
-def profile_pane(job, pane, cwd=None):
-    """Herdr takes --env only when it opens a shell. Leave the supplied pane and its environment alone."""
+def fraction(cells, span):
+    """An equal split of an odd number of cells gives one pane the extra cell."""
+    return 0.5 if abs(2 * cells - span) == 1 and span > 1 else cells / span
+
+
+def worker_split(job, pane) -> tuple[str, str]:
+    """Use only the job's live agents in this tab. Measure their area apart from any other shells."""
+    layout = settings_.current(job).get('helpers.layout')
+    if layout != 'grid':
+        return pane, 'down' if layout == 'rows' else 'right'
+    try:
+        view = herdrapi_.herdr('pane', 'layout', '--pane', pane, timeout=5)['layout']
+        rects = {p['pane_id']: p['rect'] for p in view['panes']}
+        listed = herdrapi_.herdr('pane', 'list', '--workspace', pane.partition(':')[0], timeout=5)['panes']
+        live = {p['label']: p['pane_id'] for p in listed if isinstance(p, dict) and p.get('agent') and p.get('label') and p['pane_id'] in rects}
+        ours = {live[name]: rects[live[name]] for name in job_.roster(job)[0] if name in live}
+        if pane not in ours or any(r['width'] <= 0 or r['height'] <= 0 for r in ours.values()):
+            return pane, 'right'
+        width = max(r['x'] + r['width'] for r in ours.values()) - min(r['x'] for r in ours.values())
+        height = max(r['y'] + r['height'] for r in ours.values()) - min(r['y'] for r in ours.values())
+        sizes = {p: (fraction(r['width'], width), fraction(r['height'], height)) for p, r in ours.items()}
+    except (herdrapi_.HerdrError, ValueError, KeyError, TypeError):
+        return pane, 'right'
+    return base_.grid_split(sizes, 'down')
+
+
+def start_pane(job, pane, cwd=None, *, worker=False):
+    """A job agent is a split target. A prepared shell is the destination unless a new shell must carry --env."""
     profile = shell_env(job)
-    if not profile:
+    if not profile and (not worker or cwd is not None):
         return pane
     if not cwd:
         anchor = herdrapi_.herdr('pane', 'get', pane)['pane']
+        if not profile:
+            if not anchor.get('agent'):
+                return pane
+            if anchor.get('label') not in job_.roster(job)[0]:
+                raise ValueError(f'pane {pane} holds an agent outside this job: pass a job agent or an empty shell')
         cwd = anchor.get('foreground_cwd') or anchor['cwd']
-    return herdrapi_.herdr('pane', 'split', '--pane', pane, '--direction', 'right', '--cwd', str(cwd), '--no-focus',
+    pane, direction = worker_split(job, pane) if worker else (pane, 'right')
+    return herdrapi_.herdr('pane', 'split', '--pane', pane, '--direction', direction, '--cwd', str(cwd), '--no-focus',
                             *env_flags(profile))['pane']['pane_id']
 
 

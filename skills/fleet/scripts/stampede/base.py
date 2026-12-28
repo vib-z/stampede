@@ -12,6 +12,13 @@ KEY = re.compile(r'hc-[0-9a-f]{12}')  # a Herdr Core job's key, where a TUI job 
 REX_KEY = re.compile(r'rex-[0-9a-f]{12}')  # a Rex job's key: its agents carry it, so the push hook knows them
 
 
+def grid_split(sizes, below):
+    """Pane id -> (fractional width, height), oldest first. Split the largest, newest on ties."""
+    pane = max(reversed(sizes), key=lambda p: round(sizes[p][0] * sizes[p][1], 6))
+    width, height = sizes[pane]
+    return pane, 'right' if 2 * width > height else below
+
+
 def line(value):
     return ' '.join(str(value).split())
 

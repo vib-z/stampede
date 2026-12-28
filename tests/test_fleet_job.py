@@ -377,6 +377,72 @@ class Command(unittest.TestCase):
         self.assertEqual(job_.slug('Fix the login bug on the billing page, please'), 'fix-login-bug-billing')
 
 
+class TuiGrid(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+        self.job = job_with([('lead-demo', 'claude'), ('build-one', 'codex'), ('build-two', 'claude')])
+        self.panes = [{'pane_id': f'w9:p{n}', 'label': name, 'agent': kind}
+                      for n, (name, kind) in enumerate(job_.roster(self.job)[0].items(), 1)]
+        self.anchor = {**self.panes[-1], 'cwd': '/repo', 'foreground_cwd': '/worktree'}
+        self.rects, self.calls = [], []
+        for patch in (mock.patch.object(herdrapi_, 'herdr', self.herdr), mock.patch.object(settings_, 'SETS', ['helpers.layout=grid'])):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def herdr(self, *args, **kwargs):
+        self.calls.append(args)
+        if args[:2] == ('pane', 'get'):
+            return {'pane': self.anchor}
+        if args[:2] == ('pane', 'list'):
+            return {'panes': self.panes}
+        if args[:2] == ('pane', 'layout'):
+            return {'layout': {'panes': self.rects}}
+        self.assertEqual(args[:2], ('pane', 'split'))
+        return {'pane': {'pane_id': 'w9:p4'}}
+
+    def tab(self, *cells):
+        self.rects = [{'pane_id': f'w9:p{n}', 'rect': dict(x=x, y=y, width=w, height=h)}
+                      for n, (x, y, w, h) in enumerate(cells, 1)]
+
+    def test_four_agents_make_a_two_by_two_grid(self):
+        from unittest import mock
+        self.tab((0, 0, 60, 40), (60, 0, 60, 20), (60, 20, 60, 20))
+        with mock.patch.object(tui_, 'shell_env', return_value={'CODEX_HOME': '/team'}):
+            self.assertEqual(tui_.start_pane(self.job, 'w9:p3', worker=True), 'w9:p4')
+        self.assertEqual(self.calls[-1], ('pane', 'split', '--pane', 'w9:p1', '--direction', 'down', '--cwd', '/worktree',
+                                          '--no-focus', '--env', 'CODEX_HOME=/team'))
+
+    def test_an_odd_width_gives_the_newer_half_the_split_despite_an_extra_cell(self):
+        self.tab((60, 0, 30, 45), (90, 0, 29, 45), (0, 0, 60, 45))
+        self.panes[2]['label'] = 'other-job'
+        self.panes.append({'pane_id': 'w9:p6', 'label': 'build-two', 'agent': 'claude'})
+        self.assertEqual(tui_.worker_split(self.job, 'w9:p2'), ('w9:p2', 'down'))
+
+    def test_resize_and_an_exited_agent_change_the_target(self):
+        self.tab((0, 0, 80, 40), (80, 0, 40, 40), (120, 0, 200, 40))
+        self.panes[2].pop('agent')
+        self.assertEqual(tui_.worker_split(self.job, 'w9:p2'), ('w9:p1', 'right'))
+
+    def test_a_missing_layout_falls_back_to_the_supplied_pane(self):
+        self.assertEqual(tui_.worker_split(self.job, 'w9:p2'), ('w9:p2', 'right'))
+
+    def test_rows_and_columns_need_no_layout(self):
+        for layout, way in [('rows', 'down'), ('columns', 'right')]:
+            settings_.SETS[:] = ['helpers.layout=' + layout]
+            self.assertEqual(tui_.worker_split(self.job, 'w9:p3'), ('w9:p3', way))
+        self.assertEqual(self.calls, [])
+
+    def test_a_prepared_shell_is_used_in_place_and_an_unrelated_agent_is_refused(self):
+        from unittest import mock
+        with mock.patch.object(tui_, 'shell_env', return_value={}):
+            self.anchor['label'] = 'other-job'
+            with self.assertRaisesRegex(ValueError, 'outside this job'):
+                tui_.start_pane(self.job, 'w9:p3', worker=True)
+            self.anchor.pop('agent')
+            self.assertEqual(tui_.start_pane(self.job, 'w9:p3', worker=True), 'w9:p3')
+        self.assertEqual(self.calls, [('pane', 'get', 'w9:p3')] * 2)
+
+
 class Fixes(unittest.TestCase):
     def run_new(self, status, env=(), start_error=None, screen=None, **kw):
         import contextlib, io
@@ -965,7 +1031,7 @@ class Gates(unittest.TestCase):
         home = Path(tempfile.mkdtemp())
         _, job, _ = Fixes.run_new(self, 'idle', {'HOME': str(home)}, no_gate=['send'])
         brief = (job / 'briefs/lead-fix-login-bug.md').read_text()
-        self.assertIn('Split beside the last agent in that tab', brief)
+        self.assertIn('Pass the last agent pane in that tab', brief)
         self.assertIn('The owner switched these gates off for this job: send; those need no yes.', brief)
         self.assertIn(f'Merge only with fleet-job merge {job} <pr> --sha <the reviewed commit>', brief)
         self.assertEqual((job / 'gates.log').read_text().split(' ', 1)[1], 'OFF send (flag)\n')

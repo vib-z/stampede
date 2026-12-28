@@ -65,7 +65,7 @@ Herdr installs stampede as an add-on. To keep its commands available, add the `e
 
    The last line names the lead and the job's folder. Add `--rex` to run in [Rex](docs/REX.md).
    To use your work sign-in for every Codex agent on this job, add `--set profile.codex=~/.codex-work` if that is your [account folder](docs/CONFIGURE.md#account-folders).
-6. Open the `lead` tab to watch the plan and the work. Each helper gets its own pane.
+6. Open the `lead` tab to watch the plan and the work. In Herdr, four agents normally share a tab in a [two by two grid](docs/CONFIGURE.md#helper-panes).
    With [`start --clean-room`](docs/CLI.md#clean-rooms), a Claude or Codex helper starts in a separate folder with a copy of its brief. It can still read files elsewhere.
    For a [small fix](docs/CLI.md#targeted-fixes), ask the lead to send a fresh helper copies of just the files it needs. The helper checks the change once. The lead reviews and applies it.
 7. Answer questions in the lead's tab. With [Moshi](remote/moshi.md), a Herdr job's questions can reach your phone too.

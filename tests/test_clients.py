@@ -406,6 +406,11 @@ class Outcomes(unittest.TestCase):
                 else:
                     self.ok(job, 'start ' + kind, 'DELIVERED' if kind == 'claude' else 'SUBMITTED ' + agent)
                     self.assertTrue(any(c.startswith(f'agent start {agent} --kind {kind}') for c in job.herdr_calls()))
+            if job.backend == 'tui':
+                splits = [c for c in job.herdr_calls() if c.startswith('pane split ')]
+                self.assertEqual(splits, [f'pane split --pane {job.WS}:p{n} --direction {way} --cwd {job.repo} --no-focus'
+                                          for n, way in [(1, 'right'), (2, 'down'), (1, 'down')]])
+                self.assertIn('Do not split first', job.lead_brief())
             if job.on_rex:  # both workers and both rooms split in the lead tab
                 self.assertEqual([c[0] for c in job.rex_calls() if c[0] in ('new', 'run', 'split')], ['new', 'split', 'split', 'split', 'split'])
             self.no_key(job)

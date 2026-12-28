@@ -18,7 +18,9 @@ Every command an agent runs takes `--json`: one JSON object on stdout, `{"ok", "
 
 Choose an [account folder](CONFIGURE.md#account-folders) with `new --set profile.codex=~/.codex-work` or `--set profile.claude=~/.claude-work`, or both. The choice covers every start and reopen. A `profile.*` setting on `start` exits 2. Check the saved paths with `config show --job <job>`.
 
-With either folder set, Herdr opens a new shell to pass the settings. On the TUI, `new --pane` and `start --pane` split to the right of the given pane. Without a selection they use the supplied pane itself.
+On the Herdr TUI, `new --pane` uses the supplied shell. With account folders it opens a fresh shell on the right.
+
+For a helper, pass the last agent in the tab to `start --pane`. Stampede places the helper using [`helpers.layout`](CONFIGURE.md#helper-panes). To supply a different folder or start a new tab, pass a shell opened there. Stampede uses that shell directly unless it needs a fresh one for account folders.
 
 Every form of `new --file` also accepts a [screen brief](GUIDE.md#start-with-a-screen-recording). Its reserved opening line is `stampede screen brief v1`. The reader checks the contents, regardless of the filename. It rejects an invalid v1 payload or unsupported version number with exit 2 before creating the job folder. Ordinary text asks pass through unchanged.
 
@@ -69,7 +71,7 @@ The flag changes the worker's starting context. It does not restrict file access
 
 ### Targeted fixes
 
-For a small change in a running job, give a fresh worker the symptom, the expected result and one quick check. For example, change a button label and check the new text appears once. Use the [clean-room rules](#clean-rooms) above with a new worker name and an empty room. On the Herdr TUI, add `--pane <id>` for a shell opened in that room. For a targeted fix with account folders, pass the last pane instead. Stampede creates the room and opens a new shell there beside that pane.
+For a small change in a running job, give a fresh worker the symptom, the expected result and one quick check. For example, change a button label and check the new text appears once. Use the [clean-room rules](#clean-rooms) above with a new worker name and an empty room. On the Herdr TUI, add `--pane <id>` for a shell opened in that room. For a targeted fix with account folders, pass the last pane instead. Stampede creates the room and opens the new shell there using the tab layout.
 
 ```bash
 stampede start <job> fix-label --brief <brief> --clean-room <room> --targeted-fix label.txt
