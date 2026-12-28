@@ -1634,7 +1634,14 @@ class CodexLead(JobCase):
         (self.bin / 'pi').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'pi').chmod(0o755)
         self.rex_shape(on_start={'': []})  # it reports no status: the fallback's rule, a paste once its screen stood still
-        job = self.made('--lead', 'pi')
+
+        def advance(seconds):
+            clock.monotonic.return_value += seconds
+
+        with mock.patch.object(rex_, 'time', wraps=time) as clock:
+            clock.monotonic.return_value = 0.0
+            clock.sleep.side_effect = advance
+            job = self.made('--lead', 'pi')
         self.assertEqual(job_.roster(job), ({'lead-demo': 'pi'}, 'lead-demo'))
         block = self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]
         self.assertEqual(block['argv'][-1], str(self.bin / 'pi'), 'no flag of stampede\'s own, and no prompt it would not take')
