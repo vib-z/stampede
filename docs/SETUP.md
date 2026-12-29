@@ -126,8 +126,8 @@ That is one request without a token, given 3 s in all (DNS, connect and the repl
 
 ```text
 $ stampede --version
-0.3.1
-stampede 0.3.2 is out, this is 0.3.1: run stampede update
+0.3.2
+stampede 0.3.3 is out, this is 0.3.2: run stampede update
 ```
 
 - In a plugin install the line ends `run herdr plugin update stampede --yes`.
@@ -138,11 +138,11 @@ stampede 0.3.2 is out, this is 0.3.1: run stampede update
 **At `new`.** The same check runs before `stampede new` makes anything. When a newer release is out, `new` prints a note on stderr, once per release, then starts the job all the same:
 
 ```text
-stampede 0.3.2 is out, this is 0.3.1: run stampede update
-What is new in 0.3.2:
+stampede 0.3.3 is out, this is 0.3.2: run stampede update
+What is new in 0.3.3:
   <the first 15 lines of the release's notes>
-  https://github.com/vib-z/stampede/releases/tag/v0.3.2
-The job starts on 0.3.1 all the same.
+  https://github.com/vib-z/stampede/releases/tag/v0.3.3
+The job starts on 0.3.2 all the same.
 ```
 
 - The notes come from the same reply, and are kept beside it for the day. With no notes, the "What is new" lines are left out.
@@ -150,7 +150,7 @@ The job starts on 0.3.1 all the same.
 - Once per release: the tag goes in `${XDG_CACHE_HOME:-~/.cache}/stampede/noted-release`, and the note comes back only for a newer release. A front door passes it to you once ([Update note](../remote/README.md#update-note)).
 
 **`stampede update`** updates only a clean checkout on `main`, and never overwrites a file of yours.
-- It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.1 -> 0.3.2`.
+- It runs `git fetch`, moves forward with `git merge --ff-only`, and runs `./install.sh` again, which links any new skill or command. It ends with `stampede 0.3.2 -> 0.3.3`.
 - It refuses, says why and changes no file when the checkout has local changes or untracked files, is on another branch, or holds an ignored file at a path the update adds.
 - In a Herdr plugin install it changes nothing, and prints `herdr plugin update stampede --yes` to run instead.
 - Your links keep pointing at the same checkout.

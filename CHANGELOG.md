@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+## 0.3.3 (29 Dec 2026)
+
+- [Build review](docs/SAFETY.md#review-a-build) shows test and review results above one yes or no question. Send notes or screenshots in chat at any time. The lead chooses which tests to run after each change.
+- You can ask for a fix and approve a specific action in one reply, such as "Fix the typo, test it and push." The lead stops if the checks fail. Feedback alone approves nothing.
+- [Targeted fixes](docs/CLI.md#targeted-fixes) give a fresh worker copies of the files you name. The worker makes one small change and checks it. The lead reviews and applies the edits.
+- [Post-deploy checks](docs/CLI.md#checks-after-a-deploy) default to a smoke check. Add `--post-deploy-full-suite` to `stampede new` to run the full suite too.
+- [Herdr helpers](docs/CONFIGURE.md#helper-panes) now share a grid by default, as they do on Rex. New [Rex sessions](docs/REX.md#the-parts-of-a-rex-job) use the job name and add the bot's short name if a bot started the job.
 - The lead skill is now [fleet](skills/fleet/SKILL.md) and the bot skill is [grokbot-stampede](skills/grokbot-stampede/SKILL.md). The old names and paths still work. [Update](docs/SETUP.md#update) to install both names in Claude Code and Codex.
-
-- [Build review](docs/SAFETY.md#review-a-build) shows test and review results above one yes or no question. Send feedback in chat at any time. The lead chooses which tests to run after each change.
-
-- [Targeted fixes](docs/CLI.md#targeted-fixes) give a fresh, low-effort worker copies of named files. The worker makes one small change and checks it. The lead applies the edits.
-- [Post-deploy checks](docs/CLI.md#checks-after-a-deploy) default to a smoke check. Add `--post-deploy-full-suite` to `new` to request the full suite too.
+- The site now has two landing pages. The [Screen brief editor](site/screen/index.html) is back. CI checks both pages and the files the editor needs.
+- Rex and Core tests now keep the time spent waiting for test programs separate from the delays they check.
+- For contributors, Claude Code runs the [project checks](tests/test_shape.py) at the end of a remote turn.
 
 ## 0.3.2 (20 Dec 2026)
 
