@@ -4,7 +4,7 @@
 
 - The lead skill is now [fleet](skills/fleet/SKILL.md) and the bot skill is [grokbot-stampede](skills/grokbot-stampede/SKILL.md). The old names and paths still work. [Update](docs/SETUP.md#update) to install both names in Claude Code and Codex.
 
-- [Build review](docs/SAFETY.md#review-a-build) offers shipping, quick fixes or bigger changes at the existing gate. One chat reply can request fixes and authorise the named action if checks pass.
+- [Build review](docs/SAFETY.md#review-a-build) shows test and review results above one yes or no question. Send feedback in chat at any time. The lead chooses which tests to run after each change.
 
 - [Targeted fixes](docs/CLI.md#targeted-fixes) give a fresh, low-effort worker copies of named files. The worker makes one small change and checks it. The lead applies the edits.
 - [Post-deploy checks](docs/CLI.md#checks-after-a-deploy) default to a smoke check. Add `--post-deploy-full-suite` to `new` to request the full suite too.

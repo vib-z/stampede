@@ -5,7 +5,7 @@ On 28 Dec 2026, [Herdr TUI helpers](CONFIGURE.md#helper-panes) follow the same g
 On 27 Dec 2026 the lead and bot skills became [fleet](../skills/fleet/SKILL.md) and [grokbot-stampede](../skills/grokbot-stampede/SKILL.md) for Herdr, Herdr Core and Rex.
 [Install](../tests/test_install.py) and [update](../tests/test_update.py) tests check both clients' skill names, the aliases and existing links. The [client tests](CLIENTS.md) check generated briefs. A live upgrade of an owner's install remains untested.
 
-On 27 Dec 2026, [build review](SAFETY.md#review-a-build) offers shipping, quick fixes or bigger changes on the existing gate. Chat feedback can include screenshots and an explicit instruction to act after checks. [Tests](../tests/test_review_options.py) cover a scratch Git repo, fake phone and fake merges. Live chat and phone checks remain planned.
+On 29 Dec 2026, [build review](SAFETY.md#review-a-build) shows the test outcome and review status above a yes or no question. The lead chooses tests for changes during a job. [Gate tests](../tests/test_review_options.py) cover missing results, stale reviews, feedback and conditional approval. The [client tests](CLIENTS.md) use fake phone and chat routes. Live phone and chat checks remain planned.
 
 On 26 Dec 2026, [targeted fixes](CLI.md#targeted-fixes) give a fresh worker selected file copies and one smoke check. The lead can [opt into the full suite after deployment](CLI.md#checks-after-a-deploy).
 The [client tests](CLIENTS.md) check fake launches and lead briefs. Live checks with a worker and a deployment remain planned.

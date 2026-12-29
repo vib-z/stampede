@@ -98,7 +98,7 @@ When both reports update: merge the fixes, `git -C "$WT/alerts-review" checkout 
 
 ```bash
 (cd "$WT/alerts" && git push -u origin alerts && gh pr create --draft --fill)  # in the worktree; no need to ask
-stampede ask "$B" --gate --kind merge --sha <sha> --pr <n> "merge PR <n>"        # GATE <gate>
+stampede ask "$B" --gate --kind merge --sha <sha> --pr <n> --tests full-pass --review "$B/reports/review-alerts.md" "Merge PR #<n>"  # GATE <gate>
 stampede gate-ok "$B" <gate> --sha <sha>                                         # once the owner said yes: APPROVED
 stampede merge "$B" <n> --sha <sha> --review "$B/reports/review-alerts.md" --gate <gate>
 stampede finish "$B" "PR <n> merged at <sha>"

@@ -34,7 +34,7 @@ def open_gates(folder):
         try:
             if not path.with_suffix('.approved').exists() and not path.with_suffix('.feedback').exists():
                 gate = json.loads(path.read_text())
-                found.append((str(gate.get('asked', '')), path.stat().st_mtime, owner_.gate_question(gate), path))
+                found.append((str(gate.get('asked', '')), path.stat().st_mtime, base_.line(owner_.gate_question(gate)), path))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
     return sorted(found, key=lambda gate: gate[:2])

@@ -236,6 +236,15 @@ class Dashboard(unittest.TestCase):
         self.assertIn('title = "2026-01-01-local-old"', (folder / 'dashboard.toml').read_text())
         self.assertEqual(self.run_stampede(str(self.home)).returncode, 2, 'not a job folder')
 
+    def test_build_results_and_action_share_one_dashboard_row(self):
+        gate = {'gate': 'aaaaaaaaaaaa', 'action': 'Merge PR #12', 'pr': 12, 'sha': 'a' * 40, 'kind': 'merge',
+                'results': 'Targeted tests passed. Review passed.'}
+        self.job('2026-01-01-local-one', time.time(), {'gates/aaaaaaaaaaaa.json': json.dumps(gate)})
+        result = self.run_stampede('--text')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.splitlines()), 1, result.stdout)
+        self.assertIn('Targeted tests passed. Review passed. Merge PR #12?', result.stdout)
+
     def test_with_no_faceplate_it_prints_the_jobs_as_text_and_the_install_line(self):
         self.job('2026-01-01-local-one', time.time() - 600, {'finished': 'all done'})
         result = self.run_stampede()

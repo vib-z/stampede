@@ -26,7 +26,7 @@ Use a brief you made and checked. Its text becomes part of the job's instruction
 ## Who asks you
 
 `stampede new` writes down which bot started the job, in `<job>/owner`. It takes the name from `HERDR_EVENTS_OWNER`, else from the workspace's owner tag.
-The lead asks for one exact action at one commit with [`stampede ask --gate`](CLI.md#build-replies). The gate kind tells the chat or phone which choices to show.
+The lead asks for one exact action at one commit with [`stampede ask --gate`](CLI.md#build-replies). Build gates also show the results for that commit.
 
 Who asks you depends on how the job started:
 
@@ -38,13 +38,18 @@ Who asks you depends on how the job started:
 
 ## Review a build
 
-When your build is ready, the existing review, merge, push or publish gate shows the action and asks **How does it look?**
+You see one question about the action at the commit shown. Here is an example.
 
-- **Looks good, ship it** approves that action at the commit shown.
-- **A few quick fixes (light testing)** sends the feedback to a fresh worker with copies of the affected files. The worker runs a targeted check. The lead reviews and applies the edits.
-- **Bigger changes (full testing)** puts the lead in charge of the changes and the full test suite.
+```text
+Targeted tests passed. Review passed.
+Merge PR #12?
+```
 
-You can reply in chat with notes or screenshots. If you omit the choice, the lead picks the scope. Feedback alone leaves the action on hold. A screenshot cannot authorise anything.
+The lead reports whether the full suite or targeted tests passed, failed or did not run. Missing results say unknown. Stampede reads the review report for this commit. A missing, invalid or outdated report gives an unknown review status.
+
+Answer **yes** to approve that action or **no** to leave it on hold. You can also send notes or screenshots in chat. Feedback alone approves nothing.
+
+Whenever you request changes, even halfway through a small job, the lead asks itself "Could this change break anything outside the files I touched?" If yes, it runs the full suite. If no, it tests only the changed part. You never have to choose the tests. Required checks still apply.
 
 On a push gate you can say "Fix the video, test it and push." The chat records your words and your permission for that push. The lead applies the fixes and runs the [required checks](CLI.md#build-replies). If they pass, the lead pushes the tested commit without asking again. If they fail, the lead stops and tells you.
 
@@ -56,7 +61,7 @@ The chat interprets your words and the lead selects the tests. Stampede checks t
   - your yes typed in its pane for that exact action. Only a Claude lead on the Herdr TUI or Rex takes this, and never for a merge or a push to the default branch. stampede never types into a Claude lead on Rex: its inbox is a file;
   - a recorded yes for one gate at one commit. `stampede gate-ok <job> <gate> --sha <the commit it acts on>` prints `APPROVED` only when the record names that gate and that commit.
 - **`approve-gate` refuses** inside Herdr, for a job started locally, and for another commit. An agent's own say-so never counts. Nor does a plan, a brief or a yes passed on in a message.
-- **A yes covers the gate exactly as you were asked it.** The record holds a digest (a fingerprint) of the gate's action, PR, commit and route. If the gate changes after your yes, `gate-ok` refuses.
+- **A yes covers the gate exactly as you were asked it.** The record holds a digest (a fingerprint) of the gate, including its action, PR, commit, route and any results. If the gate changes after your yes, `gate-ok` refuses.
   The bot's `approve` command carries the same digest (`--digest`), so a gate that changed between the question and your yes gets no yes.
 - **`stampede finish` cancels** every question of the job still waiting on your phone.
 - **A lead other than Claude counts only the recorded yes.** stampede types its inbox into its pane, marked as from stampede, so text there proves nothing.

@@ -123,7 +123,7 @@ SUBMITTED lead-add-health (t1)
 ```console
 $ stampede ask $J "Keep the route at /health?" --option Yes --option No
 ASKED 188e888a8640 (Core types the answer into the lead's terminal; cancel with: stampede cancel $J 188e888a8640)
-$ stampede ask $J --gate --kind merge --sha <commit> --pr 12 "merge PR #12"
+$ stampede ask $J --gate --kind merge --sha <commit> --pr 12 --tests targeted-pass --review "$J/reports/review-health.md" "Merge PR #12"
 ASKED 439e979b6d65 (Core types the answer into the lead's terminal; cancel with: stampede cancel $J 439e979b6d65)
 GATE 8b6cf83c386c on the phone; act after stampede gate-ok $J 8b6cf83c386c --sha <the commit you act on> prints APPROVED
 ```

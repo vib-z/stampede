@@ -1,13 +1,11 @@
 """One build gate, with or without changes before the named action."""
-import json, os, shlex, subprocess, unittest
+import json, os, shlex, subprocess, sys, unittest
+from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_gates import Scratch, SHA, FLEET, FAKE_GH, git, owner_, gates_
 from clients_run import detached
-
-SHIP = 'Looks good, ship it'
-QUICK = 'A few quick fixes (light testing)'
-FULL = 'Bigger changes (full testing)'
 
 
 class ReviewOptions(Scratch):
@@ -54,17 +52,43 @@ class ReviewOptions(Scratch):
         self.assertIn('Targeted tests passed. Review passed.\nMerge PR #12?\n- Yes\n- No\n', self.item)
         self.assertEqual(self.item.count('?'), 1)
 
-    def test_one_card_shows_the_action_and_all_three_choices(self):
+    def test_each_build_kind_defaults_to_unknown_and_asks_once(self):
         for kind in ('review', 'merge', 'push', 'push_default_branch', 'publish'):
             with self.subTest(kind=kind):
                 self.ask(kind, 'check build', '--pr', '12')
-                self.assertIn(f'check build (PR #12) at {self.base[:12]}', self.item)
-                self.assertIn(f'How does it look?\n- {SHIP}\n- {QUICK}\n- {FULL}', self.item)
-                self.assertEqual(self.item.count('How does it look?'), 1)
+                self.assertIn(f'(PR #12) at {self.base[:12]}\nTest results unknown. Review status unknown.\n'
+                              'check build?\n- Yes\n- No\n', self.item)
+                self.assertNotIn('--changes', self.item)
                 self.assertIn('--after-checks', self.item)
         self.assertEqual(len(list((self.job / 'outbox').glob('*.md'))), 5)
 
-    def test_ship_is_the_original_yes_at_this_commit_only(self):
+    def test_results_do_not_infer_success_from_other_checks(self):
+        report = self.job / 'review.md'
+        for tests, expected, header, review in (
+            ('not-run', 'Tests did not run.', f'Status: PASS\nReviewed: {self.base}', 'Review passed.'),
+            ('full-fail', 'Full suite failed.', f'Status: FINDINGS\nReviewed: {self.base}', 'Review found issues.'),
+            ('targeted-fail', 'Targeted tests failed.', f'Status: PASS\nReviewed: {SHA}', 'Review status unknown.'),
+            ('full-pass', 'Full suite passed.', f'> quote\nStatus: PASS\nReviewed: {self.base}', 'Review status unknown.'),
+            ('unknown', 'Test results unknown.', '', 'Review status unknown.'),
+        ):
+            with self.subTest(tests=tests):
+                report.write_text(header)
+                self.ask('publish', 'Publish?', '--tests', tests, '--review', report)
+                self.assertIn(f'{expected} {review}\nPublish?\n- Yes\n- No\n', self.item)
+                self.assertIn('no recorded yes', self.check(self.base))
+
+    def test_the_answer_covers_the_results_shown(self):
+        self.ask('review', 'Accept', '--tests', 'full-fail')
+        self.gate.write_text(self.gate.read_text().replace('Full suite failed.', 'Full suite passed.'))
+        self.assertIn('changed while', self.reply(code=2))
+        self.assertIn('no recorded yes', self.check(self.base))
+
+    def test_only_build_gates_take_results(self):
+        for args in ([], ['--gate', '--sha', self.base, '--kind', 'deploy']):
+            self.assertIn('need a build gate', self.cli('ask', *args, '--tests', 'full-pass', 'Deploy', code=2))
+        self.assertFalse((self.job / 'gates').exists())
+
+    def test_yes_is_for_this_commit_only(self):
         self.ask('merge', 'merge PR 12', '--pr', '12')
         self.assertIn('APPROVED', self.reply())
         self.assertIn('APPROVED', self.check(self.base, code=0))
@@ -72,7 +96,7 @@ class ReviewOptions(Scratch):
         self.assertIn('already has a recorded yes', self.reply('--changes', 'full', code=2))
 
     def test_quick_full_and_freeform_feedback_never_ship(self):
-        for mode, expected in (('quick', 'fresh worker'), ('full', 'full test suite'), ('auto', 'without asking')):
+        for mode, expected in (('quick', 'fresh worker'), ('full', 'full test suite'), ('auto', 'Could this change break anything outside the files I touched?')):
             with self.subTest(mode=mode):
                 self.ask()
                 feedback = "Change the label\nSee screen/shot 1.png. Don't ship."
@@ -85,7 +109,7 @@ class ReviewOptions(Scratch):
                 self.assertIn('no conditional', self.check(self.base, '--check', 'true'))
                 self.assertIn('already has feedback', self.reply(code=2))
 
-    def test_screenshot_alone_routes_to_lead_and_button_alone_preserves_scope(self):
+    def test_screenshot_alone_routes_to_lead_and_legacy_scope_stays_feedback(self):
         self.ask()
         self.assertIn('auto', self.reply('--feedback', 'screen/002.png'))
         self.ask()
@@ -185,7 +209,7 @@ class ReviewOptions(Scratch):
         for kind in ('send', 'spend', 'close', 'deploy', None):
             self.ask(kind, 'delete a file' if not kind else kind)
             self.assertIn('one exact action, yes or no', self.item.lower())
-            self.assertNotIn(SHIP, self.item)
+            self.assertNotIn('Review status', self.item)
             self.assertIn('only a build gate', self.reply('--feedback', 'test first', '--after-checks', code=2))
             self.assertIn('no recorded yes', self.check(self.base))
         self.ask()
@@ -201,9 +225,9 @@ class ReviewOptions(Scratch):
         self.assertIn('changed while', self.reply('--feedback', 'test and publish', '--after-checks', code=2))
         self.assertIn('no recorded yes', self.check(self.base))
 
-    def test_phone_tap_or_cancel(self):
+    def test_phone_yes_no_cancel_or_feedback(self):
         (self.job / 'front-door').unlink()
-        for answer, mode in ((QUICK, 'quick'), (FULL, 'full'), (SHIP, 'ship'), ('', 'cancel'), ('no', 'cancel')):
+        for answer, mode in (('yes', 'approve'), ('', 'cancel'), ('No', 'cancel'), ('Yes, but fix it first', 'auto')):
             with self.subTest(answer=answer), mock.patch.object(owner_, 'ask_background'), mock.patch('sys.stdout') as out:
                 owner_.ask_gate(self.job, 'publish build', self.base, kind='publish')
                 ident = out.write.call_args_list[0].args[0].split()[1]
@@ -212,13 +236,19 @@ class ReviewOptions(Scratch):
                 script.chmod(0o755)
                 with mock.patch.object(owner_, 'ASK_CMD', str(script)), mock.patch.dict(os.environ, ANSWER=answer):
                     owner_.ask_now(self.job, '', [], gate=ident)
-                self.assertEqual((self.home / 'card').read_text().splitlines()[:6], ['--option', SHIP, '--option', QUICK, '--option', FULL])
+                card = (self.home / 'card').read_text().splitlines()
+                self.assertEqual(card[:5], ['--option', 'yes', '--option', 'no', '--'])
+                self.assertEqual(card[-2:], ['Test results unknown. Review status unknown.', 'publish build?'])
                 self.ident = ident
-                if mode == 'ship':
+                if mode == 'approve':
                     self.assertIn('APPROVED', self.check(self.base, code=0))
                 else:
                     self.assertIn('no recorded yes', self.check(self.base))
-                    if mode != 'cancel':
+                    feedback = self.job / 'gates' / (ident + '.feedback')
+                    if mode == 'cancel':
+                        self.assertFalse(feedback.exists())
+                    else:
+                        self.assertEqual(json.loads(feedback.read_text())['feedback'], answer)
                         self.assertIn(f'FEEDBACK ({mode})', (self.job / 'inbox/lead-demo.md').read_text())
 
 

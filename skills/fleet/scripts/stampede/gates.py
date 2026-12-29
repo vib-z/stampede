@@ -141,10 +141,10 @@ def brief_text(job, cmd):
             'recorded yes, never a typed one or your own card. Every review report, after every new commit (a rebase too), '
             'must carry Status: PASS or FINDINGS and Reviewed: <the full sha it reviewed> in its first 10 lines: put that in '
             'each review brief. ')
-    text += (f'Use the matching kind on an existing build gate only. Show "{owner_.BUILD_QUESTION}" with '
-             + ' / '.join(owner_.BUILD_OPTIONS.values()) + '. Ship is the existing yes. Read FEEDBACK and screenshots '
-             'on that gate. Choose the scope if omitted, without a follow-up. Quick means a fresh targeted-fix worker '
-             'and light tests only. Full means lead the work and run the full suite. Feedback alone never approves. '
+    text += ('For a build, use the matching gate kind. Include --tests full-pass, full-fail, targeted-pass, targeted-fail, '
+             'not-run or unknown for this commit and --review <report> when available. Show the results above the exact '
+             'yes or no action. Read FEEDBACK and screenshots. Feedback alone never approves. '
+             'Choose tests for every change the owner requests, even mid-job, on small and big jobs. ' + owner_.WORK['auto'] + ' '
              'Only with a recorded after_checks go-ahead, run the required tests through '
              f'{cmd} gate-ok {job} <gate> --sha <result> --check "<test command>" (repeat --check as needed). '
              'Stop and tell the owner on failure. On APPROVED do only the named action at that SHA without asking again. ')
@@ -176,13 +176,7 @@ def gh(job, *args):
     return done.stdout
 
 
-def review_result(report: str, sha: str) -> str:
-    """One review outcome for the build at this commit."""
-    return 'Review status unknown.'
-
-
-def review_says(report, sha):
-    """Refuse unless the report's first 10 lines carry Status: PASS and Reviewed: <sha>."""
+def review_header(report):
     path = Path(report).expanduser()
     if not path.is_file():
         raise PermissionError(f'no review report {report}: the reviewer writes one with Status: PASS and Reviewed: <full sha> '
@@ -202,7 +196,26 @@ def review_says(report, sha):
         if len(values) > 1:
             raise PermissionError(f'the review report {report} has {len(values)} {key}: lines in its first 10 lines '
                                   f'({", ".join(values)}): it must have one; the reviewer fixes the header')
-    found = {key: values[0] for key, values in found.items()}
+    return {key: values[0] for key, values in found.items()}
+
+
+def review_result(report, sha):
+    if report:
+        try:
+            header = review_header(report)
+        except OSError:
+            return 'Review status unknown.'
+        if header.get('Reviewed') == sha:
+            if header.get('Status') == 'PASS':
+                return 'Review passed.'
+            if header.get('Status') == 'FINDINGS':
+                return 'Review found issues.'
+    return 'Review status unknown.'
+
+
+def review_says(report, sha):
+    """Refuse unless the report's first 10 lines carry Status: PASS and Reviewed: <sha>."""
+    found = review_header(report)
     if found.get('Status') != 'PASS':
         raise PermissionError(f'the review report {report} says Status: {found.get("Status", "(none)")}, not PASS, in its first '
                               '10 lines: fix the findings and review again')
@@ -233,7 +246,7 @@ def merge(job, pr, sha, review, gate=None):
     if method not in METHODS:
         raise ValueError(f'the setting merge.method is {method!r}: it takes {", ".join(METHODS)}')
     if on:
-        ask = ask_line(job, 'merge', sha, f'merge PR {pr}', pr)  # the gate adds the commit itself
+        ask = ask_line(job, 'merge', sha, f'Merge PR #{pr}', pr, review=review)  # the gate adds the commit itself
         if not gate:
             raise base_.Retry('the merge gate is on: ask the owner with the next line, then run this again with --gate <id>', ask)
         asked = owner_.load_gate(job, gate)
@@ -270,13 +283,22 @@ def merge(job, pr, sha, review, gate=None):
             'gate': gate if on else None}
 
 
+def ask_options(p):
+    p.add_argument('--gate', action='store_true', help='one exact action at one commit')
+    p.add_argument('--sha', help='with --gate: full commit id'); p.add_argument('--pr', type=int, help='with --gate: PR number')
+    p.add_argument('--kind', choices=[*names(), 'review', 'push'], help='review, merge, push, push_default_branch and publish show build results')
+    p.add_argument('--target', help='with --kind push_default_branch: remote/branch (default: origin and its known default branch)')
+    p.add_argument('--tests', choices=owner_.TEST_RESULTS, help='test outcome at this commit (default: unknown)')
+    p.add_argument('--review', metavar='REPORT', help='review report for this commit (default: unknown)')
+
+
 def reply_commands(command, job_help):
     p = command('approve-gate', 'Outside Herdr, record a yes or pass changes on the same gate.')
     p.add_argument('job', help=job_help); p.add_argument('gate', help='gate id')
     p.add_argument('--sha', required=True, help='original full commit id'); p.add_argument('--by', required=True, help='who answered')
     p.add_argument('--digest', help='from the approve command the bot was handed')
-    p.add_argument('--changes', choices=('quick', 'full'), help='light targeted tests or the full suite')
-    p.add_argument('--feedback', help='owner notes or screenshot paths (without --changes the lead picks)')
+    p.add_argument('--changes', choices=('quick', 'full'), help='for older clients only, use --feedback for owner replies')
+    p.add_argument('--feedback', help='owner notes or screenshot paths, the lead chooses tests')
     p.add_argument('--after-checks', action='store_true', help='only for an explicit go-ahead in --feedback after passing checks')
     p = command('gate-ok', 'Check approval for the exact commit the lead will act on.')
     p.add_argument('job', help=job_help); p.add_argument('gate', help='gate id')
@@ -284,10 +306,10 @@ def reply_commands(command, job_help):
     p.add_argument('--check', action='append', help='conditional reply only: run this test command without a shell (repeatable)')
 
 
-def ask_line(job, kind, sha, action, pr=None, target=None):
+def ask_line(job, kind, sha, action, pr=None, target=None, review=None):
     """The stampede ask a refusal hands back, as one runnable line."""
     return shlex.join(['stampede', 'ask', str(job), '--gate', '--kind', kind, '--sha', sha, *(['--pr', str(pr)] if pr else []),
-                       *(['--target', target] if target else []), action])
+                       *(['--target', target] if target else []), *(['--review', str(review)] if review else []), action])
 
 
 def default_branches(job, remote, url=None):

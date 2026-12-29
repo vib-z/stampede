@@ -9,7 +9,7 @@ A front door is anything that can run a command on the machine where Herdr runs:
 - When the owner asked to see the plan first, start with review and use the share-plan skill.
 - Pass on the owner's answers to the lead in their words; never answer for them.
 - A gate goes back to whoever started the job ([gates.md](../skills/fleet/references/gates.md)):
-  - A bot shows a `gate` event's action and any choices. Record a yes or pass [build feedback](../skills/grokbot-stampede/references/relay.md#build-replies) with `stampede approve-gate` on the same gate.
+  - A bot shows any build results above the action and asks for yes or no. Record a yes or pass [build feedback](../skills/grokbot-stampede/references/relay.md#build-replies) with `stampede approve-gate` on the same gate.
   - A front door gets a gate item from `stampede wait` and does the same.
   - A job started locally asks on the phone or on the lead's own card.
   - On the Herdr TUI a yes typed in a Claude lead's pane also works, except for a merge or a push to the default branch. For a Codex lead and on Herdr Core only the recorded yes counts; a gate approval typed there gets a short notice to answer in the chat or on the phone that started the job.

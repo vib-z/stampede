@@ -30,7 +30,7 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --core --file /tmp/ask-<task>.md --cw
 HERDR_EVENTS_OWNER=<bot slug> stampede new --rex --file /tmp/ask-<task>.md --cwd <repo>
 ```
 
-   - Pass `--post-deploy-full-suite` or `--no-post-deploy-full-suite` on request. Relay small fixes to the current lead.
+   - Pass `--post-deploy-full-suite` or `--no-post-deploy-full-suite` on request. Relay changes to the lead. Never ask which tests to run.
    - Use `--dashboard` only on request.
    - `--lead <kind>` when the owner asks for one; `--review` to show the plan first ([share-plan](../share-plan/SKILL.md)). Never `--front-door`: a bot relays its own jobs.
    - Use panes on Herdr TUI and Rex, child terminals on Core. No hidden subagents.
@@ -41,7 +41,7 @@ HERDR_EVENTS_OWNER=<bot slug> stampede new --rex --file /tmp/ask-<task>.md --cwd
 | event (`source` `state`) | do |
 |---|---|
 | `stampede question` | ask the owner in chat, then run its `answer` with their words |
-| `stampede gate` | show the action, PR, commit, target and choices. Route taps, notes or screenshots [on the same gate](references/relay.md#build-replies). For yes use `approve` over plain ssh, for no use `deny` |
+| `stampede gate` | show the exact action, PR, commit and target. For a build show the supplied question with results. Ask yes or no. Route feedback [on the same gate](references/relay.md#build-replies). For yes use `approve` over plain ssh, for no use `deny` |
 | `stampede post` | show the owner its text and files; their yes to its plan: [relay.md](references/relay.md) |
 | `stampede done` | report its `summary`, then ask the close question (below) |
 | `herdr`, `claude`, `herdr-watchdog`: blocked, a permission prompt, `StopFailure`, `stale`, `dead` | read that pane once, tell the owner |

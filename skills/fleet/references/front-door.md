@@ -18,7 +18,7 @@
 
 ## Gates
 
-Use [the build choices](gates.md) on the same gate. Read the feedback file and choose the scope if the owner omitted it.
+Show [build results](gates.md) above the yes or no question. Read feedback and choose the tests yourself.
 
 - **One exact action per gate:** `stampede ask <job> --gate [--kind <kind>] --sha <commit> [--pr <n>] "<the exact action>"`. Marking a PR ready and sending a review DM are two gates; for a send, put the exact text in the action.
 - **Never bundle:** a decision the owner has not been asked about yet goes in a post, never on a gate.

@@ -390,8 +390,8 @@ The lead merges only with `stampede merge`. It first checks the review report an
 $ sha=$(gh pr view 12 --json headRefOid -q .headRefOid)
 $ stampede merge $J 12 --sha $sha --review $J/reports/review-hello.md
 stampede merge: the merge gate is on: ask the owner with the next line, then run this again with --gate <id>
-stampede ask <job> --gate --kind merge --sha 4e1b0c2f9a7d3e5b6c8a0f1e2d3c4b5a69788766 --pr 12 'merge PR 12'
-$ stampede ask $J --gate --kind merge --sha $sha --pr 12 "merge PR 12"
+stampede ask <job> --gate --kind merge --sha 4e1b0c2f9a7d3e5b6c8a0f1e2d3c4b5a69788766 --pr 12 --review <job>/reports/review-hello.md 'Merge PR #12'
+$ stampede ask $J --gate --kind merge --sha $sha --pr 12 --review $J/reports/review-hello.md --tests targeted-pass "Merge PR #12"
 GATE 3288fa0757e0 on the phone; act after stampede gate-ok <job> 3288fa0757e0 --sha <the commit you act on> prints APPROVED
 $ stampede merge $J 12 --sha $sha --review $J/reports/review-hello.md --gate 3288fa0757e0     # after your tap
 MERGED 12 9c2d7e1f0a4b6c8d3e5f7a9b1c2d4e6f8a0b1c3d
@@ -482,16 +482,16 @@ $ stampede wait $J                                                              
 ...
 $ stampede approve $J --item 1 --by "owner in desktop chat: 'go'"
 SUBMITTED lead-login (t1)
-$ stampede ask $J --gate --kind merge --sha <commit> --pr 12 "merge PR #12"       # the lead
+$ stampede ask $J --gate --kind merge --sha <commit> --pr 12 --tests targeted-pass --review "$J/reports/review.md" "Merge PR #12"
 GATE daf2e0132e56 posted to the front door as outbox 002; act after stampede gate-ok ~/code/herdr-jobs/jobs/2026-11-14-local-login daf2e0132e56 --sha <the commit you act on> prints APPROVED
 $ stampede wait $J                                                                # the chat
 # 002 gate
 
-Gate daf2e0132e56 (merge): merge PR #12 (PR #12) at <commit, 12 hex>?
-How does it look?
-- Looks good, ship it
-- A few quick fixes (light testing)
-- Bigger changes (full testing)
+Gate daf2e0132e56 (merge) (PR #12) at <commit, 12 hex>
+Targeted tests passed. Review passed.
+Merge PR #12?
+- Yes
+- No
 ...
 
 Answer with: fleet-job approve-gate ~/code/herdr-jobs/jobs/2026-11-14-local-login daf2e0132e56 --sha <commit> --digest 999675042abdf0d7 --by "owner in <chat>: <their exact words>"   (a no: fleet-job tell ~/code/herdr-jobs/jobs/2026-11-14-local-login lead 'GATE daf2e0132e56 NO: <their words>')
@@ -504,6 +504,8 @@ BLOCKED lead-login: permission. Core says it waits at a dialog in its terminal t
 Allow this command?
 ...
 ```
+
+At [build review](SAFETY.md#review-a-build), read the results and answer yes or no. You can also type feedback or send a screenshot. The lead chooses the tests for each change, even when you send it during the job.
 
 `SUBMITTED` means Core typed the line into the lead's terminal: there is no inbox file.
 The lead has no hooks there, so its brief tells it never to use a question card or a file-send tool. The whole contract: [Front door](CORE-NATIVE.md#front-door).

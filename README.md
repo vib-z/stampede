@@ -70,7 +70,7 @@ Herdr installs stampede as an add-on. To keep its commands available, add the `e
    For a [small fix](docs/CLI.md#targeted-fixes), ask the lead to send a fresh helper copies of just the files it needs. The helper checks the change once. The lead reviews and applies it.
 7. Answer questions in the lead's tab. With [Moshi](remote/moshi.md), a Herdr job's questions can reach your phone too.
    If a chat starts the job with [`--front-door`](docs/GUIDE.md#a-front-door-outside-herdr-the-claude-desktop-app), answer there instead.
-   When the lead asks [how the build looks](docs/SAFETY.md#review-a-build), you can approve it, ask for quick fixes or request bigger changes. You can also reply in chat with notes or screenshots.
+   At [build review](docs/SAFETY.md#review-a-build), read the test and review results. Answer yes or no, or send notes or screenshots in chat. The lead chooses which tests to run after changes.
    After an approved deploy, the lead checks the change. Add [`--post-deploy-full-suite`](docs/CLI.md#checks-after-a-deploy) in step 5 to run all the tests too.
 8. Read the final report in the tab or the chat where you started. By default, the panes stay open until you agree to close them.
 

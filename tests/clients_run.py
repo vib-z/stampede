@@ -39,8 +39,8 @@ QUESTION, ANSWER, GATE, SUMMARY = 'Keep hello in the repo root?', 'yes, the root
 POST = 'PLAN READY: one worker writes hello'
 # Fake phone: take a question's first option, but wait for the owner's tap on a gate.
 ASK = '#!/bin/bash\nprintf "%s\\n" "$*" >> "$(dirname "$0")/asked"\nwhile [ $# -gt 0 ]; do\n' \
-      '  [ "$1" = --option ] && { if [[ "$*" == *"How does it look?"* ]]; then tap=$2; break; fi; echo "$2"; exit 0; }; shift\ndone\n' \
-      'for _ in $(seq 600); do [ -e "$(dirname "$0")/yes" ] && { echo "${tap:-yes}"; exit 0; }; sleep 0.1; done\nexit 1\n'
+      '  [ "$1" = --option ] && { if [[ "$*" == *"--option yes --option no -- Gate "* ]]; then break; fi; echo "$2"; exit 0; }; shift\ndone\n' \
+      'for _ in $(seq 600); do [ -e "$(dirname "$0")/yes" ] && { echo yes; exit 0; }; sleep 0.1; done\nexit 1\n'
 
 
 # Moshi's own command, first on PATH, so a card meant for FLEET_ASK_CMD never reaches a real phone: it logs and fails
@@ -562,7 +562,8 @@ class Job:
         """O5: the lead asks a gate. Before the owner's yes, and after each approve-gate that must be refused, gate-ok
         refuses and no yes is recorded (`closed`); then the real yes, the bot's approve-gate over ssh or the tap on the
         phone card, opens it for that commit only."""
-        out = self.lead('gate', 'ask', self.job, '--gate', '--kind', 'merge', '--sha', SHA, '--pr', '3', GATE)[1]
+        out = self.lead('gate', 'ask', self.job, '--gate', '--kind', 'merge', '--sha', SHA, '--pr', '3',
+                        '--tests', 'targeted-pass', GATE)[1]
         if self.on_rex and not self.bot:  # finding F19: no phone, so no gate is asked; the merge stays the owner's
             return
         self.ident = ident = (re.findall(r'^GATE ([0-9a-f]{12}) ', out, re.M) or ['000000000000'])[0]
