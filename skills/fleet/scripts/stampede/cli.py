@@ -597,10 +597,7 @@ def parse_and_run(argv):
     p.add_argument('job', help=JOB)
     p.add_argument('--option', action='append', default=[], help='one answer to choose from (repeatable; not with --gate)')
     p.add_argument('question', nargs='+', help='the question, or with --gate the action')
-    p.add_argument('--gate', action='store_true', help='one exact action at one commit')
-    p.add_argument('--sha', help='with --gate: full commit id'); p.add_argument('--pr', type=int, help='with --gate: PR number')
-    p.add_argument('--kind', choices=[*gates_.names(), 'review', 'push'], help='review, merge, push, push_default_branch and publish offer fixes')
-    p.add_argument('--target', help='with --kind push_default_branch: remote/branch (default: origin and its known default branch)')
+    gates_.ask_options(p)
     p = command('post', 'Put an item for the owner in <job>/outbox/<n>.md, with its files copied beside it. A job a bot\n'
                         'started also sends that bot the item; a front door reads it with stampede wait.')
     p.add_argument('job', help=JOB); p.add_argument('text', nargs='+', help='the item\'s text')
@@ -919,12 +916,15 @@ def run(a):
     if a.cmd == 'tell':
         return owner_.tell(a.job, a.agent, ' '.join(a.text)) or 0
     if a.cmd == 'ask':
+        if (a.tests or a.review is not None) and (not a.gate or a.kind not in owner_.BUILD_KINDS):
+            raise ValueError('--tests and --review need a build gate')
         if a.target is not None and a.kind != 'push_default_branch':
             raise ValueError('--target needs --kind push_default_branch')
         if a.gate:
             if a.option or not a.sha:
-                raise ValueError('a gate takes --sha and no --option: the gate kind sets the choices')
-            return owner_.ask_gate(a.job, ' '.join(a.question), a.sha, a.pr, a.kind, a.target)
+                raise ValueError('a gate takes --sha and no --option: the answers are yes and no')
+            return owner_.ask_gate(a.job, ' '.join(a.question), a.sha, a.pr, a.kind, a.target,
+                                   a.tests, gates_.review_result(a.review, a.sha))
         if a.kind:
             raise ValueError('--kind is for a gate: ask --gate --kind <name>')
         return owner_.ask(a.job, ' '.join(a.question), a.option) and 0

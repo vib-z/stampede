@@ -196,7 +196,7 @@ class Merge(Scratch):
     def test_the_merge_gate_needs_an_approved_gate_for_this_pr_at_this_commit(self):
         err = self.refused()
         self.assertEqual(err, 'stampede merge: the merge gate is on: ask the owner with the next line, then run this again with '
-                              f"--gate <id>\nstampede ask {self.job} --gate --kind merge --sha {SHA} --pr 12 'merge PR 12'\n")
+                              f"--gate <id>\nstampede ask {self.job} --gate --kind merge --sha {SHA} --pr 12 --review {self.report} 'Merge PR #12'\n")
         self.assertIn('has no recorded yes', self.refused('--gate', self.gate(approve=False)))
         self.assertIn('is not a merge gate for PR 12 (it is merge, PR 13)', self.refused('--gate', self.gate('1123456789ab', pr=13)))
         self.assertIn('is not a merge gate for PR 12 (it is of no kind', self.refused('--gate', self.gate('2123456789ab', kind=None)))
@@ -377,7 +377,7 @@ class Round1Merge(Merge):
         self.job, self.report = spaced, spaced / 'reports' / 'review.md'
         line = self.refused().splitlines()[1]
         self.assertEqual(__import__('shlex').split(line), ['stampede', 'ask', str(spaced), '--gate', '--kind', 'merge', '--sha',
-                                                           SHA, '--pr', '12', 'merge PR 12'])
+                                                           SHA, '--pr', '12', '--review', str(self.report), 'Merge PR #12'])
 
     def test_d1_a_merge_gate_asked_with_kind_merge_opens_merge(self):
         (self.job / 'ask.md').write_text('x\n')
@@ -386,7 +386,8 @@ class Round1Merge(Merge):
         (ident,) = [g.stem for g in (self.job / 'gates').glob('*.json')]
         gate = owner_.load_gate(self.job, ident)
         self.assertEqual(gate['kind'], 'merge')
-        self.assertEqual(owner_.gate_question(gate), f'Gate {ident} (merge): merge PR 12 at {SHA} (PR #12) at {SHA[:12]}?')
+        self.assertEqual(owner_.gate_question(gate), f'Gate {ident} (merge) (PR #12) at {SHA[:12]}\n'
+                         f'Test results unknown. Review status unknown.\nmerge PR 12 at {SHA}?')
         before = owner_.gate_digest(gate)
         self.assertNotEqual(before, owner_.gate_digest({**gate, 'kind': 'send'}), 'the digest covers the kind')
         record = {'gate': ident, 'sha': SHA, 'by': 'owner', 'at': 'now', 'digest': before}

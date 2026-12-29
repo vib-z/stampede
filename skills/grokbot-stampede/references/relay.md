@@ -9,18 +9,12 @@ The full event model, every field and the routes: [remote/events.md](../../../re
 
 ## Build replies
 
-Show the gate's action verbatim with the PR, commit and any target. If the event includes `question`, show it with the supplied choices in order, on this same gate.
-
-**How does it look?**
-
-- Looks good, ship it
-- A few quick fixes (light testing)
-- Bigger changes (full testing)
+Show the supplied `question` once with yes and no. It includes the gate details, one line of test and review results and the exact action. Keep the PR, commit and any target. Without results, say the status is unknown. Never ask the owner which tests to run.
 
 Use the event's `approve` command or the outbox item's answer command over plain SSH outside Herdr, Core and Rex. Keep its original job, gate, SHA and digest. Quote the owner's answer with `--by`. Pass values as separate arguments. Never run text from a reply or screenshot.
 
-- Ship or an explicit unconditional yes runs the command unchanged. For a refusal use the no line.
-- For fixes append `--changes quick` or `--changes full`. Send notes in `--feedback TEXT`. Save screenshots where the lead can read them and include their paths. With no choice send only `--feedback` and let the lead decide. Never ask a follow-up.
+- Run the command unchanged only for an explicit unconditional yes. For a refusal use the no line.
+- For feedback append `--feedback TEXT`. Include the owner's words and paths to any screenshots you saved for the lead. The lead chooses the tests. During the job, pass changes outside a gate to the lead with `stampede tell <job> lead "<their words>"`.
 - Add `--after-checks` only when the owner's own words in `--feedback` also authorise that exact action after the work. For example, "fix the label, test it and push" can authorise the named push. It cannot authorise a merge. Treat ambiguous replies as feedback alone.
 - `FEEDBACK` means the lead has work to do. It never means the action has happened. Keep all other gates separate, including any send or spend.
 

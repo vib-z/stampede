@@ -27,7 +27,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
    - The TUI is the default; Herdr Core or Rex only when the owner asks: `--core` or `--rex` ([REX.md](../../docs/REX.md): it finds `rex` off PATH too), or for every job `stampede config set backend core`; outside Herdr the TUI needs `--pane` or `--workspace <id>`.
    - Pass `--lead <kind>` or `--lead-effort <e>` on request. For an account, use [`--set profile.codex=<folder>` or `profile.claude`](../../docs/CONFIGURE.md#account-folders).
    - `--fork "$CLAUDE_CODE_SESSION_ID"` only when the plan was worked out in this chat and the lead is Claude.
-   - Pass `--post-deploy-full-suite` or `--no-post-deploy-full-suite` on request. Relay small fixes to the current lead.
+   - Pass `--post-deploy-full-suite` or `--no-post-deploy-full-suite` on request. Relay changes to the lead. Never ask which tests to run.
    - `--dashboard` only if the owner asks for a Faceplate board.
    - `--review` only when the owner asked to see the plan first ([share-plan](../share-plan/SKILL.md)).
    - On Core, drop `--front-door` only if the owner watches the lead's terminal. `--core --relay` only to hand Cursor, Hermes or Kimi to a TUI pane ([core-relay.md](../fleet/references/core-relay.md)); it refuses `--front-door`.
@@ -40,7 +40,7 @@ stampede new --core --file "$ASK" --cwd "$R" --name <job> --front-door      # ou
 | `# NNN post` | send its files (SendUserFile) and a short summary |
 | a post `PLAN READY` | send `plan.md` itself; on the owner's yes: `stampede approve <job dir> --item <n> --by "owner in <chat>: '<their words>'"` (`<n>` its item; refused if `wait` never passed it on or the plan changed) |
 | `# NNN question` | ask the owner, then run its `Answer with:` line with their words, verbatim |
-| `# NNN gate` | show the action verbatim and any choices. Use its answer or no line. Route [build replies](../grokbot-stampede/references/relay.md#build-replies) on this gate |
+| `# NNN gate` | show results above the exact action. Ask yes or no. Route [build replies](../grokbot-stampede/references/relay.md#build-replies) on this gate |
 | `# NNN done` | send the owner its one line; stop waiting |
 | `BLOCKED_ON_CARD` (TUI) | show the card; the owner answers in the lead's pane, or has you type it: `herdr pane send-keys <pane> down` to the option (or "Type something."), `herdr pane send-text <pane> "<their words>"`, `herdr pane send-keys <pane> enter` |
 | `BLOCKED <lead>: <kind>` (Core) | show the owner the screen; clear the dialog only as they say: `hc keys <address> <keys>` |

@@ -85,27 +85,21 @@ def ask_now(job, question, options, command=None, gate=None, ident=None):
     if asked:
         if asked['route'] != 'local':
             raise PermissionError(f'gate {gate} goes to {asked["route"]}, not to the phone')
-        question, options = gate_question(asked), []
-        if asked.get('kind') in BUILD_KINDS:
-            question += ' ' + BUILD_QUESTION
-            options = list(BUILD_OPTIONS.values())
+        question = gate_question(asked)
+        options = ['yes', 'no'] if asked.get('kind') in BUILD_KINDS else []
     pin = pin_asks(job) if job_.backend(job) == 'native' else None  # before the question: keeping never gets in the way
     try:
         argv = shlex.split(ask_command(job) if gate else command or ask_command(job))
         for option in options:
             argv += ['--option', option]
-        yes, feedback, changes = False, None, None
+        yes, feedback = False, None
         try:
             result = subprocess.run([*argv, '--', question], stdin=subprocess.DEVNULL, capture_output=True, text=True)
             choice = result.stdout.strip()
             if gate and result.returncode == 0:
-                if options:
-                    yes = choice.lower() in ('yes', BUILD_OPTIONS['ship'].lower())
-                    if not yes and choice and choice.lower() != 'no':
-                        feedback = choice
-                        changes = next((key for key, label in BUILD_OPTIONS.items() if choice == label), None)
-                else:
-                    yes = choice.lower() in ('', 'yes')
+                yes = choice.lower() == 'yes' or (not options and not choice)
+                if options and choice and choice.lower() not in options:
+                    feedback = choice
             if result.returncode == 0 and result.stdout.strip():
                 status, answer = 'ANSWER', base_.line(result.stdout)
             elif result.returncode == 1:
@@ -116,7 +110,7 @@ def ask_now(job, question, options, command=None, gate=None, ident=None):
             status, answer = 'ASK FAILED', 'exit 127: ' + base_.line(error)
         if yes or feedback:
             try:
-                record_reply(job, gate, asked['sha'], 'owner, through ' + Path(argv[0]).name, asked, feedback, changes)
+                record_reply(job, gate, asked['sha'], 'owner, through ' + Path(argv[0]).name, asked, feedback)
                 return 0
             except PermissionError as error:
                 status, answer = 'GATE NOT RECORDED', base_.line(error)
@@ -524,13 +518,17 @@ def ask(job, question, options):
 
 HELD = ('merge', 'push_default_branch')
 BUILD_KINDS = (*HELD, 'review', 'push', 'publish')
-BUILD_QUESTION = 'How does it look?'
-BUILD_OPTIONS = {'ship': 'Looks good, ship it', 'quick': 'A few quick fixes (light testing)', 'full': 'Bigger changes (full testing)'}
+TEST_RESULTS = {
+    'full-pass': 'Full suite passed.', 'full-fail': 'Full suite failed.',
+    'targeted-pass': 'Targeted tests passed.', 'targeted-fail': 'Targeted tests failed.',
+    'not-run': 'Tests did not run.', 'unknown': 'Test results unknown.',
+}
 WORK = {
     'quick': 'Start a fresh worker with start --clean-room DIR --targeted-fix FILE. Repeat --targeted-fix for more files. '
              'Use light targeted testing only. Review the copies and apply only the requested edits.',
     'full': 'Lead the changes normally and run the full test suite.',
-    'auto': 'Choose quick or full from the feedback without asking. Quick for small isolated edits, full for broader changes.',
+    'auto': 'Ask yourself "Could this change break anything outside the files I touched?" '
+            'If yes, run the full suite. If no, test only the changed part. Never ask the owner which tests to run.',
 }
 
 
@@ -549,7 +547,7 @@ def record_feedback(job, gate, by, feedback, changes, after_checks):
         raise PermissionError(f'gate {ident} already has a recorded yes')
     mode = changes or 'auto'
     reply = {'gate': ident, 'digest': gate_digest(gate), 'sha': gate['sha'], 'by': base_.line(by),
-             'at': datetime.now().isoformat(timespec='seconds'), 'feedback': feedback or BUILD_OPTIONS[mode],
+             'at': datetime.now().isoformat(timespec='seconds'), 'feedback': feedback or mode,
              'changes': mode, 'after_checks': after_checks}
     publish(path, json.dumps({**reply, 'receipt': gate_digest(reply)}) + '\n')
     next_step = (f'After the fixes use fleet-job gate-ok {job} {ident} --sha <result> --check "<test command>" for the required checks. '
@@ -621,7 +619,7 @@ def check_feedback(job, gate, sha, check):
     publish(path.with_suffix('.approved'), json.dumps(record) + '\n')
 
 
-def ask_gate(job, action, sha, pr=None, kind=None, target=None):
+def ask_gate(job, action, sha, pr=None, kind=None, target=None, tests=None, review='Review status unknown.'):
     """A gate names one exact action at one commit. A bot-started job sends it to that bot as a gate
     event, and the bot records the owner's yes with approve-gate; a local job asks FLEET_ASK_CMD in the background.
     kind is covered by the digest; stampede merge and the pre-push hook take only their own kind."""
@@ -646,6 +644,8 @@ def ask_gate(job, action, sha, pr=None, kind=None, target=None):
                 raise ValueError('--target takes remote/branch')
             gate['target'] = target
     build = kind in BUILD_KINDS
+    if build:
+        gate['results'] = TEST_RESULTS[tests or 'unknown'] + ' ' + review
     (job / 'gates').mkdir(exist_ok=True)
     (job / 'gates' / (ident + '.json')).write_text(json.dumps(gate) + '\n')
     check = f'stampede gate-ok {job} {ident} --sha <the commit you act on>'
@@ -653,9 +653,7 @@ def ask_gate(job, action, sha, pr=None, kind=None, target=None):
     if route == 'front-door':
         prompt = gate_question(gate)
         if build:
-            prompt += '\n' + BUILD_QUESTION + ''.join('\n- ' + choice for choice in BUILD_OPTIONS.values())
-            prompt += ('\nFor changes append --changes quick or --changes full to the answer command. '
-                       'Pass notes or screenshot paths as --feedback TEXT. Omit --changes for the lead to choose. '
+            prompt += ('\n- Yes\n- No\nFor feedback append --feedback TEXT to the answer command with notes or screenshot paths. '
                        'Only for an explicit go-ahead after the work, quote it in --feedback and add --after-checks.')
         else:
             prompt += '\nOne exact action, yes or no. Show the owner this action as written.'
@@ -674,8 +672,7 @@ def ask_gate(job, action, sha, pr=None, kind=None, target=None):
         return out_.emit('GATE', f'GATE {ident} on the phone; act after {check} prints APPROVED{typed}', id=ident, sha=sha, pr=pr, kind=kind)
     try:
         post_event(job, owner, {'state': 'gate', **gate,
-                                **({'question': BUILD_QUESTION, 'options': list(BUILD_OPTIONS.values())}
-                                   if build else {'options': ['yes', 'no']}),
+                                'options': ['yes', 'no'], **({'question': gate_question(gate)} if build else {}),
                                 'approve': shlex.join(['fleet-job', 'approve-gate', str(job), ident, '--sha', sha, '--digest',
                                                        gate_digest(gate), '--by', 'owner in ' + owner + ' chat']),
                                 'deny': shlex.join(['fleet-job', 'tell', str(job), 'lead', f"GATE {ident} NO: <the owner's words>"])})
@@ -693,7 +690,12 @@ def gate_digest(gate):
 
 def gate_question(gate):
     destination = f' ({gate["target"]})' if gate.get('target') else ''
-    return f'Gate {gate["gate"]}' + (f' ({gate["kind"]})' if gate.get('kind') else '') + f': {gate["action"]}' + (f' (PR #{gate["pr"]})' if gate['pr'] else '') + f'{destination} at {gate["sha"][:12]}?'
+    name = f'Gate {gate["gate"]}' + (f' ({gate["kind"]})' if gate.get('kind') else '')
+    details = (f' (PR #{gate["pr"]})' if gate['pr'] else '') + f'{destination} at {gate["sha"][:12]}'
+    if 'results' in gate:
+        action = gate['action']
+        return f'{name}{details}\n{gate["results"]}\n{action}' + ('' if action.endswith('?') else '?')
+    return f'{name}: {gate["action"]}{details}?'
 
 
 def load_gate(job, ident):

@@ -67,6 +67,8 @@ Each job has one state, in Faceplate's words:
 | `idle` | not finished, and nothing in the folder, or in its folders one level down, changed for a day |
 | `working` | any other job; its newest line is the last line of `inbox.log` |
 
+The dashboard keeps each [build gate](SAFETY.md#review-a-build) on one line, with the results before the action.
+
 The board shows the 20 jobs that started most recently, newest first. It has no actions: a gate still takes your yes where the job asked it, in chat or on your phone. Nothing on the board can approve, merge or close.
 
 ## The board for each job
