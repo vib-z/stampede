@@ -176,6 +176,11 @@ def gh(job, *args):
     return done.stdout
 
 
+def review_result(report: str, sha: str) -> str:
+    """One review outcome for the build at this commit."""
+    return 'Review status unknown.'
+
+
 def review_says(report, sha):
     """Refuse unless the report's first 10 lines carry Status: PASS and Reviewed: <sha>."""
     path = Path(report).expanduser()

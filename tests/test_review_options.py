@@ -47,6 +47,13 @@ class ReviewOptions(Scratch):
     def check(self, sha, *flags, code=2):
         return self.cli('gate-ok', self.ident, '--sha', sha, *flags, code=code)
 
+    def test_results_immediately_above_the_action(self):
+        report = self.job / 'review.md'
+        report.write_text(f'Status: PASS\nReviewed: {self.base}\n')
+        self.ask('merge', 'Merge PR #12', '--pr', '12', '--tests', 'targeted-pass', '--review', report)
+        self.assertIn('Targeted tests passed. Review passed.\nMerge PR #12?\n- Yes\n- No\n', self.item)
+        self.assertEqual(self.item.count('?'), 1)
+
     def test_one_card_shows_the_action_and_all_three_choices(self):
         for kind in ('review', 'merge', 'push', 'push_default_branch', 'publish'):
             with self.subTest(kind=kind):
