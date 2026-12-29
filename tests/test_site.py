@@ -1,9 +1,10 @@
-"""The site can link to a verified launch without advertising one in advance."""
+"""The landing pages and the local screen editor."""
+import re
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-PAGE = Path(__file__).resolve().parents[1] / 'site' / 'index.html'
+SITE = Path(__file__).resolve().parents[1] / 'site'
 
 
 class LaunchLink(HTMLParser):
@@ -36,11 +37,27 @@ class LaunchLink(HTMLParser):
 
 class Site(unittest.TestCase):
     def test_product_hunt_link_before_and_after_launch(self):
-        page = PAGE.read_text()
-        before = LaunchLink()
-        before.feed(page)
-        self.assertEqual(before.links, [])
+        root = LaunchLink()
+        root.feed((SITE / 'index.html').read_text())
+        self.assertEqual(root.links, [])
         url = 'https://www.producthunt.com/posts/example'
-        after = LaunchLink()
-        after.feed(page.replace('<!--' + before.template + '-->', before.template.replace('POST_URL', url)))
-        self.assertEqual(after.links, [(url, 'Discuss on Product Hunt')])
+        for variant in ('v1', 'v2'):
+            with self.subTest(variant=variant):
+                page = (SITE / variant / 'index.html').read_text()
+                before = LaunchLink()
+                before.feed(page)
+                self.assertEqual(before.links, [])
+                self.assertIn('POST_URL', before.template)
+                after = LaunchLink()
+                after.feed(page.replace('<!--' + before.template + '-->', before.template.replace('POST_URL', url)))
+                self.assertEqual(after.links, [(url, 'Discuss on Product Hunt')])
+
+    def test_screen_editor_assets_are_local(self):
+        editor = SITE / 'screen'
+        html = (editor / 'index.html').read_text()
+        assets = re.findall(r'(?:src|srcset|href)="([^"]+)"', html)
+        self.assertIn('screen.js', assets)
+        self.assertIn('screen.css', assets)
+        css = (editor / 'screen.css').read_text()
+        for asset in assets + re.findall(r'url\(([^)]+)\)', css):
+            self.assertTrue((editor / asset).is_file(), asset)

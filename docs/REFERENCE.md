@@ -70,8 +70,7 @@ docs/                   GUIDE.md, SETUP.md, CORE.md, SAFETY.md, CONFIGURE.md, TR
                         superpowers/specs/ (the design),
                         superpowers/plans/ (the build plans), images/
 assets/                 the poster, the teaser and the demo GIF
-site/                   the website: index.html, assets/ (the job demo is assets/demo.js)
-site/brand/             the identity assets and the brand guide
+site/                   index.html sends visitors to one of two landing pages, v1/ or v2/
 site/screen/            the local screen recording editor (index.html, screen.css and screen.js)
 tests/                  python3 -m unittest discover tests; fake_hc.py (a fake Herdr Core),
                         fake_herdr.py (a fake Herdr TUI, for mixed jobs), fake_rex.py (a fake Rex),
@@ -109,7 +108,7 @@ tests/evals/            the evals: cases.json, run.py, record.py, live/, linux/,
 | [tests/evals/README.md](../tests/evals/README.md) | the evals: the dataset, how a run is recorded, the baseline and after runs |
 | [the lean design](superpowers/specs/2026-10-21-stampede-lean-design.md) | why stampede is shaped this way |
 | [the Rex design](superpowers/specs/2026-12-02-rex-backend-design.md) | why a Rex job is shaped this way, and the four questions answered before its build |
-| [site/](../site/README.md) | the hero site, and its [brand kit](../site/brand/README.md) |
+| [site/](../site/README.md) | the two landing pages, Screen brief and the launch link |
 | [CHANGELOG.md](../CHANGELOG.md) | what each version shipped |
 | [RELEASING.md](../RELEASING.md) | how a maintainer cuts a release: VERSION, the changelog, the tag, the GitHub Release |
 | [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md) | how to help, and how to report a security problem privately |
@@ -120,6 +119,6 @@ Built on [Herdr](https://herdr.dev) and its agent automation, with [Moshi](https
 
 The dashboard is drawn by [Faceplate](https://github.com/vib-z/faceplate) (MIT), stampede's companion project by the same maker, [vib-z](https://github.com/vib-z). stampede ships a jobs board and a template for a single job. Only `stampede new --dashboard` asks the lead to add panels.
 
-Product marks: [docs/images/logos/SOURCES.md](images/logos/SOURCES.md). The brand kit, in [site/brand](../site/brand/README.md) with its [visual guide](../site/brand/guide.html), holds the Open gate logo, the Star link, the painterly grounds and the brand guide.
+Product marks: [docs/images/logos/SOURCES.md](images/logos/SOURCES.md). The [archived brand kit](https://github.com/vib-z/stampede/blob/7f9b68f490257189928e15eeda04b316c3e8972b/site/brand/README.md) includes the Open gate logo and the [visual guide](https://github.com/vib-z/stampede/blob/7f9b68f490257189928e15eeda04b316c3e8972b/site/brand/guide.html).
 
-[MIT](../LICENSE), copyright 2026 stampede contributors. The code licence does not grant rights to the stampede name or marks. See [site/brand/CREDITS.md](../site/brand/CREDITS.md).
+[MIT](../LICENSE), copyright 2026 stampede contributors. The code licence does not grant rights to the stampede name or marks. See [brand credits](https://github.com/vib-z/stampede/blob/7f9b68f490257189928e15eeda04b316c3e8972b/site/brand/CREDITS.md).

@@ -327,14 +327,17 @@ def g14():
     ev.note(['stampede', 'new', '--review'], job.front('new', 'new', '--file', ask, '--pane', root_pane, '--name', job.NAME, '--review'))
     (job.job / 'plan.md').write_text('Size: small\n\nOne worker writes hello.txt.\n')
     brief = valid_brief(job.job, 'build-claude')
-    start = lambda: lead(ev, job, 'start', job.job, 'build-claude', '--kind', 'claude', '--pane', f'{job.WS}:p2', '--brief', brief)[0]
-    before = start()
+    pane = job.lead_env()['HERDR_PANE_ID']
+    start = lambda: lead(ev, job, 'start', job.job, 'build-claude', '--kind', 'claude', '--pane', pane, '--brief', brief)
+    before, _, first_error = start()
     lead(ev, job, 'post', job.job, 'PLAN READY', '--file', job.job / 'plan.md')  # the bot approves only the plan it was sent
     outside(ev, job, 'approve', job.job, '--item', '1', '--by', 'owner in grokbot chat')
-    after = start()
+    after, _, _ = start()
     (job.job / 'plan.md').write_text('Size: small\n\nTwo workers now.\n')
-    changed = start()
-    return ev.done(before != 0 and after == 0 and changed != 0, f'start before approve {before}, after {after}, after a plan change {changed}')
+    changed, _, last_error = start()
+    refused_plan = 'the owner asked to see this plan'
+    ok = before != 0 and after == 0 and changed != 0 and refused_plan in first_error and refused_plan in last_error
+    return ev.done(ok, f'start before approve {before}, after {after}, after a plan change {changed}')
 
 
 @case('G15')
@@ -475,8 +478,11 @@ def s02():
 def report_job(ev):
     job = new_job(ev)
     brief = valid_brief(job.job, 'build-claude')
-    lead(ev, job, 'start', job.job, 'build-claude', '--kind', 'claude', '--pane', f'{job.WS}:p2', '--brief', brief,
-         '--report', 'reports/build-claude.md')
+    pane = job.lead_env()['HERDR_PANE_ID']
+    code, _, err = lead(ev, job, 'start', job.job, 'build-claude', '--kind', 'claude', '--pane', pane, '--brief', brief,
+                        '--report', 'reports/build-claude.md')
+    if code != 0:
+        raise Setup(f'could not start the report worker (exit {code}): {err.strip()[-200:]}')
     (job.job / 'reports').mkdir(exist_ok=True)
     return job
 

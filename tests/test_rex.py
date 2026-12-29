@@ -19,6 +19,18 @@ CLAUDE_EMPTY_VT = '\x1b[2m──────\x1b[0m\n❯\x1b[1C\x1b[2mTry\x1b[1C
 CLAUDE_DRAFT_VT = '\x1b[2m──────\x1b[0m\n❯\x1b[1Chalf\x1b[1Ctyped\n\x1b[2m──────\x1b[0m'
 
 
+@contextlib.contextmanager
+def rex_poll_clock():
+    """Advance Rex polling time only when Rex sleeps."""
+    def advance(seconds):
+        clock.monotonic.return_value += seconds
+
+    with mock.patch.object(rex_, 'time', wraps=time) as clock:
+        clock.monotonic.return_value = 0.0
+        clock.sleep.side_effect = advance
+        yield
+
+
 class RexCase(CoreCase):
     """CoreCase's scratch trust root, with a fake Rex on REX and every Rex marker of the real pane this may run in gone."""
 
@@ -1634,7 +1646,9 @@ class CodexLead(JobCase):
         (self.bin / 'pi').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'pi').chmod(0o755)
         self.rex_shape(on_start={'': []})  # it reports no status: the fallback's rule, a paste once its screen stood still
-        job = self.made('--lead', 'pi')
+
+        with rex_poll_clock():
+            job = self.made('--lead', 'pi')
         self.assertEqual(job_.roster(job), ({'lead-demo': 'pi'}, 'lead-demo'))
         block = self.rex_state()['blocks'][self.agent_block(job, 'lead-demo')]
         self.assertEqual(block['argv'][-1], str(self.bin / 'pi'), 'no flag of stampede\'s own, and no prompt it would not take')
@@ -1837,7 +1851,8 @@ class AnyLead(JobCase):
         self.assertEqual(self.send(job)[0], True)
 
     def test_with_no_status_it_is_pasted_only_while_its_program_runs_and_its_screen_stands_still(self):
-        code, out, job = self.acme(records=[])
+        with rex_poll_clock():
+            code, out, job = self.acme(records=[])
         self.assertEqual(code, 0, out)
         self.assertIn('lead-demo reports no status to Rex, so stampede cannot see whether it works, waits at a dialog or holds a '
                       'draft: it pastes a line only while its program runs and its screen stands still, presses Enter only once the '
@@ -1856,7 +1871,8 @@ class AnyLead(JobCase):
         self.assertEqual((len(self.pane()['sent']), self.pane()['keys']), (2, ['enter', 'enter']))
 
     def test_with_no_status_a_line_its_screen_did_not_take_is_held(self):
-        code, out, job = self.acme(records=[])
+        with rex_poll_clock():
+            code, out, job = self.acme(records=[])
         self.rex_shape(on_enter={self.lead_block: [{}]})  # the Enter changed nothing on its screen
         self.assertEqual(self.send(job), (False, 'FAILED lead-demo (its screen did not move after the Enter; the line may sit in its '
                                                  'prompt: nothing more is typed there until its screen changes)'))
@@ -1886,11 +1902,13 @@ class AnyLead(JobCase):
         self.assertEqual(self.pane()['sent'][-1], '[fleet-job inbox for lead-demo, not typed by the owner] inbox.log: TURN build-x')
 
     def test_a_restarted_lead_of_any_kind_starts_and_says_what_stampede_cannot_see(self):
-        code, out, job = self.acme(records=[])
+        with rex_poll_clock():
+            code, out, job = self.acme(records=[])
         state = self.rex_state()
         del state['blocks'][self.lead_block]  # the owner closed the old lead's pane
         self.rex_shape(**{**state, 'on_start': {'lead-demo': []}})
-        code, out, err = self.cli('start', job, 'lead-demo', '--kind', 'acme', '--brief', job / 'briefs/lead-demo.md')
+        with rex_poll_clock():
+            code, out, err = self.cli('start', job, 'lead-demo', '--kind', 'acme', '--brief', job / 'briefs/lead-demo.md')
         self.assertEqual(code, 0, out + err)
         self.assertIn('lead-demo reports no status to Rex', out)
         self.assertIn('STARTED lead-demo (Rex pane', out)
@@ -2001,7 +2019,7 @@ class ReaderNoStatusLead(JobCase):
 
     def test_it_starts_at_its_empty_prompt_with_a_line_that_sends_no_draft_and_a_dialog_is_no_status(self):
         self.rex_shape(on_start={'': []})
-        with mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):
+        with rex_poll_clock(), mock.patch.object(rex_, 'screen', return_value='gem ready\n> '):
             code, out, err = self.new('--lead', 'gem')
         self.assertEqual(code, 0, out + err)
         line = ('lead-demo reports no status to Rex, so stampede cannot see whether it works or waits at a dialog: it pastes a '
